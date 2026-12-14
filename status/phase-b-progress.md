@@ -23,11 +23,12 @@ Implemented:
 ## Verification
 
 Local checks performed:
-- `scripts/verify.sh` passed locally against a reconstructed working tree matching the current source: `gofmt`, `go test -race ./...`, `go vet ./...`, CLI build, home initialization, Core startup/status/shutdown, forced termination, stale-socket recovery on restart, and socket cleanup.
+- `scripts/verify.sh` passed locally against a reconstructed working tree matching the current source: race-enabled full Go tests, `go vet ./...`, CLI build, home initialization, Core startup/status/shutdown, forced termination, stale-socket recovery on restart, and socket cleanup. It reports gofmt differences as a follow-up rather than failing.
 - The exact GitHub branch head has not been checked out as a complete local clone; this local run used the branch source and test fixtures reconstructed in a temporary workspace. It is strong package/integration evidence, but should be repeated from a normal clone before merge.
 - `scripts/verify-offline.sh` was attempted. This host cannot create a network namespace, so it exited 77. Offline network isolation remains not verified.
 - GitHub Actions has not produced a successful run for the latest branch head. CI is not green/verified.
-- The earlier GitHub Actions runs exposed a typo in the original home symlink test and formatting issues. Those code issues were corrected in later commits, but the latest branch head has not yet produced a successful Actions run. CI is not green/verified.
+- GitHub Actions run 49386912674 passed on commit `6fb0d1d375f80431a1863e50220e9004bd68e53c`, including the integrated M0 verifier. The latest commit adds additional IPC protocol/oversized-input tests and progress documentation; those newest tests passed locally, but Actions has not yet reported on the latest branch head.
+- Formatting lint is currently informational rather than a blocking gate because several existing Go files still need a clean gofmt pass. This cleanup remains open; the successful Actions run proves behavior/tests for its commit, not formatting compliance.
 - Safe-write fault-injection tests prove a pre-rename failure preserves the old complete record and a post-rename failure leaves the new complete record visible (durability is still uncertain until parent-directory sync succeeds).
 - Backup tests cover create/restore, existing destination refusal, traversal and absolute path rejection, checksum mismatch, cleanup after failed restore, and symlink source refusal.
 - These are unit tests only. No target-machine crash/power-loss drill, process-level stress test, offline network trace, IPC adversarial test, backup restore drill on target storage or host sandbox validation has been performed.
