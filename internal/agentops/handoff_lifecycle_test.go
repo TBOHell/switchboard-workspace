@@ -180,10 +180,12 @@ func TestContinuationRejectsTaskSessionAndHandoffSubstitution(t *testing.T) {
 	if _, err := service.StartContinuation(ctx, handoff.HandoffID, record.Digest, "recipient-agent-1", "new-1", pack); err != nil {
 		t.Fatal(err)
 	}
-	otherHandoff := continuationEntryPack(t, "other-handoff", ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	otherHandoff := continuationEntryPack(t, handoff.HandoffID, ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	otherHandoff.ContinuationHandoff = "other-handoff"
+	otherHandoff.PackID, otherHandoff.Digest = calculateEntryPackDigest(otherHandoff)
 	service.now = func() time.Time { return otherHandoff.CreatedAt.Add(time.Second) }
 	if _, err := service.StartContinuation(ctx, handoff.HandoffID, record.Digest, "recipient-agent-1", "new-2", otherHandoff); err == nil {
-		t.Fatal("entry pack for another handoff must be rejected")
+		t.Fatal("entry pack referencing another handoff must be rejected")
 	}
 }
 
