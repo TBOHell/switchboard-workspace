@@ -148,3 +148,6 @@ Added after the initial pure resolver:
 - Additional tests cover store scope/order, duplicate/invalid grants, denied callback suppression, exact-grant execution, revocation, cancelled contexts and concurrent access.
 
 **Security boundary:** these are in-process authorization primitives, not an end-to-end enforcement claim. Every subsystem handler must adopt the gate and derive the resource from trusted canonical authority data. Revocation stops future checks but does not cancel in-flight work or close already-issued handles. Durable storage, approver authentication, audit persistence, revocation notification/handle closure and Gateway/Sandbox/Repository/Tool Chest integration remain open.
+
+
+**M1.4 grant-store/guarded-execution verification:** GitHub Actions run [49409707350](https://github.com/TBOHell/switchboard-workspace/actions/runs/49409707350) passed all Go package tests and integrated M0 checks, including the in-memory grant store and authorizer tests. The hosted offline-isolation check was skipped because the runner cannot create an unprivileged network namespace.

@@ -20,6 +20,7 @@
 - Repository Manager handles Git; Library/Asset Registry handles non-Git assets.
 - Researcher is an Agent Operations role submitting sourced Research Packages.
 - Roles and adapters are independent; Switchboard is agent-agnostic.
+- Permission authorization is default-deny and scoped to one managed session, project, exact resource and exact operation; roles/adapters/capability levels confer no authority (ADR-0025).
 - Every managed session has a local session-scoped enforcement boundary; local managed processes execute inside it.
 - Agent Director begins as curated, read-only, versioned projection.
 - Projection-only external agents are Switchboard-aware, not fully managed.
