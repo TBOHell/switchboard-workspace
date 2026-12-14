@@ -41,6 +41,7 @@ type PermissionGrant struct {
 	Operation  PermissionOperation
 	ApprovedAt time.Time
 	ExpiresAt  time.Time
+	RevokedAt  time.Time
 }
 
 type AuthorizationRequest struct {
@@ -62,9 +63,11 @@ type AuthorizationDecision struct {
 	EvaluatedAt time.Time
 }
 
+var ErrPermissionDenied = errors.New("permission denied")
+
 // ResolvePermission evaluates an exact, session-scoped grant set. An empty grant
 // set denies every operation. This pure resolver does not persist approvals or
-// enforce the decision at an OS, tool, repository or network boundary.
+// enforce a decision at an OS, tool, repository or network boundary.
 func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, request AuthorizationRequest) (AuthorizationDecision, error) {
 	decision := AuthorizationDecision{
 		SessionID: request.SessionID, ProjectID: request.ProjectID,
@@ -99,24 +102,13 @@ func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, reque
 
 	seen := make(map[string]bool, len(grants))
 	for _, grant := range grants {
-		if strings.TrimSpace(grant.GrantID) == "" || grant.GrantID != strings.TrimSpace(grant.GrantID) ||
-			seen[grant.GrantID] {
-			return AuthorizationDecision{}, errors.New("permission grants require unique canonical grant IDs")
+		if err := validatePermissionGrant(grant); err != nil {
+			return AuthorizationDecision{}, err
+		}
+		if seen[grant.GrantID] {
+			return AuthorizationDecision{}, errors.New("permission grants require unique grant IDs")
 		}
 		seen[grant.GrantID] = true
-		if grant.SessionID == "" || grant.ProjectID == "" || grant.ApprovedAt.IsZero() ||
-			!validPermissionOperation(grant.Operation) {
-			return AuthorizationDecision{}, fmt.Errorf("permission grant %q is incomplete", grant.GrantID)
-		}
-		if err := validatePermissionResource(grant.Resource); err != nil {
-			return AuthorizationDecision{}, fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
-		}
-		if err := validatePermissionTarget(grant.Resource, grant.Operation); err != nil {
-			return AuthorizationDecision{}, fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
-		}
-		if !grant.ExpiresAt.IsZero() && !grant.ExpiresAt.After(grant.ApprovedAt) {
-			return AuthorizationDecision{}, fmt.Errorf("permission grant %q expires before or when it is approved", grant.GrantID)
-		}
 		if grant.SessionID != request.SessionID || grant.ProjectID != request.ProjectID ||
 			grant.Resource != request.Resource || grant.Operation != request.Operation {
 			continue
@@ -127,12 +119,37 @@ func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, reque
 		if !grant.ExpiresAt.IsZero() && !request.At.Before(grant.ExpiresAt) {
 			continue
 		}
+		if !grant.RevokedAt.IsZero() && !request.At.Before(grant.RevokedAt) {
+			continue
+		}
 		decision.Allowed = true
 		decision.Reason = "exact_session_scoped_grant"
 		decision.GrantID = grant.GrantID
 		return decision, nil
 	}
 	return deny("no_matching_grant")
+}
+
+func validatePermissionGrant(grant PermissionGrant) error {
+	if strings.TrimSpace(grant.GrantID) == "" || strings.TrimSpace(grant.GrantID) != grant.GrantID ||
+		strings.TrimSpace(grant.SessionID) == "" || strings.TrimSpace(grant.SessionID) != grant.SessionID ||
+		strings.TrimSpace(grant.ProjectID) == "" || strings.TrimSpace(grant.ProjectID) != grant.ProjectID ||
+		grant.ApprovedAt.IsZero() || !validPermissionOperation(grant.Operation) {
+		return errors.New("permission grant is incomplete or non-canonical")
+	}
+	if err := validatePermissionResource(grant.Resource); err != nil {
+		return fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
+	}
+	if err := validatePermissionTarget(grant.Resource, grant.Operation); err != nil {
+		return fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
+	}
+	if !grant.ExpiresAt.IsZero() && !grant.ExpiresAt.After(grant.ApprovedAt) {
+		return fmt.Errorf("permission grant %q expires before or when it is approved", grant.GrantID)
+	}
+	if !grant.RevokedAt.IsZero() && grant.RevokedAt.Before(grant.ApprovedAt) {
+		return fmt.Errorf("permission grant %q is revoked before it is approved", grant.GrantID)
+	}
+	return nil
 }
 
 func permissionSessionActive(state SessionState) bool {
@@ -152,7 +169,7 @@ func validatePermissionResource(resource PermissionResource) error {
 		return errors.New("permission resource requires an exact, canonical kind and ID; wildcards are not supported")
 	}
 	switch resource.Kind {
-	case "file", "asset", "knowledge_record", "tool", "network_destination", "git_repository", "project":
+	case "file", "asset", "knowledge_record", "tool", "network_destination", "git_repository":
 		return nil
 	default:
 		return fmt.Errorf("unsupported permission resource kind %q", resource.Kind)
