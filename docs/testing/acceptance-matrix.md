@@ -22,8 +22,9 @@
 | Knowledge state transitions | M3 | No self-promotion; Verified/Decided require evidence/authority |
 | Research Package | M3/M6 | Schema, source locator, conflict and origin-deduplication tests |
 | Live stable save | M4 | Rapid-save, temp-rename, multi-file and sleep/wake drills |
+| Tool package trust | M5 | Digest/signature, dependency, permission-diff and rollback tests |
 | Tool contract/permissions | M5 | Declared capabilities and enforcement match tests |
-| Native app isolation | G1/M5 | Per-app filesystem/network behavior and compatibility |
+| Native app isolation | G1/M5 | Per-app filesystem/network behavior and compatibility matrix |
 | Sandbox isolation | G1/M6 | Path/process/network/credential/resource tests |
 | Gateway service | G2 | Destination policy, activity and credential mediation |
 | Bypass prevention | G1/G3 | DNS/raw socket/alternate route/LAN/redirect/failure drills |
@@ -35,6 +36,7 @@
 | Data lifecycle | M6 | Conversation impact preview, purge and backup expiry drills |
 | Multi-agent delegation | M6 | Child cannot exceed parent grants; separate workspaces; cancellation/recovery |
 | Profile consistency | M7 | Shared core behavior in Application/Workspace/Headless |
+| Status comprehension | M7 | Users distinguish authority, freshness, state, permission and enforcement |
 | Upgrade/migration | When persistence exists | Upgrade/restore preserves authority and provenance |
 
 A missing test means Blocked or Not tested, not passed. Each result includes the exact spec/code commit and environment.

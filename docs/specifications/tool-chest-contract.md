@@ -3,7 +3,7 @@
 **Status:** Proposed version 0.1 contract; owner approval required before first tool integration.
 
 ## 1. Tool identity
-Stable tool ID, version, publisher/maintainer, package/source, signature/checksum where available, license, installation provenance, supported OS/runtime and update channel.
+Stable tool ID, version, publisher/maintainer, package/source, signature/checksum where available, license, installation provenance, supported OS/runtime and update channel. Package provenance and update trust follow the [Tool Package Trust specification](tool-package-trust.md).
 
 ## 2. Capability declaration
 Each capability is a specific operation with supported file/media types and versions, parameter schema, output schema, side effects, required permissions, resource profile, test evidence and limitations. Broad labels such as “edit CAD” are insufficient. Declare only tested behavior.
@@ -38,7 +38,7 @@ Discover -> Install -> Inspect -> Approve -> Configure -> Available -> Update | 
 Tool operations return request/operation IDs, start/end state, artifacts, logs/diagnostics, resource use, permission decisions and error class. Outputs are staged. Tool cannot directly promote knowledge or apply to protected originals without a separate approved handler.
 
 ## 8. Initial integrations
-Krita Launch first; text/Markdown editor Launch or Connected depending tested API; PDF extractor as sandboxed processor. FreeCAD, VS Code and other tools remain candidates until per-app isolation and capability testing.
+Krita Launch integration, text/Markdown editor Launch/Connected, and PDF extraction processor package. PDF extraction semantics/provenance are defined by Knowledge Engine M3; Tool Chest may manage the executable package. Marketplace is not initial scope.
 
 ## 9. Acceptance
 Contract validation; install no implicit grants; version update permission diff; rollback/disable; output staging; capability conformance; filesystem/network enforcement; active-session cleanup; and native app limitations visible.

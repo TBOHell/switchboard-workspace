@@ -14,9 +14,10 @@
 - Visible configurable conversation capture and owner-approved lifecycle.
 - Stop conditions, budgets, cancellation, staging, cleanup and interrupted-session recovery.
 - Multi-agent delegation with permission ceilings, separate workspaces, bounded budgets and structured handoffs.
+- Provider conformance tests across at least two materially different adapters.
 
 ## Acceptance
-- Two adapters run same role/task under equivalent policy.
+- Two adapters run same role/task under equivalent policy and Entry Pack.
 - Managed agents cannot bypass sandbox, permissions or Knowledge API.
 - Researcher preserves sources and cannot self-promote knowledge.
 - Agent Director includes only approved content and source versions.
