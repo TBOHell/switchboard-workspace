@@ -1,0 +1,28 @@
+{
+  "schema_version": "0.1",
+  "policy_id": "fixture-network-policy",
+  "version": 1,
+  "default": "deny",
+  "inheritance_mode": "restrictive_intersection",
+  "rules": [
+    {
+      "rule_id": "fixture-web-research",
+      "subject": {
+        "kind": "session",
+        "id": "fixture-session"
+      },
+      "dimension": "network",
+      "target": "https://search.example:443",
+      "operations": [
+        "GET"
+      ],
+      "effect": "allow",
+      "purpose": "Approved public-source research",
+      "data_classes": [
+        "public_query"
+      ],
+      "requires_approval": false,
+      "enforcement_requirement": "required"
+    }
+  ]
+}

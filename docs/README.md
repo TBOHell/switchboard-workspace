@@ -69,6 +69,7 @@
 - [Agent capability manifest](interfaces/agent-capability-manifest.md)
 - [Permission policy](interfaces/permission-policy.md)
 - [Permission evaluation](interfaces/permission-evaluation.md)
+- [Permission selector language](interfaces/permission-selector-language.md)
 - [Research Package schema](interfaces/research-package-schema.md)
 - [Agent Director manifest](interfaces/agent-director-manifest.md)
 
