@@ -151,11 +151,6 @@ func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session 
 		if snapshot.Conflicted || snapshot.ActiveOperation != "" {
 			return errors.New("cannot create task worktree while the repository has a conflict or active Git operation")
 		}
-		args, err := worktreeGitArgs(actionCtx, root, "worktree", "add", "--no-recurse-submodules", "-b", prepared.Branch, prepared.Path, prepared.BaseCommit)
-		if err != nil {
-			return err
-		}
-		_ = args
 		output, err := runWorktreeGit(actionCtx, root, "worktree", "add", "--no-recurse-submodules", "-b", prepared.Branch, prepared.Path, prepared.BaseCommit)
 		if err != nil {
 			return fmt.Errorf("create task worktree: %w: %s", err, strings.TrimSpace(string(output)))
