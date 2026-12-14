@@ -18,3 +18,8 @@ A decision can be Accepted while its implementation is Pending. An implementatio
 
 ## Change authority
 The owner approves changes to accepted architecture, security boundaries, destructive workflows, external publication and protected-branch integration. Agents can recommend; they cannot create approval by confidence or repetition.
+
+
+## Accepted permission decision
+
+- [ADR-0025 — Session-scoped default-deny permissions](../../decisions/accepted/ADR-0025-session-scoped-permissions.md): accepted 2026-12-14. Implementation is an initial pure resolver; persistence and enforcement remain pending.
