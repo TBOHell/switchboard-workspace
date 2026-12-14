@@ -15,6 +15,5 @@
       "retryable": true
     }
   ],
-  "freshness_state": "partial",
   "audit_event_ref": "fixture-audit-3"
 }

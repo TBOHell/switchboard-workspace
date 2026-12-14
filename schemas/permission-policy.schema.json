@@ -412,7 +412,281 @@
             ]
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "dimension": {
+                  "const": "file"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "asset"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "asset_location"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "path_root"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dimension": {
+                  "const": "tool"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "tool"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "capability"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dimension": {
+                  "const": "repository"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "repository"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "git_ref"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dimension": {
+                  "const": "network"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "network"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dimension": {
+                  "const": "resource"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "resource"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dimension": {
+                  "const": "knowledge"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "knowledge"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "project"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "dimension": {
+                  "const": "publication"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            },
+            "then": {
+              "properties": {
+                "target": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "publication"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "inheritance_mode": {
@@ -500,266 +774,6 @@
                 ]
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "dimension": {
-            "const": "file"
-          }
-        },
-        "required": [
-          "dimension"
-        ]
-      },
-      "then": {
-        "properties": {
-          "target": {
-            "anyOf": [
-              {
-                "properties": {
-                  "kind": {
-                    "const": "asset"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              },
-              {
-                "properties": {
-                  "kind": {
-                    "const": "asset_location"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              },
-              {
-                "properties": {
-                  "kind": {
-                    "const": "path_root"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "dimension": {
-            "const": "tool"
-          }
-        },
-        "required": [
-          "dimension"
-        ]
-      },
-      "then": {
-        "properties": {
-          "target": {
-            "anyOf": [
-              {
-                "properties": {
-                  "kind": {
-                    "const": "tool"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              },
-              {
-                "properties": {
-                  "kind": {
-                    "const": "capability"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "dimension": {
-            "const": "repository"
-          }
-        },
-        "required": [
-          "dimension"
-        ]
-      },
-      "then": {
-        "properties": {
-          "target": {
-            "anyOf": [
-              {
-                "properties": {
-                  "kind": {
-                    "const": "repository"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              },
-              {
-                "properties": {
-                  "kind": {
-                    "const": "git_ref"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "dimension": {
-            "const": "network"
-          }
-        },
-        "required": [
-          "dimension"
-        ]
-      },
-      "then": {
-        "properties": {
-          "target": {
-            "anyOf": [
-              {
-                "properties": {
-                  "kind": {
-                    "const": "network"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "dimension": {
-            "const": "resource"
-          }
-        },
-        "required": [
-          "dimension"
-        ]
-      },
-      "then": {
-        "properties": {
-          "target": {
-            "anyOf": [
-              {
-                "properties": {
-                  "kind": {
-                    "const": "resource"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "dimension": {
-            "const": "knowledge"
-          }
-        },
-        "required": [
-          "dimension"
-        ]
-      },
-      "then": {
-        "properties": {
-          "target": {
-            "anyOf": [
-              {
-                "properties": {
-                  "kind": {
-                    "const": "knowledge"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              },
-              {
-                "properties": {
-                  "kind": {
-                    "const": "project"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "dimension": {
-            "const": "publication"
-          }
-        },
-        "required": [
-          "dimension"
-        ]
-      },
-      "then": {
-        "properties": {
-          "target": {
-            "anyOf": [
-              {
-                "properties": {
-                  "kind": {
-                    "const": "publication"
-                  }
-                },
-                "required": [
-                  "kind"
-                ]
-              }
-            ]
           }
         }
       }
