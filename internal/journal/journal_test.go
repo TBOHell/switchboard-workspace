@@ -3,13 +3,14 @@ package journal
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 )
 
 func TestBeginIsIdempotentAndCompleteIsStable(t *testing.T) {
-	j, err := Open(t.TempDir() + "/ops.jsonl")
+	j, err := Open(filepath.Join(t.TempDir(), "journal", "ops.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestBeginIsIdempotentAndCompleteIsStable(t *testing.T) {
 }
 
 func TestConcurrentBeginCreatesExactlyOnePendingRecord(t *testing.T) {
-	j, err := Open(t.TempDir() + "/ops.jsonl")
+	j, err := Open(filepath.Join(t.TempDir(), "journal", "ops.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestConcurrentBeginCreatesExactlyOnePendingRecord(t *testing.T) {
 }
 
 func TestJournalFailsClosedOnCorruptRecord(t *testing.T) {
-	path := t.TempDir() + "/ops.jsonl"
+	path := filepath.Join(t.TempDir(), "journal", "ops.jsonl")
 	j, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -91,5 +92,43 @@ func TestJournalFailsClosedOnCorruptRecord(t *testing.T) {
 	}
 	if _, _, err := j.Begin("second", Digest([]byte("two"))); err == nil {
 		t.Fatal("expected corrupt journal to fail closed")
+	}
+}
+
+func TestBeginRejectsInvalidDigest(t *testing.T) {
+	j, err := Open(filepath.Join(t.TempDir(), "journal", "ops.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := j.Begin("key", "not-a-digest"); err == nil {
+		t.Fatal("expected invalid digest rejection")
+	}
+}
+
+func TestJournalRejectsIncompleteFinalRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "journal", "ops.jsonl")
+	j, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := j.Begin("first", Digest([]byte("one"))); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(info.Size() - 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := j.Begin("second", Digest([]byte("two"))); err == nil {
+		t.Fatal("expected incomplete final record to fail closed")
 	}
 }
