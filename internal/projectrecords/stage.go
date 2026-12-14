@@ -38,20 +38,20 @@ type SubmissionManifest struct {
 	SubmissionID         string    `json:"submission_id"`
 	ProjectID            string    `json:"project_id"`
 	TaskID               string    `json:"task_id"`
-	ActorID               string    `json:"actor_id"`
-	SourceID              string    `json:"source_id"`
-	SourceKind            string    `json:"source_kind"`
-	RootID                string    `json:"root_id"`
-	RelativePath          string    `json:"relative_path"`
-	BaseVersion           string    `json:"base_version"`
-	BaseAuthorityVersion  string    `json:"base_authority_version"`
-	BaseDigest            string    `json:"base_digest"`
-	CandidateVersion      string    `json:"candidate_version"`
-	CandidateDigest       string    `json:"candidate_digest"`
-	CandidateSize         int64     `json:"candidate_size"`
-	CandidateFile         string    `json:"candidate_file"`
-	State                 string    `json:"state"`
-	CreatedAt             time.Time `json:"created_at"`
+	ActorID              string    `json:"actor_id"`
+	SourceID             string    `json:"source_id"`
+	SourceKind           string    `json:"source_kind"`
+	RootID               string    `json:"root_id"`
+	RelativePath         string    `json:"relative_path"`
+	BaseVersion          string    `json:"base_version"`
+	BaseAuthorityVersion string    `json:"base_authority_version"`
+	BaseDigest           string    `json:"base_digest"`
+	CandidateVersion     string    `json:"candidate_version"`
+	CandidateDigest      string    `json:"candidate_digest"`
+	CandidateSize        int64     `json:"candidate_size"`
+	CandidateFile        string    `json:"candidate_file"`
+	State                string    `json:"state"`
+	CreatedAt            time.Time `json:"created_at"`
 }
 
 type StagedSubmission struct {

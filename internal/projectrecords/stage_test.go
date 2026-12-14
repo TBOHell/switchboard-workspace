@@ -206,9 +206,9 @@ func TestStageManifestKeepsAuthorityRevisionSeparateFromContentVersion(t *testin
 	}
 	staging := privateDir(t, filepath.Join(t.TempDir(), "staging"))
 	submission, err := StageUpdate(context.Background(), loader, staging, StageRequest{
-		ProjectID: "project-1",
-		TaskID: "task-1",
-		ActorID: "human-1",
+		ProjectID:        "project-1",
+		TaskID:           "task-1",
+		ActorID:          "human-1",
 		AuthorityVersion: "git:abc123",
 		Source: SourceDeclaration{
 			ID: base.ID, Kind: base.Kind, RootID: base.RootID, RelativePath: base.RelativePath,
