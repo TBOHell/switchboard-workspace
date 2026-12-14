@@ -21,7 +21,7 @@ Phase B begins only after explicit owner approval.
 - **M3 Knowledge Engine:** SQLite/FTS5, cataloguing, extraction, provenance, Research Package intake, Knowledge API and recall. Untrusted processors require minimum G1-verified isolation.
 - **M4 Live Files:** Floor Watch, stable-save detection, Revision Registration, Understanding queue and scheduling.
 - **M5 Workshop/Tool Chest:** tool contract, native application integration, sandboxed processors and session tracking.
-- **M6 Agent Runtime/Conversations:** managed adapters, default sandboxed sessions, Researcher, Agent Director, conversation lifecycle and multi-agent coordination.
+- **M6 Agent Runtime/Conversations:** managed adapters, session-scoped local isolation, Researcher, Agent Director, conversation lifecycle and multi-agent coordination. Remote inference remains external; remote publication requires Gateway.
 - **M7 Desktop App:** Application, Workspace and Headless profiles over shared Local Core.
 
 ## Gateway track
@@ -30,7 +30,7 @@ Phase B begins only after explicit owner approval.
 - **G3 Enforcement:** follows G2 and M5; prove controlled components cannot bypass Gateway. Required before enabling network-managed cloud agents or network-enabled tools.
 
 ## Dependency rules
-M5 requires G1 evidence. M6 managed agents require tested sandbox backend. M3 untrusted processors require a minimum G1-verified isolation profile; unsupported processors remain disabled. Network-enabled managed agents require G3 or remain disabled/clearly uncontrolled. Local agents and Local Core never depend on Gateway. Remote fetch requires authorized route. Researcher design begins in Phase A; external research execution needs approved Gateway. Agent Director publication/submissions require review workflow.
+M5 requires G1 evidence. M6 managed agents require tested sandbox backend. M3 untrusted processors require a minimum G1-verified isolation profile; unsupported processors remain disabled. Network-enabled managed agents require G3 or remain disabled/clearly uncontrolled. Local agents and Local Core never depend on Gateway. Remote fetch requires authorized route. Researcher design begins in Phase A; external research execution needs approved Gateway. Agent Director generation/local export works offline; remote publication/submissions require Gateway after G2/G3 plus review workflow.
 
 ## Development controls
 One bounded step per session; reviewed milestone spec and testable “Done when”; task branches/worktrees; protected integration requires approval; update code/tests/docs/decisions/handoffs together. Marketplace, remote-work and broad cloud orchestration are not implicit scope.

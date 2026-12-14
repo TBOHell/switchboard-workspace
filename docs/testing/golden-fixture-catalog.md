@@ -23,7 +23,7 @@ Markdown with headings/anchors, Unicode text, duplicate syndicated article, cont
 Two distinct adapter simulators; role/capability mismatch; duplicate/out-of-order events; partial message capture; cancellation at every state; timeout; resource exhaustion; crash/restart; stale Entry Pack; handoff with missing fields; malicious tool request; cross-project access attempt.
 
 ## Governance fixtures
-Valid/invalid permission policy; approval replay; changed content digest; expired approval; stale base commit; rejected submission; partial apply failure; conversation deletion with single-source claim, multi-source claim, decision, derived summary and backup copy; Agent Director leakage/staleness.
+Valid/invalid permission policy; approval replay; changed content digest; expired approval; stale base commit; rejected submission; partial apply failure; conversation deletion with single-source claim, multi-source claim, decision, derived summary and backup copy; Agent Director leakage/staleness; direct publication bypass attempt.
 
 ## Network/sandbox fixtures
 DNS, IPv4, IPv6, raw socket, proxy, loopback, LAN, inherited FD, Unix socket, Core API token replay, credential path discovery, path traversal, symlink escape and Gateway termination.

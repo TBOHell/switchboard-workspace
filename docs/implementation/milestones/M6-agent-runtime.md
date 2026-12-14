@@ -1,6 +1,6 @@
 # M6 — Agent runtime and conversations
 
-**Depends on:** M1, M3, M5 and tested Sandbox Manager; G3 before network-enabled managed cloud agents  
+**Depends on:** M1, M3, M5 and tested Sandbox Manager; G2/G3 before remote Agent Director publication or network-enabled managed cloud adapters  
 **Goal:** run agent-agnostic managed sessions and external-aware collaboration.
 
 ## Scope
@@ -10,7 +10,7 @@
 - Initial roles Researcher/Developer/Designer/Analyst; roles remain provider-independent.
 - Agent adapters selected by conformance and feasibility; Claude Code and one local model are candidates, not architecture requirements.
 - Research Package production, validation and Knowledge Engine intake.
-- Agent Director generation, curated versioned publication and return submission.
+- Agent Director generation and local export; remote publication only through Gateway after G2/G3 and destination approval.
 - Visible configurable conversation capture and owner-approved lifecycle.
 - Stop conditions, budgets, cancellation, staging, cleanup and interrupted-session recovery.
 - Multi-agent delegation with permission ceilings, separate workspaces, bounded budgets and structured handoffs.
@@ -22,6 +22,7 @@
 - Remote inference is never labelled locally sandboxed; local connector/egress controls are evidenced.
 - Researcher preserves sources and cannot self-promote knowledge.
 - Agent Director includes only approved content and source versions.
+- Local projection generation/export works offline; remote publication uses Gateway and explicit destination approval.
 - External-aware agents are labelled unmanaged.
 - Session handoff and exit cleanup are verified.
 - Interrupted sessions do not auto-resume or repeat side effects.

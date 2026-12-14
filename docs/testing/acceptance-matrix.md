@@ -31,7 +31,7 @@
 | Managed agent lifecycle | M6 | Legal transitions, stop, cleanup and handoff |
 | Interrupted agent recovery | M6 | No blind restart; partial effects inspected |
 | Researcher role | M3/M6 | Package evidence, data-egress record and review state |
-| Agent Director | M6 | Allowlist, exclusion, version, freshness and publication approval |
+| Agent Director | M6/G2/G3 | Allowlist, exclusion, version, freshness, publication approval and Gateway-only remote publication |
 | Staging and Review | M5/M6 | Changed artifact invalidates approval; stale base blocks apply |
 | Data lifecycle | M6 | Conversation impact preview, purge and backup expiry drills; single/multi-source claims; decision citation; interrupted deletion |
 | Multi-agent delegation | M6 | Child cannot exceed parent grants; separate workspaces; cancellation/recovery |

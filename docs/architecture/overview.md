@@ -34,6 +34,8 @@ flowchart TB
   AO --> AD
  end
  RM -. authorized remote operations .-> GW[Network Gateway]
+ AD -. approved remote publication .-> GW
+ SI -. approved remote submission .-> GW
  SB -. approved remote inference/data egress .-> GW
  SM -. approved tool egress .-> GW
  GW --> EXT[Approved external destinations]

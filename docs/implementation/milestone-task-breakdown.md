@@ -81,12 +81,12 @@
 4. Implement stop/cancel/resource limit and interrupted-session recovery.
 5. Implement conversation capture and owner-approved lifecycle.
 6. Implement Researcher role and package production/intake.
-7. Implement Agent Director generation/publication and external submission intake.
+7. Implement Agent Director generation/local export; remote publication only after G2/G3.
 8. Implement multi-agent coordination without shared-writer workspaces.
 9. Implement staging/review and apply handlers for supported output types.
 10. Distinguish local inference from remote inference; remote provider execution is never labelled locally sandboxed.
 
-**Gate:** two adapters pass equivalent role tests; local isolation/cleanup verified; remote egress boundary recorded; output cannot bypass staging; data lifecycle drills pass.
+**Gate:** two adapters pass equivalent role tests; local isolation/cleanup verified; remote egress boundary recorded; remote publication uses Gateway; output cannot bypass staging; data lifecycle drills pass.
 
 ## M7 — Desktop App
 1. Evaluate toolkit against Linux integration, accessibility, file dialogs, native app launch, packaging and maintenance.

@@ -4,7 +4,7 @@
 **Goal:** implement policy and mediation for explicitly approved network-enabled components.
 
 ## Scope
-Component identity and request authorization; destination, purpose, direction and data-class rules; brokered credentials; activity records with secret redaction; approved network paths for Git and research; safe failure behavior that leaves Local Core usable.
+Component identity and request authorization; destination, purpose, direction and data-class rules; brokered credentials; activity records with secret redaction; approved network paths for Git and research; safe failure behavior that leaves Local Core usable; authorized Git, research and Agent Director publication/submission routes.
 
 ## Acceptance
 - Allowed destinations work through approved route where enforcement claimed.

@@ -22,6 +22,9 @@ Credentials remain in trusted host/Gateway-side broker. Agents do not receive re
 ## Git and research
 Repository Manager requests a specific network operation through authorized mechanism. Fetch-on-entry is allowed only under project/network policy and is not integration. Researcher uses approved destinations and treats transmitted search terms/context as data leaving the Local Core.
 
+## Agent Director publication and external submissions
+Projection generation and local export work offline. Publishing a projection to a remote repository/service is a distinct outbound operation through Gateway, requiring destination/audience/data-class policy and approval bound to the exact projection digest. External submissions return through an approved Gateway/Repository Manager route or explicit user import; they are untrusted and enter Staging and Review.
+
 ## Enforcement
 G1/G2/G3 test DNS, raw sockets, alternate routes, proxies, subprocesses, IPv4/IPv6, LAN reachability, redirects, DNS rebinding and failures as applicable. Do not claim Gateway-only networking unless bypass tests prove it.
 
@@ -29,4 +32,4 @@ G1/G2/G3 test DNS, raw sockets, alternate routes, proxies, subprocesses, IPv4/IP
 Native applications that cannot be constrained are labelled not controlled/partly controlled/declared-only. UI/docs must not imply stronger guarantees.
 
 ## Acceptance
-Allowed destinations work only through authorized routes where claimed; denied destinations fail and are logged; redirects cannot bypass policy; bypass drills fail; Gateway shutdown leaves local work running; credentials remain unavailable to agents.
+Allowed destinations work only through authorized routes where claimed; denied destinations fail and are logged; redirects cannot bypass policy; bypass drills fail; Gateway shutdown leaves local work running; credentials remain unavailable to agents; Agent Director publication and external submission never bypass Gateway.
