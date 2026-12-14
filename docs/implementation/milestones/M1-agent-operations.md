@@ -15,8 +15,8 @@
 
 ## Implementation slices
 1. **M1.1 — Read-only Repository Inspector (implemented and CI-verified):** local Git identity, branch/HEAD, remote names, dirty/staged/unstaged/untracked/conflict state, changed paths, active Git operation and cached upstream relationship. No fetch, remote URL disclosure, ref mutation, worktree mutation or network.
-2. **M1.2 — Project record provider and staging (active):** explicit-path loading of instructions, start card, decisions, questions, routes and handoffs; source version/digest checks; immutable staged candidates. Do not scan or infer source paths. Do not select canonical manifest format before ADR-0018.
-3. **M1.3 — Entry Pack and context resolver (domain prototype added):** project/task/role/adapter identity, route, instruction sequence, source versions, accepted decisions/questions, relevant handoffs, repository observations and explicit next step. Wire to the M1.2 provider and validate real source freshness.
+2. **M1.2 — Project record loading and staging (initial implementation):** explicit-path, no-follow loading of declared small records; content-version/digest checks; immutable candidate staging with no authority apply. No directory scanning and no canonical manifest choice.
+3. **M1.3 — Entry Pack and context resolver (domain prototype added):** project/task/role/adapter identity, route, instruction sequence, source versions, applicable decisions/questions, relevant handoffs, repository observations and explicit next step. Wire this to the M1.2 provider and validate source freshness.
 4. **M1.4 — Permission resolver:** independent read/write/tool/network/Git operation capabilities, deny-by-default resolution and auditable authorization result. It must not treat Entry Pack capability level as a grant.
 5. **M1.5 — Agent adapter contract types:** provider-neutral session request, events, checkpoints and results; no provider-specific authority.
 6. **M1.6 — Task worktrees and repository operations:** task-specific worktree/branch creation and operation separation. Fetch remains disabled until the Gateway authorization path exists.
@@ -37,4 +37,4 @@
 - Handoff continuation creates a new session; interrupted sessions do not resume.
 
 ## Current status
-M1.1 passed GitHub Actions run [49391369542](https://github.com/TBOHell/switchboard-workspace/actions/runs/49391369542). Initial provider-independent Entry Pack, handoff-validation and session-state domain types are being added. The next M1.2 implementation step is explicit-path record loading and staging. Manifest serialization, permission resolution, adapter execution, fetch-on-entry and task worktrees remain unimplemented.
+M1.1 passed GitHub Actions run [49391369542](https://github.com/TBOHell/switchboard-workspace/actions/runs/49391369542). Initial M1.2 record loading/staging and M1.3 context-domain foundations are present on the branch; their integrated CI result is pending. The manifest format, permission resolver, adapter execution, Gateway fetch, task worktrees and staged apply remain unimplemented.

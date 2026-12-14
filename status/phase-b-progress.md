@@ -73,3 +73,18 @@ Added the `internal/agentops` domain package:
 - Session state transitions cover requested/resolved/prepared/running/waiting and terminal states; interrupted sessions cannot resume.
 
 **Verification status:** new M1.2 code and tests are staged in the next branch commit; the M1.2 CI result is pending. The code is a domain foundation only: no project record provider, staged file writer, manifest parser, permission grant, adapter launch, sandbox enforcement or durable session store exists yet.
+
+
+## M1.2 — Explicit project record loading and staging
+
+Implemented on the active branch:
+- `internal/projectrecords` pins explicitly registered roots and loads caller-declared relative paths only; it does not scan or infer file locations.
+- Linux no-follow `openat` traversal rejects symlinked path components, traversal, non-canonical paths and non-regular files.
+- Root ownership and group/world write checks; per-record 1 MiB limit; content SHA-256 versioning and expected-version stale detection.
+- `StageUpdate` revalidates the exact source base digest/version and creates a separate, private, create-only submission with candidate bytes and manifest. It syncs candidate, manifest and containing directories.
+- `ReadSubmission` verifies manifest framing and candidate size/digest. No apply path is present; original source files are never modified.
+- Unit tests cover nested explicit reads, unsafe paths, symlinks/FIFOs, root checks, size limits, stale versions, cancellation/close, no-op rejection, stale staging, authoritative-source preservation and candidate tamper detection.
+
+The initial `internal/agentops` domain package also passed GitHub Actions run [49392445044](https://github.com/TBOHell/switchboard-workspace/actions/runs/49392445044) on commit `5a458bc455fcb88337d5cd99553e423cecb27751`. This included role/adapter separation, deterministic Entry Pack generation, relevant handoff selection, strict handoff decoding and session lifecycle tests.
+
+**Current gate:** the latest project-record loader/staging code is committed to the branch but its GitHub Actions result is pending. No M1.2 end-to-end CI success is claimed yet. The loader and stager are not wired to a canonical project manifest; ADR-0018 remains open. Staged candidates are not approved or applied.

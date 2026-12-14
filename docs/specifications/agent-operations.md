@@ -46,3 +46,10 @@ Stop on owner decision, missing permission, ambiguous repository state, unresolv
 ## Initial implementation boundary
 
 The `internal/agentops` package provides provider-independent role/adapter descriptors, Entry Pack construction, handoff validation and a session lifecycle guard. It consumes a resolved ProjectSnapshot supplied by a future registry provider. It does not choose or parse the canonical Project Manifest, persist project records, launch providers, grant permissions or enforce sandboxing. Capability declarations and Entry Pack digests are descriptive/integrity aids, not authority or signatures. Remote inference remains labelled external to the local OS boundary.
+
+
+## Initial implementation status
+
+The active branch now contains a provider-independent `internal/agentops` package for role/adapter descriptors, Entry Pack construction, strict handoff decoding and session-state transitions. The `internal/projectrecords` package adds explicit-path record snapshots and create-only staged updates. Both are foundations, not a completed Agent Operations service.
+
+Project record roots and source paths are declared by the caller. The loader does not discover or scan project files; it rejects traversal, symlinks, non-regular files and stale expected content versions. Candidate changes are staged separately and never applied to authoritative sources. No manifest format was selected, no permissions are granted by a role or Entry Pack, and no adapter process or sandbox is launched by these packages.
