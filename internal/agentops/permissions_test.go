@@ -143,7 +143,7 @@ func TestResolvePermissionRejectsOperationResourceTypeConfusion(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: "session-1", ProjectID: "project-1",
-		Resource: PermissionResource{Kind: "network_destination", ID: "api.example.test"},
+		Resource:  PermissionResource{Kind: "network_destination", ID: "api.example.test"},
 		Operation: PermissionFileWrite, At: now,
 	}
 	if _, err := ResolvePermission(session, nil, request); err == nil {
@@ -151,7 +151,7 @@ func TestResolvePermissionRejectsOperationResourceTypeConfusion(t *testing.T) {
 	}
 	grant := PermissionGrant{
 		GrantID: "bad-target", SessionID: "session-1", ProjectID: "project-1",
-		Resource: PermissionResource{Kind: "file", ID: "README.md"},
+		Resource:  PermissionResource{Kind: "file", ID: "README.md"},
 		Operation: PermissionNetworkRequest, ApprovedAt: now.Add(-time.Minute),
 	}
 	request.Resource = PermissionResource{Kind: "file", ID: "README.md"}
