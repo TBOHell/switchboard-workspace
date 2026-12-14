@@ -137,3 +137,26 @@ func TestPermissionDecisionDoesNotDependOnRoleOrAdapter(t *testing.T) {
 		t.Fatalf("authorization should be independent of role/adapter: %#v %v", decision, err)
 	}
 }
+
+func TestResolvePermissionRejectsOperationResourceTypeConfusion(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
+	request := AuthorizationRequest{
+		SessionID: "session-1", ProjectID: "project-1",
+		Resource: PermissionResource{Kind: "network_destination", ID: "api.example.test"},
+		Operation: PermissionFileWrite, At: now,
+	}
+	if _, err := ResolvePermission(session, nil, request); err == nil {
+		t.Fatal("file write against a network destination must be rejected")
+	}
+	grant := PermissionGrant{
+		GrantID: "bad-target", SessionID: "session-1", ProjectID: "project-1",
+		Resource: PermissionResource{Kind: "file", ID: "README.md"},
+		Operation: PermissionNetworkRequest, ApprovedAt: now.Add(-time.Minute),
+	}
+	request.Resource = PermissionResource{Kind: "file", ID: "README.md"}
+	request.Operation = PermissionFileRead
+	if _, err := ResolvePermission(session, []PermissionGrant{grant}, request); err == nil {
+		t.Fatal("malformed grant target/operation pairing must be rejected")
+	}
+}

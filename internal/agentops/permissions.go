@@ -93,6 +93,9 @@ func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, reque
 	if !validPermissionOperation(request.Operation) {
 		return AuthorizationDecision{}, fmt.Errorf("unsupported permission operation %q", request.Operation)
 	}
+	if err := validatePermissionTarget(request.Resource, request.Operation); err != nil {
+		return AuthorizationDecision{}, err
+	}
 
 	seen := make(map[string]bool, len(grants))
 	for _, grant := range grants {
@@ -106,6 +109,9 @@ func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, reque
 			return AuthorizationDecision{}, fmt.Errorf("permission grant %q is incomplete", grant.GrantID)
 		}
 		if err := validatePermissionResource(grant.Resource); err != nil {
+			return AuthorizationDecision{}, fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
+		}
+		if err := validatePermissionTarget(grant.Resource, grant.Operation); err != nil {
 			return AuthorizationDecision{}, fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
 		}
 		if !grant.ExpiresAt.IsZero() && !grant.ExpiresAt.After(grant.ApprovedAt) {
@@ -163,4 +169,26 @@ func validPermissionOperation(operation PermissionOperation) bool {
 	default:
 		return false
 	}
+}
+
+func validatePermissionTarget(resource PermissionResource, operation PermissionOperation) error {
+	expectedKind := ""
+	switch operation {
+	case PermissionFileRead, PermissionFileWrite:
+		expectedKind = "file"
+	case PermissionAssetRead, PermissionAssetWrite:
+		expectedKind = "asset"
+	case PermissionKnowledgeRead, PermissionKnowledgeWrite:
+		expectedKind = "knowledge_record"
+	case PermissionToolInvoke:
+		expectedKind = "tool"
+	case PermissionNetworkRequest:
+		expectedKind = "network_destination"
+	case PermissionGitInspect, PermissionGitFetch, PermissionGitBranch, PermissionGitCommit, PermissionGitPush:
+		expectedKind = "git_repository"
+	}
+	if resource.Kind != expectedKind {
+		return fmt.Errorf("operation %q requires a %q resource, got %q", operation, expectedKind, resource.Kind)
+	}
+	return nil
 }
