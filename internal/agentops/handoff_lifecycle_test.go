@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -319,5 +320,106 @@ func TestHandoffLifecycleStoreRejectsMalformedContinuationEnvelope(t *testing.T)
 	})
 	if !errors.Is(err, ErrHandoffConflict) {
 		t.Fatalf("session history/updated time mismatch must be rejected by store: %v", err)
+	}
+}
+
+// Concurrent receipt requests must produce one immutable disposition. The
+// in-memory store serializes the transition; the losing contradictory request
+// must observe a conflict rather than overwrite the winner.
+func TestConcurrentHandoffReceiptsCannotOverwriteEachOther(t *testing.T) {
+	ctx := context.Background()
+	service, _, sender, handoff, _ := newHandoffLifecycleFixture(t)
+	published, err := service.Publish(ctx, sender, "recipient-agent-1", handoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dispositions := []HandoffReceiptDisposition{HandoffReceiptReceived, HandoffReceiptDeclined}
+	errs := make([]error, len(dispositions))
+	var wg sync.WaitGroup
+	for i, disposition := range dispositions {
+		wg.Add(1)
+		go func(i int, disposition HandoffReceiptDisposition) {
+			defer wg.Done()
+			_, errs[i] = service.Acknowledge(ctx, handoff.HandoffID, published.Digest, "recipient-agent-1", disposition)
+		}(i, disposition)
+	}
+	wg.Wait()
+
+	successes, conflicts := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			successes++
+		case errors.Is(err, ErrHandoffConflict):
+			conflicts++
+		default:
+			t.Fatalf("unexpected concurrent receipt error: %v", err)
+		}
+	}
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("want one successful receipt and one conflict, got successes=%d conflicts=%d errors=%v", successes, conflicts, errs)
+	}
+	record, err := service.store.Get(ctx, handoff.HandoffID)
+	if err != nil || record.Acknowledgement == nil {
+		t.Fatalf("winning receipt was not persisted in store: %#v %v", record, err)
+	}
+	if record.State != HandoffStateAcknowledged && record.State != HandoffStateDeclined {
+		t.Fatalf("unexpected final receipt state %q", record.State)
+	}
+	if record.Acknowledgement.Disposition != HandoffReceiptReceived && record.Acknowledgement.Disposition != HandoffReceiptDeclined {
+		t.Fatalf("unexpected final receipt disposition %q", record.Acknowledgement.Disposition)
+	}
+}
+
+// Two concurrent continuation attempts may not bind one handoff to different
+// new sessions. Exactly one requested session becomes the recorded continuation.
+func TestConcurrentHandoffContinuationsChooseOneNewSession(t *testing.T) {
+	ctx := context.Background()
+	service, _, sender, handoff, _ := newHandoffLifecycleFixture(t)
+	published, err := service.Publish(ctx, sender, "recipient-agent-1", handoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	acknowledged, err := service.Acknowledge(ctx, handoff.HandoffID, published.Digest, "recipient-agent-1", HandoffReceiptReceived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack := continuationEntryPack(t, handoff.HandoffID, acknowledged.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	service.now = func() time.Time { return pack.CreatedAt.Add(time.Second) }
+
+	sessionIDs := []string{"continuation-session-a", "continuation-session-b"}
+	errs := make([]error, len(sessionIDs))
+	var wg sync.WaitGroup
+	for i, sessionID := range sessionIDs {
+		wg.Add(1)
+		go func(i int, sessionID string) {
+			defer wg.Done()
+			_, errs[i] = service.StartContinuation(ctx, handoff.HandoffID, published.Digest, "recipient-agent-1", sessionID, pack)
+		}(i, sessionID)
+	}
+	wg.Wait()
+
+	successes, conflicts := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			successes++
+		case errors.Is(err, ErrHandoffConflict):
+			conflicts++
+		default:
+			t.Fatalf("unexpected concurrent continuation error: %v", err)
+		}
+	}
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("want one successful continuation and one conflict, got successes=%d conflicts=%d errors=%v", successes, conflicts, errs)
+	}
+	record, err := service.store.Get(ctx, handoff.HandoffID)
+	if err != nil || record.Continuation == nil || record.State != HandoffStateContinued {
+		t.Fatalf("winning continuation was not recorded: %#v %v", record, err)
+	}
+	winner := record.Continuation.Session.SessionID
+	if winner != sessionIDs[0] && winner != sessionIDs[1] {
+		t.Fatalf("unexpected continuation session ID %q", winner)
 	}
 }
