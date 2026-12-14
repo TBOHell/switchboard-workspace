@@ -12,8 +12,6 @@ import (
 	"github.com/TBOHell/switchboard-workspace/internal/agentops"
 )
 
-const HandoffReviewCapability = "handoff.review"
-
 var (
 	ErrUnauthenticated = errors.New("authenticated principal is unavailable")
 	ErrNotAuthorized   = errors.New("principal is not authorized for this handoff operation")
@@ -23,17 +21,7 @@ var (
 // Principal is produced only by the trusted authentication boundary. Request
 // payloads must never be used to construct this value.
 type Principal struct {
-	ID           string
-	Capabilities []string
-}
-
-func (p Principal) HasCapability(want string) bool {
-	for _, capability := range p.Capabilities {
-		if capability == want || capability == "*" {
-			return true
-		}
-	}
-	return false
+	ID string
 }
 
 type AuthenticatedPrincipalSource interface {
@@ -66,8 +54,18 @@ type ContinuationSessionIDSource interface {
 	SessionIDForHandoff(ctx context.Context, handoffID string) (string, error)
 }
 
-type HandoffStore interface {
-	Get(ctx context.Context, handoffID string) (agentops.HandoffLifecycleRecord, error)
+type HandoffReviewAuthorization struct {
+	PrincipalID     string
+	ProjectID       string
+	HandoffID       string
+	SubmissionID    string
+	CandidateDigest string
+}
+
+// HandoffReviewAuthorizer evaluates the reviewer against the exact project,
+// handoff, submission and candidate digest. Implementations must fail closed.
+type HandoffReviewAuthorizer interface {
+	AuthorizeHandoffReview(ctx context.Context, request HandoffReviewAuthorization) error
 }
 
 type HandoffCore struct {
@@ -76,7 +74,7 @@ type HandoffCore struct {
 	recipients RecipientDirectory
 	packs      ContinueEntryPackFactory
 	sessionIDs ContinuationSessionIDSource
-	handoffs   HandoffStore
+	reviewAuth HandoffReviewAuthorizer
 	lifecycle  *agentops.HandoffLifecycleService
 	now        func() time.Time
 }
@@ -87,15 +85,15 @@ type HandoffCoreDependencies struct {
 	Recipients RecipientDirectory
 	Packs      ContinueEntryPackFactory
 	SessionIDs ContinuationSessionIDSource
-	Handoffs   HandoffStore
+	ReviewAuth HandoffReviewAuthorizer
 	Lifecycle  *agentops.HandoffLifecycleService
 	Clock      func() time.Time
 }
 
 func NewHandoffCore(deps HandoffCoreDependencies) (*HandoffCore, error) {
 	if deps.Principals == nil || deps.Sessions == nil || deps.Recipients == nil ||
-		deps.Packs == nil || deps.SessionIDs == nil || deps.Handoffs == nil || deps.Lifecycle == nil {
-		return nil, errors.New("handoff Core requires principal, session, recipient, pack, session ID, store and lifecycle dependencies")
+		deps.Packs == nil || deps.SessionIDs == nil || deps.ReviewAuth == nil || deps.Lifecycle == nil {
+		return nil, errors.New("handoff Core requires principal, session, recipient, pack, session ID, review authorization and lifecycle dependencies")
 	}
 	clock := deps.Clock
 	if clock == nil {
@@ -103,7 +101,7 @@ func NewHandoffCore(deps HandoffCoreDependencies) (*HandoffCore, error) {
 	}
 	return &HandoffCore{
 		principals: deps.Principals, sessions: deps.Sessions, recipients: deps.Recipients,
-		packs: deps.Packs, sessionIDs: deps.SessionIDs, handoffs: deps.Handoffs,
+		packs: deps.Packs, sessionIDs: deps.SessionIDs, reviewAuth: deps.ReviewAuth,
 		lifecycle: deps.Lifecycle, now: clock,
 	}, nil
 }
@@ -129,8 +127,14 @@ func (core *HandoffCore) Publish(ctx context.Context, senderSessionID, recipient
 	if err != nil {
 		return agentops.HandoffLifecycleRecord{}, err
 	}
+	if strings.TrimSpace(senderSessionID) == "" || strings.TrimSpace(senderSessionID) != senderSessionID {
+		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
+	}
 	sender, err := core.sessions.GetManagedSession(ctx, senderSessionID)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return agentops.HandoffLifecycleRecord{}, ctxErr
+		}
 		return agentops.HandoffLifecycleRecord{}, fmt.Errorf("%w: %v", ErrSessionMissing, err)
 	}
 	if sender.OwnerID != principal.ID || sender.Lifecycle.SessionID != senderSessionID ||
@@ -151,7 +155,7 @@ func (core *HandoffCore) Acknowledge(ctx context.Context, handoffID, digest stri
 	if err != nil {
 		return agentops.HandoffLifecycleRecord{}, err
 	}
-	record, err := core.handoffs.Get(ctx, handoffID)
+	record, err := core.lifecycle.Get(ctx, handoffID)
 	if err != nil {
 		return agentops.HandoffLifecycleRecord{}, err
 	}
@@ -207,14 +211,26 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 	return continued, nil
 }
 
-// ReviewStagedArtifact requires an authenticated principal with the explicit
-// review capability. The lifecycle service re-verifies the immutable Staging item.
+// ReviewStagedArtifact resolves the handoff from the authoritative lifecycle
+// store, authorizes the reviewer against the exact project and candidate, then
+// lets Agent Operations re-verify the immutable Staging submission.
 func (core *HandoffCore) ReviewStagedArtifact(ctx context.Context, handoffID, digest, submissionID, candidateDigest string, disposition agentops.HandoffArtifactReviewDisposition) (agentops.HandoffLifecycleRecord, error) {
 	principal, err := core.principal(ctx)
 	if err != nil {
 		return agentops.HandoffLifecycleRecord{}, err
 	}
-	if !principal.HasCapability(HandoffReviewCapability) {
+	record, err := core.lifecycle.Get(ctx, handoffID)
+	if err != nil {
+		return agentops.HandoffLifecycleRecord{}, err
+	}
+	if record.Digest != digest {
+		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
+	}
+	request := HandoffReviewAuthorization{
+		PrincipalID: principal.ID, ProjectID: record.Handoff.ProjectID,
+		HandoffID: handoffID, SubmissionID: submissionID, CandidateDigest: candidateDigest,
+	}
+	if err := core.reviewAuth.AuthorizeHandoffReview(ctx, request); err != nil {
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
 	return core.lifecycle.ReviewStagedArtifact(ctx, handoffID, digest, submissionID, candidateDigest, principal.ID, disposition)
