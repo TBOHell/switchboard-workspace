@@ -1,0 +1,8 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-request",
+  "error_code": "FORBIDDEN",
+  "error_class": "denied",
+  "message": "Synthetic denial.",
+  "retryable": false
+}

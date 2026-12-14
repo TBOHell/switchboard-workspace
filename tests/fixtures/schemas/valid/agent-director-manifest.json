@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "projection_id": "fixture-projection",
+  "projection_version": 1,
+  "project_id": "fixture-project",
+  "audience": "reviewer",
+  "purpose": "Synthetic schema fixture",
+  "generated_at": "2026-12-14T12:00:00Z",
+  "included_sources": [],
+  "exclusion_policy_version": "0.1",
+  "freshness_state": "current"
+}

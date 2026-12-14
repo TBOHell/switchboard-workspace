@@ -1,0 +1,11 @@
+{
+  "schema_version": "0.1",
+  "event_id": "fixture-audit-event",
+  "occurred_at": "2026-12-14T12:00:00Z",
+  "producer": "fixture-core",
+  "producer_version": "0.1",
+  "operation": "fixture.check",
+  "outcome": "completed",
+  "enforcement_state": "not_applicable",
+  "safe_summary": "Synthetic audit fixture."
+}

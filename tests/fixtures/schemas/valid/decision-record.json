@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1",
+  "decision_id": "fixture-decision",
+  "project_id": "fixture-project",
+  "title": "Synthetic decision",
+  "status": "proposed",
+  "decision": "Use the synthetic fixture.",
+  "created_at": "2026-12-14T12:00:00Z",
+  "author": "fixture-user",
+  "rationale": "Schema validation only.",
+  "consequences": [
+    "No product behavior implied."
+  ]
+}

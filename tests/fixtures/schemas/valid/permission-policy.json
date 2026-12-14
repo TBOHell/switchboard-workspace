@@ -1,0 +1,8 @@
+{
+  "schema_version": "0.1",
+  "policy_id": "fixture-policy",
+  "version": 1,
+  "default": "deny",
+  "rules": [],
+  "inheritance_mode": "restrictive_intersection"
+}

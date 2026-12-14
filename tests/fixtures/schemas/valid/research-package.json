@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1",
+  "package_id": "fixture-research-001",
+  "project_id": "fixture-project",
+  "task_id": "fixture-task",
+  "question": "What does the synthetic source state?",
+  "scope": "One synthetic source only",
+  "created_at": "2026-12-14T12:00:00Z",
+  "researcher": {
+    "role_id": "Researcher",
+    "adapter_id": "fixture-adapter",
+    "adapter_version": "0.1",
+    "provider": "fixture",
+    "session_id": "fixture-session"
+  },
+  "context_manifest": [],
+  "sources": [
+    {
+      "source_id": "fixture-source-1",
+      "title": "Synthetic source",
+      "source_type": "document",
+      "retrieved_at": "2026-12-14T12:00:00Z",
+      "origin_group": "fixture-origin"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "fixture-claim-1",
+      "text": "The fixture source contains a synthetic statement.",
+      "claim_type": "descriptive",
+      "source_refs": [
+        "fixture-source-1"
+      ],
+      "independence_group": "fixture-origin",
+      "attribution": "Researcher"
+    }
+  ],
+  "conflicts": [],
+  "method": {
+    "summary": "Read one synthetic fixture source."
+  },
+  "conclusions": [
+    {
+      "text": "The source contains the stated synthetic claim.",
+      "claim_refs": [
+        "fixture-claim-1"
+      ]
+    }
+  ],
+  "limitations": [
+    "Synthetic test data only."
+  ],
+  "proposed_relationships": [],
+  "review_state": "proposed"
+}

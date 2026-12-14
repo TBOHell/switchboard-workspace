@@ -1,0 +1,23 @@
+{
+  "schema_version": "0.1",
+  "handoff_id": "fixture-handoff",
+  "project_id": "fixture-project",
+  "task_id": "fixture-task",
+  "created_at": "2026-12-14T12:00:00Z",
+  "actor": {
+    "kind": "managed_agent",
+    "id": "fixture-agent",
+    "role_id": "Developer",
+    "adapter_id": "fixture-adapter",
+    "session_id": "fixture-session"
+  },
+  "objective": "Complete a synthetic task.",
+  "completed": [
+    "Created fixture output."
+  ],
+  "source_versions": [],
+  "repository_state": [],
+  "evidence": [],
+  "open_questions": [],
+  "next_action": "Review the fixture."
+}

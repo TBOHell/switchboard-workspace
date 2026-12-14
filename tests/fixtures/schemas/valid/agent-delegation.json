@@ -1,0 +1,23 @@
+{
+  "schema_version": "0.1",
+  "delegation_id": "fixture-delegation",
+  "parent_session_id": "fixture-parent",
+  "parent_task_id": "fixture-parent-task",
+  "child_task_id": "fixture-child-task",
+  "project_id": "fixture-project",
+  "role_id": "Analyst",
+  "input_manifest": [],
+  "allowed_outputs": [
+    "report"
+  ],
+  "permission_ceiling": [
+    "read:fixture"
+  ],
+  "resource_budget": {
+    "wall_time_seconds": 60,
+    "max_concurrency": 1
+  },
+  "stop_conditions": [
+    "budget_exhausted"
+  ]
+}

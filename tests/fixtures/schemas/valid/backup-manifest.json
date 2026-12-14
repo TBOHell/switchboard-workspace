@@ -1,0 +1,11 @@
+{
+  "schema_version": "0.1",
+  "backup_id": "fixture-backup",
+  "created_at": "2026-12-14T12:00:00Z",
+  "coverage": [],
+  "artifacts": [],
+  "integrity": {
+    "manifest_digest": "sha256:fixture",
+    "verified": false
+  }
+}

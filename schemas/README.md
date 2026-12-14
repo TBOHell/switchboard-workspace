@@ -18,12 +18,15 @@ This directory contains draft machine-readable contracts. Draft schemas are vali
 - `decision-record.schema.json` — durable project decision metadata.
 - `audit-event.schema.json` — append-only operational event.
 
+## Fixtures
+`tests/fixtures/schemas/valid/` and `invalid/` contain one synthetic example pair for every current schema. The invalid examples are intentionally empty objects and should fail required-field validation. These fixtures have not yet been run through a JSON Schema validator.
+
 ## Still required
-- Knowledge API operation request/response payloads.
+- Knowledge API operation request/response payload schemas.
 - Conversation export/lifecycle record.
-- Valid/invalid fixture sets and automated compatibility tests for every schema.
+- Automated JSON Schema 2020-12 validation with format checking and compatibility tests.
 
 ## Schema rules
-Each schema declares JSON Schema dialect, identifier, version and compatibility policy. Use strict validation for authorization/security-relevant fields. Unknown optional extension data must be namespaced. Unknown permission or required fields fail closed. Include valid/invalid fixtures and compatibility tests before a schema is accepted.
+Each schema declares JSON Schema dialect, identifier, version and compatibility policy. Use strict validation for authorization/security-relevant fields. Unknown optional extension data must be namespaced. Unknown permission or required fields fail closed. Include valid/invalid fixture sets and compatibility tests before a schema is accepted.
 
 A schema file is not accepted merely because it parses as JSON. It must match its semantic contract and pass fixture validation. All current schemas are drafts; the project manifest JSON serialization in particular remains an owner decision.

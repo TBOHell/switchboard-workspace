@@ -1,0 +1,19 @@
+{
+  "schema_version": "0.1",
+  "adapter_id": "fixture-adapter",
+  "adapter_version": "0.1",
+  "provider": "fixture",
+  "runtime": "fixture-runtime",
+  "execution_location": "local_process",
+  "capabilities": [
+    {
+      "capability_id": "text-input",
+      "supported": true,
+      "conformance_state": "passed",
+      "evidence_ref": "fixture:test"
+    }
+  ],
+  "cancellation": "graceful",
+  "message_capture": "complete",
+  "resource_reporting": "partial"
+}

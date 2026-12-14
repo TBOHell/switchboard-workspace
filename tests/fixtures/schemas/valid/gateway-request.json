@@ -1,0 +1,12 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-gateway-request",
+  "component_id": "fixture-researcher",
+  "operation": "research.search",
+  "destination_id": "fixture-search",
+  "purpose": "Synthetic test",
+  "data_class": [
+    "public_query"
+  ],
+  "requested_at": "2026-12-14T12:00:00Z"
+}

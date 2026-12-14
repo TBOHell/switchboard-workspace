@@ -1,0 +1,29 @@
+{
+  "schema_version": "0.1",
+  "project": {
+    "id": "fixture-project",
+    "name": "Fixture Project",
+    "purpose": "Synthetic validation fixture",
+    "state": "active"
+  },
+  "instructions": [],
+  "records": [],
+  "repositories": [],
+  "asset_roots": [],
+  "knowledge": {
+    "indexing_enabled": true
+  },
+  "roles": [],
+  "permissions": {
+    "default_network": "deny"
+  },
+  "gateway": {
+    "default": "deny",
+    "destinations": []
+  },
+  "backup": {},
+  "publication": {
+    "agent_director_enabled": false,
+    "allowlist": []
+  }
+}
