@@ -14,7 +14,6 @@ func TestHealthRoundTripLocalSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer server.Close()
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +47,9 @@ func TestHealthRoundTripLocalSocket(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("server did not stop")
+	}
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := os.Lstat(path); !os.IsNotExist(err) {
 		t.Fatalf("socket path should be removed, stat error = %v", err)
