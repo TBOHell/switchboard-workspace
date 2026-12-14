@@ -77,6 +77,43 @@ func Listen(path string) (*Server, error) {
 	return &Server{path: abs, listener: ln, uid: uint32(os.Getuid()), socketInfo: info}, nil
 }
 
+// RemoveStaleSocket removes only a current-user-owned Unix socket whose listener
+// is demonstrably absent. Callers must hold the Core instance lock first.
+func RemoveStaleSocket(path string) error {
+	abs, err := filepath.Abs(filepath.Clean(path))
+	if err != nil { return err }
+	info, err := os.Lstat(abs)
+	if errors.Is(err, os.ErrNotExist) { return nil }
+	if err != nil { return err }
+	if info.Mode()&os.ModeSymlink != 0 || info.Mode()&os.ModeSocket == 0 {
+		return errors.New("refusing to remove a non-socket runtime path")
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != uint32(os.Getuid()) {
+		return errors.New("refusing to remove a socket not owned by the current user")
+	}
+	conn, dialErr := net.DialTimeout("unix", abs, 500*time.Millisecond)
+	if dialErr == nil {
+		conn.Close()
+		return errors.New("refusing to remove an active IPC socket")
+	}
+	if !errors.Is(dialErr, syscall.ECONNREFUSED) {
+		return fmt.Errorf("cannot prove IPC socket is stale: %w", dialErr)
+	}
+	current, err := os.Lstat(abs)
+	if err != nil { return err }
+	if !os.SameFile(info, current) {
+		return errors.New("IPC socket path changed during stale check")
+	}
+	if err := os.Remove(abs); err != nil { return err }
+	if dir, err := os.Open(filepath.Dir(abs)); err == nil {
+		syncErr := dir.Sync()
+		dir.Close()
+		if syncErr != nil { return syncErr }
+	}
+	return nil
+}
+
 func (s *Server) Serve(ctx context.Context) error {
 	done := make(chan struct{})
 	go func() {

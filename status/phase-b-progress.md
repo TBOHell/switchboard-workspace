@@ -15,7 +15,7 @@ Implemented:
 - Append-only JSONL idempotency journal with Linux `flock`, request digest conflict detection and durable append.
 - Journal tests for idempotency, request conflicts, concurrent duplicate requests and fail-closed handling of malformed records.
 - Linux single-instance Core lock using non-blocking `flock`.
-- Local Unix-domain health IPC with protocol versioning, peer UID verification, restrictive socket permissions, bounded request line, and safe socket cleanup.
+- Local Unix-domain health IPC with protocol versioning, peer UID verification, restrictive socket permissions, bounded request line, safe socket cleanup and verified stale-socket recovery after instance-lock acquisition.
 - CLI commands: `sb check`, `sb serve`, and `sb status`.
 - Explicit-input backup bundle creation with versioned manifest, SHA-256 integrity checks, bounded record sizes and no-follow source opens.
 - Restore to a new private recovery directory, with full payload validation before publication and no overwrite/merge behavior.
@@ -38,7 +38,7 @@ Local checks performed:
 - Backup inputs must be explicitly selected by a caller; no automatic project-wide inclusion policy exists.
 - IPC authorizes same-UID local clients only; per-operation capabilities and policy checks are not implemented.
 - The IPC protocol is an internal prototype, not yet a stable public interface.
-- A stale socket path is intentionally not unlinked automatically. Recovery requires an explicit, verified cleanup path to be implemented.
+- Startup now checks a stale socket only after acquiring the Core instance lock. It removes only a current-user-owned socket whose connection attempt returns ECONNREFUSED, and refuses active, foreign-owned, replaced or non-socket paths. This remains a unit-tested prototype; process-race and target-host drills are still required.
 - Atomic rename semantics depend on the filesystem; fault-injection testing remains required.
 - A partial/corrupt journal record fails closed; explicit repair/recovery policy remains open.
 - Directory ownership validation beyond current symlink/type checks remains to be strengthened.

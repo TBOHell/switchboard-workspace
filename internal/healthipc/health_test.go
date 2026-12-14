@@ -2,6 +2,7 @@ package healthipc
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -68,4 +69,22 @@ func TestListenRefusesExistingRegularFile(t *testing.T) {
 	if err != nil || string(data) != "preserve" {
 		t.Fatalf("existing file changed: %q, %v", data, err)
 	}
+}
+
+func TestRemoveStaleSocketOnlyWhenNoListenerExists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "core.sock")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil { t.Fatal(err) }
+	listener.SetUnlinkOnClose(false)
+	if err := listener.Close(); err != nil { t.Fatal(err) }
+	if err := RemoveStaleSocket(path); err != nil { t.Fatal(err) }
+	if _, err := os.Lstat(path); !os.IsNotExist(err) { t.Fatalf("stale socket remains: %v", err) }
+
+	activePath := filepath.Join(t.TempDir(), "active.sock")
+	active, err := net.ListenUnix("unix", &net.UnixAddr{Name: activePath, Net: "unix"})
+	if err != nil { t.Fatal(err) }
+	defer active.Close()
+	active.SetUnlinkOnClose(false)
+	if err := RemoveStaleSocket(activePath); err == nil { t.Fatal("expected active socket refusal") }
+	if _, err := os.Lstat(activePath); err != nil { t.Fatalf("active socket was removed: %v", err) }
 }

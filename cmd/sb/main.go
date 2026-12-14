@@ -50,7 +50,11 @@ func serve(root string) error {
 		return err
 	}
 	defer lock.Close()
-	server, err := healthipc.Listen(filepath.Join(root, "runtime", "core.sock"))
+	socketPath := filepath.Join(root, "runtime", "core.sock")
+	if err := healthipc.RemoveStaleSocket(socketPath); err != nil {
+		return err
+	}
+	server, err := healthipc.Listen(socketPath)
 	if err != nil {
 		return err
 	}
