@@ -171,3 +171,117 @@ func TestEventSequenceGuardValidatesCheckpointCursor(t *testing.T) {
 		t.Fatal("checkpoint cursor must match the last accepted event")
 	}
 }
+
+func TestEventSequenceGuardTreatsCompletedAndFailedEventsAsTerminal(t *testing.T) {
+	for _, terminal := range []struct {
+		kind    RuntimeEventKind
+		outcome RuntimeOutcome
+	}{
+		{RuntimeEventCompleted, RuntimeOutcomeCompleted},
+		{RuntimeEventFailed, RuntimeOutcomeFailed},
+	} {
+		t.Run(string(terminal.kind), func(t *testing.T) {
+			input := validRuntimeInput()
+			guard, err := NewEventSequenceGuard(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			event := RuntimeEvent{
+				SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+				Sequence: 1, Kind: terminal.kind, OccurredAt: input.RequestedAt.Add(time.Second),
+			}
+			if err := guard.Accept(event); err != nil {
+				t.Fatal(err)
+			}
+			event.Sequence = 2
+			event.Kind = RuntimeEventMessage
+			if err := guard.Accept(event); err == nil {
+				t.Fatal("event after terminal event must be rejected")
+			}
+			result := RuntimeResult{
+				SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+				Outcome: terminal.outcome, OccurredAt: input.RequestedAt.Add(2 * time.Second),
+			}
+			if terminal.outcome == RuntimeOutcomeFailed {
+				result.Failure = &RuntimeFailure{Code: "adapter_failed", Message: "provider failed"}
+			}
+			if err := guard.ValidateResult(result); err != nil {
+				t.Fatal(err)
+			}
+			if err := guard.ValidateResult(result); err == nil {
+				t.Fatal("duplicate terminal result must be rejected")
+			}
+			if err := guard.Accept(event); err == nil {
+				t.Fatal("event after terminal result must be rejected")
+			}
+		})
+	}
+}
+
+func TestEventSequenceGuardRequiresTerminalEventAndResultToAgree(t *testing.T) {
+	input := validRuntimeInput()
+	guard, err := NewEventSequenceGuard(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := RuntimeEvent{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Sequence: 1, Kind: RuntimeEventCompleted, OccurredAt: input.RequestedAt.Add(time.Second),
+	}
+	if err := guard.Accept(event); err != nil {
+		t.Fatal(err)
+	}
+	result := RuntimeResult{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Outcome: RuntimeOutcomeFailed, OccurredAt: input.RequestedAt.Add(2 * time.Second),
+		Failure: &RuntimeFailure{Code: "adapter_failed", Message: "failed"},
+	}
+	if err := guard.ValidateResult(result); err == nil {
+		t.Fatal("completed event cannot be followed by a failed result")
+	}
+}
+
+func TestRuntimeEnvelopeBoundsMetadataAndOutputCount(t *testing.T) {
+	input := validRuntimeInput()
+	input.SessionID = " session-1"
+	if err := input.Validate(); err == nil {
+		t.Fatal("non-canonical session identity must be rejected")
+	}
+	input = validRuntimeInput()
+	guard, err := NewEventSequenceGuard(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := RuntimeEvent{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Sequence: 1, Kind: RuntimeEventMessage, OccurredAt: input.RequestedAt.Add(time.Second),
+		MediaType: "not a media type",
+	}
+	if err := guard.Accept(event); err == nil {
+		t.Fatal("malformed media type must be rejected")
+	}
+	result := RuntimeResult{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Outcome: RuntimeOutcomeCompleted, OccurredAt: input.RequestedAt.Add(time.Minute),
+		Outputs: make([]RuntimeOutputProposal, MaxRuntimeOutputProposals+1),
+	}
+	if err := ValidateRuntimeResult(input, result); err == nil {
+		t.Fatal("excessive output proposal count must be rejected")
+	}
+}
+
+func TestRuntimeCheckpointCannotPostdateTerminalResult(t *testing.T) {
+	input := validRuntimeInput()
+	result := RuntimeResult{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Outcome: RuntimeOutcomeCompleted, OccurredAt: input.RequestedAt.Add(time.Minute),
+		Checkpoint: &RuntimeCheckpointRef{
+			CheckpointID: "checkpoint-1", SessionID: input.SessionID, AdapterID: input.AdapterID,
+			AdapterVersion: input.AdapterVersion, EntryPackDigest: input.EntryPackDigest,
+			LastSequence: 1, StateDigest: strings.Repeat("d", 64), CreatedAt: input.RequestedAt.Add(2 * time.Minute),
+		},
+	}
+	if err := ValidateRuntimeResult(input, result); err == nil {
+		t.Fatal("checkpoint created after terminal result must be rejected")
+	}
+}

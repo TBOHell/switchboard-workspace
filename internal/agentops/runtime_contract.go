@@ -6,13 +6,19 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"mime"
 	"strings"
 	"time"
 )
 
 const (
-	MaxRuntimeEventBodyBytes      = 64 << 10
-	MaxRuntimeFailureMessageBytes = 4 << 10
+	MaxRuntimeEventBodyBytes       = 64 << 10
+	MaxRuntimeMediaTypeBytes       = 256
+	MaxRuntimeFailureCodeBytes     = 128
+	MaxRuntimeFailureMessageBytes  = 4 << 10
+	MaxRuntimeOutputProposals      = 128
+	MaxRuntimeProposalSummaryBytes = 4 << 10
+	MaxRuntimeArtifactKindBytes    = 128
 )
 
 type RuntimeEventKind string
@@ -52,10 +58,10 @@ type AdapterSessionInput struct {
 // Validate checks the session envelope. RequestedCapability is descriptive;
 // it grants no permission and does not establish sandbox enforcement.
 func (input AdapterSessionInput) Validate() error {
-	if strings.TrimSpace(input.SessionID) == "" || strings.TrimSpace(input.ProjectID) == "" ||
-		strings.TrimSpace(input.TaskID) == "" || strings.TrimSpace(input.EntryPackID) == "" ||
-		strings.TrimSpace(input.RoleID) == "" || strings.TrimSpace(input.RoleVersion) == "" ||
-		strings.TrimSpace(input.AdapterID) == "" || strings.TrimSpace(input.AdapterVersion) == "" ||
+	if !canonicalRequired(input.SessionID) || !canonicalRequired(input.ProjectID) ||
+		!canonicalRequired(input.TaskID) || !canonicalRequired(input.EntryPackID) ||
+		!canonicalRequired(input.RoleID) || !canonicalRequired(input.RoleVersion) ||
+		!canonicalRequired(input.AdapterID) || !canonicalRequired(input.AdapterVersion) ||
 		!input.RequestedCapability.valid() || input.RequestedAt.IsZero() {
 		return errors.New("adapter session input is missing required identity or capability fields")
 	}
@@ -79,8 +85,10 @@ type RuntimeEvent struct {
 // EventSequenceGuard rejects cross-session, duplicate and out-of-order events.
 // A new guard is created for each managed session.
 type EventSequenceGuard struct {
-	input        AdapterSessionInput
-	lastSequence uint64
+	input          AdapterSessionInput
+	lastSequence   uint64
+	terminalKind   RuntimeEventKind
+	resultReceived bool
 }
 
 func NewEventSequenceGuard(input AdapterSessionInput) (*EventSequenceGuard, error) {
@@ -93,6 +101,12 @@ func NewEventSequenceGuard(input AdapterSessionInput) (*EventSequenceGuard, erro
 func (guard *EventSequenceGuard) Accept(event RuntimeEvent) error {
 	if guard == nil {
 		return errors.New("nil runtime event sequence guard")
+	}
+	if guard.resultReceived {
+		return errors.New("runtime event received after the terminal result")
+	}
+	if guard.terminalKind != "" {
+		return errors.New("runtime event received after a terminal event")
 	}
 	if event.SessionID != guard.input.SessionID || event.AdapterID != guard.input.AdapterID ||
 		event.AdapterVersion != guard.input.AdapterVersion {
@@ -110,13 +124,21 @@ func (guard *EventSequenceGuard) Accept(event RuntimeEvent) error {
 	if len(event.Body) > MaxRuntimeEventBodyBytes {
 		return fmt.Errorf("runtime event body exceeds %d bytes", MaxRuntimeEventBodyBytes)
 	}
-	if strings.ContainsAny(event.MediaType, "\r\n") {
-		return errors.New("runtime event media type contains invalid line breaks")
+	if len(event.MediaType) > MaxRuntimeMediaTypeBytes {
+		return errors.New("runtime event media type exceeds the size limit")
 	}
-	if event.MediaType != "" && !strings.Contains(event.MediaType, "/") {
-		return errors.New("runtime event media type must be a media type")
+	if event.MediaType != "" {
+		if strings.ContainsAny(event.MediaType, "\r\n") {
+			return errors.New("runtime event media type contains invalid line breaks")
+		}
+		if _, _, err := mime.ParseMediaType(event.MediaType); err != nil {
+			return fmt.Errorf("invalid runtime event media type: %w", err)
+		}
 	}
 	guard.lastSequence = event.Sequence
+	if event.Kind == RuntimeEventCompleted || event.Kind == RuntimeEventFailed {
+		guard.terminalKind = event.Kind
+	}
 	return nil
 }
 
@@ -124,12 +146,22 @@ func (guard *EventSequenceGuard) ValidateResult(result RuntimeResult) error {
 	if guard == nil {
 		return errors.New("nil runtime event sequence guard")
 	}
+	if guard.resultReceived {
+		return errors.New("duplicate terminal runtime result")
+	}
 	if err := ValidateRuntimeResult(guard.input, result); err != nil {
 		return err
 	}
 	if result.Checkpoint != nil && result.Checkpoint.LastSequence != guard.lastSequence {
 		return errors.New("checkpoint sequence does not match the last accepted runtime event")
 	}
+	if guard.terminalKind == RuntimeEventCompleted && result.Outcome != RuntimeOutcomeCompleted {
+		return errors.New("completed event does not match the terminal runtime result")
+	}
+	if guard.terminalKind == RuntimeEventFailed && result.Outcome != RuntimeOutcomeFailed {
+		return errors.New("failed event does not match the terminal runtime result")
+	}
+	guard.resultReceived = true
 	return nil
 }
 
@@ -149,8 +181,10 @@ type RuntimeOutputProposal struct {
 }
 
 func (proposal RuntimeOutputProposal) Validate() error {
-	if strings.TrimSpace(proposal.ProposalID) == "" || strings.TrimSpace(proposal.ArtifactKind) == "" {
-		return errors.New("runtime output proposal requires proposal ID and artifact kind")
+	if !canonicalRequired(proposal.ProposalID) || !canonicalRequired(proposal.ArtifactKind) ||
+		len(proposal.ArtifactKind) > MaxRuntimeArtifactKindBytes ||
+		len(proposal.Summary) > MaxRuntimeProposalSummaryBytes {
+		return errors.New("runtime output proposal requires canonical identity and bounded artifact kind/summary")
 	}
 	if !validSubmissionID(proposal.StagingSubmissionID) {
 		return errors.New("runtime output proposal must reference a staged submission ID")
@@ -202,13 +236,16 @@ func ValidateRuntimeResult(input AdapterSessionInput, result RuntimeResult) erro
 	if result.OccurredAt.IsZero() || result.OccurredAt.Before(input.RequestedAt) {
 		return errors.New("runtime result timestamp is missing or predates the session request")
 	}
+	if len(result.Outputs) > MaxRuntimeOutputProposals {
+		return fmt.Errorf("runtime result contains more than %d output proposals", MaxRuntimeOutputProposals)
+	}
 	switch result.Outcome {
 	case RuntimeOutcomeCompleted, RuntimeOutcomeCancelled:
 		if result.Failure != nil {
 			return errors.New("completed/cancelled runtime result must not contain a failure")
 		}
 	case RuntimeOutcomeFailed:
-		if result.Failure == nil || strings.TrimSpace(result.Failure.Code) == "" ||
+		if result.Failure == nil || !validRuntimeFailureCode(result.Failure.Code) ||
 			strings.TrimSpace(result.Failure.Message) == "" ||
 			len(result.Failure.Message) > MaxRuntimeFailureMessageBytes {
 			return errors.New("failed runtime result requires a bounded failure code and message")
@@ -228,14 +265,16 @@ func ValidateRuntimeResult(input AdapterSessionInput, result RuntimeResult) erro
 	}
 	if result.Checkpoint != nil {
 		checkpoint := result.Checkpoint
-		if strings.TrimSpace(checkpoint.CheckpointID) == "" ||
+		if !canonicalRequired(checkpoint.CheckpointID) ||
 			checkpoint.SessionID != input.SessionID ||
 			checkpoint.AdapterID != input.AdapterID ||
 			checkpoint.AdapterVersion != input.AdapterVersion ||
 			checkpoint.EntryPackDigest != input.EntryPackDigest ||
 			checkpoint.LastSequence == 0 ||
 			!validRuntimeDigest(checkpoint.StateDigest) ||
-			checkpoint.CreatedAt.IsZero() {
+			checkpoint.CreatedAt.IsZero() ||
+			checkpoint.CreatedAt.Before(input.RequestedAt) ||
+			checkpoint.CreatedAt.After(result.OccurredAt) {
 			return errors.New("runtime checkpoint reference is invalid or belongs to another session context")
 		}
 	}
@@ -266,4 +305,22 @@ func validSubmissionID(id string) bool {
 	}
 	decoded, err := hex.DecodeString(id)
 	return err == nil && len(decoded) == 16
+}
+
+func canonicalRequired(value string) bool {
+	return value != "" && strings.TrimSpace(value) == value
+}
+
+func validRuntimeFailureCode(code string) bool {
+	if !canonicalRequired(code) || len(code) > MaxRuntimeFailureCodeBytes {
+		return false
+	}
+	for _, char := range code {
+		if (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') ||
+			char == '_' || char == '-' || char == '.' {
+			continue
+		}
+		return false
+	}
+	return true
 }

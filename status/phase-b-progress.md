@@ -151,3 +151,16 @@ Added after the initial pure resolver:
 
 
 **M1.4 grant-store/guarded-execution verification:** GitHub Actions run [49409707350](https://github.com/TBOHell/switchboard-workspace/actions/runs/49409707350) passed all Go package tests and integrated M0 checks, including the in-memory grant store and authorizer tests. The hosted offline-isolation check was skipped because the runner cannot create an unprivileged network namespace.
+
+
+## M1.5 — Adapter session envelope hardening
+
+The internal Go envelope now:
+- Rejects non-canonical session/adapter identity fields.
+- Parses media types instead of accepting any string containing a slash; bounds media-type length.
+- Bounds output proposal count, artifact-kind/summary metadata, failure code and failure message.
+- Treats completed/failed events as terminal; later events are rejected.
+- Requires the terminal RuntimeResult outcome to agree with a previously accepted terminal event and accepts only one terminal result.
+- Rejects checkpoint timestamps outside the session/result interval.
+
+No wire format, transport, event retry protocol, adapter launcher, permission request vocabulary or checkpoint persistence was added. Those remain separate contract/runtime decisions.
