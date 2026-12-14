@@ -323,7 +323,6 @@ func TestHandoffLifecycleStoreRejectsMalformedContinuationEnvelope(t *testing.T)
 	}
 }
 
-
 // Concurrent receipt requests must produce one immutable disposition. The
 // in-memory store serializes the transition; the losing contradictory request
 // must observe a conflict rather than overwrite the winner.
