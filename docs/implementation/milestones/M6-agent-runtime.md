@@ -6,7 +6,7 @@
 ## Scope
 - Finalize provider-independent adapter protocol and capability manifest.
 - Implement adapter host and validated session state machine.
-- Default sandboxed managed sessions with session-scoped Core API broker.
+- Every managed session receives a local session-scoped enforcement boundary. Local model/runtime and tools execute inside; remote inference executes outside local OS isolation and is labelled accurately.
 - Initial roles Researcher/Developer/Designer/Analyst; roles remain provider-independent.
 - Agent adapters selected by conformance and feasibility; Claude Code and one local model are candidates, not architecture requirements.
 - Research Package production, validation and Knowledge Engine intake.
@@ -18,7 +18,8 @@
 
 ## Acceptance
 - Two adapters run same role/task under equivalent policy and Entry Pack.
-- Managed agents cannot bypass sandbox, permissions or Knowledge API.
+- Managed local components cannot bypass sandbox, permissions or Knowledge API.
+- Remote inference is never labelled locally sandboxed; local connector/egress controls are evidenced.
 - Researcher preserves sources and cannot self-promote knowledge.
 - Agent Director includes only approved content and source versions.
 - External-aware agents are labelled unmanaged.

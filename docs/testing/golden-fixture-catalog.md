@@ -11,7 +11,7 @@ A synthetic project contains:
 - One Agent Director allowlist and one intentionally excluded private note.
 
 ## Git fixtures
-Clean, dirty, staged, untracked, detached, no-upstream, ahead, behind, diverged, shallow, submodule, LFS pointer, custom fetch refspec, malicious refspec targeting local branch, active rebase/merge and interrupted operation.
+Clean, dirty, staged, untracked, detached, no-upstream, ahead, behind, diverged, shallow, submodule, LFS pointer, custom fetch refspec, malicious refspec targeting local branch, active rebase/merge and interrupted operation. Include local-only and remote-only commits with disjoint and overlapping changed paths so the status summary can explain what differs without integrating.
 
 ## Asset fixtures
 Move, copy, replacement, revert, duplicate byte-identical files, symlink, case-only rename, unicode/spaces in path, inaccessible, offline removable path, missing, mid-read mutation, zero-byte file, large file and multi-file save package.

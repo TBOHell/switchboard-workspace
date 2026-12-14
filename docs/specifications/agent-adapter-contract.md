@@ -11,7 +11,7 @@ As applicable: start session; send task/context; receive messages and structured
 Unsupported capabilities are marked unavailable, not simulated.
 
 ## Registration fields
-Stable adapter ID/version, provider/runtime identity, execution mode/location, supported roles/capabilities, input/output formats, dependencies, network requirements, data handling/retention constraints, cancellation behavior, resource reporting and known enforcement limitations.
+Stable adapter ID/version, provider/runtime identity, execution mode/location (local process, local model service, remote API), supported roles/capabilities, input/output formats, dependencies, network requirements, data handling/retention constraints, cancellation behavior, resource reporting and known enforcement limitations.
 
 ## Security
 - Credentials are brokered and never embedded in prompts or broad sandbox mounts.
@@ -19,9 +19,11 @@ Stable adapter ID/version, provider/runtime identity, execution mode/location, s
 - Adapter and tool outputs are untrusted until validated.
 - Adapter cannot write directly to authoritative records or SQLite.
 - File/network/repository/tool operations use authorized interfaces.
+- Local adapters/models run inside the local sandbox boundary.
+- Remote inference runs outside local OS isolation; the local connector and data-egress boundary are controlled and labelled accordingly.
 
 ## Conformance
 Test identity/capability declaration, lifecycle, permission denials, sandbox integration when local, handoff/source attribution, timeout/partial output/cancellation, and equivalent policy across adapters.
 
 ## Remote providers
-Remote execution is outside local sandbox enforcement. The local connector may be sandboxed and controlled, but the remote model/agent is not described as locally isolated. Data sent to the provider follows explicit destination/data policy and is recorded at the local boundary.
+Remote execution is outside local sandbox enforcement. The local connector may be sandboxed and controlled, but the remote model/agent is not described as locally isolated. Data sent to the provider follows explicit destination/data policy and is recorded at the local boundary. Provider retention/training behavior is separate and cannot be guaranteed by Switchboard.

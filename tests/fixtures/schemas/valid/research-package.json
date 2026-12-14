@@ -19,8 +19,12 @@
       "source_id": "fixture-source-1",
       "title": "Synthetic source",
       "source_type": "document",
+      "published_at": "2026-12-13",
+      "updated_at": null,
       "retrieved_at": "2026-12-14T12:00:00Z",
-      "origin_group": "fixture-origin"
+      "locator": "document:paragraph-1",
+      "origin_group": "fixture-origin",
+      "version_or_digest": "sha256:fixture"
     }
   ],
   "claims": [
@@ -28,8 +32,13 @@
       "claim_id": "fixture-claim-1",
       "text": "The fixture source contains a synthetic statement.",
       "claim_type": "descriptive",
-      "source_refs": [
-        "fixture-source-1"
+      "evidence": [
+        {
+          "source_id": "fixture-source-1",
+          "source_version": "sha256:fixture",
+          "locator": "document:paragraph-1",
+          "evidence_role": "supporting"
+        }
       ],
       "independence_group": "fixture-origin",
       "attribution": "Researcher"

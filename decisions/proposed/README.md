@@ -10,5 +10,6 @@ Each proposal states context, proposed decision, alternatives, consequences, aff
 - [ADR-0021 — Conversation retention](ADR-0021-conversation-retention.md)
 - [ADR-0022 — Local-first backup policy](ADR-0022-backup-policy.md)
 - [ADR-0023 — Sandbox backend evaluation](ADR-0023-sandbox-backend.md)
+- [ADR-0024 — Remote provider sandbox boundary](ADR-0024-remote-provider-sandbox-boundary.md)
 
 Do not move a proposal to `decisions/accepted/` without explicit owner approval.

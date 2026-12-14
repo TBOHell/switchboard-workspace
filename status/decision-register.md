@@ -20,7 +20,7 @@
 - Repository Manager handles Git; Library/Asset Registry handles non-Git assets.
 - Researcher is an Agent Operations role submitting sourced Research Packages.
 - Roles and adapters are independent; Switchboard is agent-agnostic.
-- Every managed agent session is isolated by default, including read-only.
+- Every managed session has a local session-scoped enforcement boundary; local managed processes execute inside it.
 - Agent Director begins as curated, read-only, versioned projection.
 - Projection-only external agents are Switchboard-aware, not fully managed.
 - Agent output passes through Staging and Review.
@@ -34,6 +34,7 @@
 - Managed-session conversation capture/deletion lifecycle; see proposed ADR-0021.
 - Local-first backup policy; see proposed ADR-0022.
 - Rootless Podman then Bubblewrap evaluation; see proposed ADR-0023.
+- Clarify remote-provider assurance labels: local connector/tools can be sandboxed; remote inference cannot be enclosed by local OS sandbox; see proposed ADR-0024.
 - One Local Core SQLite database initially, with one coordinated writer queue and bounded concurrent readers.
 - UUIDv7 text IDs and UTC Unix-microsecond integer timestamps are candidates, not accepted.
 - Project declaration and runtime observation are separate records.
@@ -42,7 +43,7 @@
 - Relational table map is a design proposal, not migration-ready DDL.
 
 ## Open/evidence-dependent
-Project manifest filename/location and owner approval; concrete Knowledge API result payloads and transport; adapter streaming/backpressure; permission selector syntax/UX; Research Package/projection compatibility; staging validators/apply recovery; conversation retention/deletion approval; relational schema/migrations; backup destination/retention/RPO/RTO; SQLite driver/tuning; sandbox backend; native app isolation; GUI toolkit; large binary retention; local model utility; Git credential broker; exact CLI/API surface.
+Project manifest filename/location and owner approval; concrete Knowledge API result payloads and transport; adapter streaming/backpressure; permission selector syntax/UX; Research Package/projection compatibility; staging validators/apply recovery; conversation retention/deletion approval; relational schema/migrations; backup destination/retention/RPO/RTO; SQLite driver/tuning; sandbox backend; native app isolation; remote provider assurance wording; GUI toolkit; large binary retention; local model utility; Git credential broker; exact CLI/API surface.
 
 ## Status meanings
 - **Accepted:** owner-approved direction; implementation may be pending.

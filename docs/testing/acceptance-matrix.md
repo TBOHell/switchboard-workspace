@@ -10,7 +10,7 @@
 | Project entry/context | M1 | Entry pack reproducible with pinned source versions |
 | Adapter contract | M1/M6 | Two adapters receive equivalent policy/context |
 | Local Git inspection | M1 | Clean/dirty/ahead/behind/diverged/detached/offline states |
-| Fetch-on-entry | M1/G3 | Fetch updates refs only; no worktree integration or local-branch ref update |
+| Fetch-on-entry | M1/G3 | Fetch updates refs only; no worktree integration or local-branch ref update; behind status timestamped; remote-only commits and changed paths summarized where history permits |
 | Git concurrency | M1/M6 | Separate worktrees; external operation lock detected |
 | Asset identity | M2 | Copy/move/replace/revert/missing/ambiguous drills |
 | Shared asset association | M2 | One canonical asset referenced by multiple projects |

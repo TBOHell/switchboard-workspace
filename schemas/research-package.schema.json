@@ -34,12 +34,12 @@
       "limitations":{"type":"array","items":{"type":"string"}}
     },"additionalProperties":false}},
     "limitations":{"type":"array","items":{"type":"string"}},
-    "proposed_relationships":{"type":"array","items":{"type":"object","required":["subject_ref","predicate","object_ref"],"properties":{
+    "proposed_relationships":{"type":"array","items":{"type":"object","required":["subject_ref","predicate","object_ref","evidence"],"properties":{
       "subject_ref":{"type":"string"},
       "predicate":{"type":"string"},
       "object_ref":{"type":"string"},
       "rationale":{"type":"string"},
-      "source_refs":{"type":"array","items":{"type":"string"}}
+      "evidence":{"type":"array","items":{"$ref":"#/$defs/evidence"},"minItems":1}
     },"additionalProperties":false}},
     "review_state":{"enum":["proposed","submitted","accepted_for_catalog","needs_changes","rejected"]}
   },
@@ -57,26 +57,33 @@
       "version":{"type":"string"},
       "digest":{"type":"string"}
     },"additionalProperties":false},
-    "source":{"type":"object","required":["source_id","title","source_type","retrieved_at","origin_group"],"properties":{
+    "source":{"type":"object","required":["source_id","title","source_type","retrieved_at","origin_group","version_or_digest"],"properties":{
       "source_id":{"type":"string"},
       "title":{"type":"string"},
       "author_or_publisher":{"type":"string"},
       "canonical_uri":{"type":"string"},
       "source_type":{"type":"string"},
-      "published_at":{"type":["string","null"],"format":"date-time"},
-      "updated_at":{"type":["string","null"],"format":"date-time"},
+      "published_at":{"anyOf":[{"type":"string","format":"date"},{"type":"string","format":"date-time"},{"type":"null"}]},
+      "updated_at":{"anyOf":[{"type":"string","format":"date"},{"type":"string","format":"date-time"},{"type":"null"}]},
       "retrieved_at":{"type":"string","format":"date-time"},
       "locator":{"type":"string"},
-      "version_or_digest":{"type":"string"},
+      "version_or_digest":{"type":"string","minLength":1},
       "origin_group":{"type":"string"},
       "reliability_notes":{"type":"string"}
     },"additionalProperties":false},
-    "claim":{"type":"object","required":["claim_id","text","claim_type","source_refs","independence_group","attribution"],"properties":{
+    "evidence":{"type":"object","required":["source_id","source_version","locator","evidence_role"],"properties":{
+      "source_id":{"type":"string"},
+      "source_version":{"type":"string"},
+      "locator":{"type":"string"},
+      "evidence_role":{"enum":["supporting","counter","context"]},
+      "excerpt_ref":{"type":"string"},
+      "quote_digest":{"type":"string"}
+    },"additionalProperties":false},
+    "claim":{"type":"object","required":["claim_id","text","claim_type","evidence","independence_group","attribution"],"properties":{
       "claim_id":{"type":"string"},
       "text":{"type":"string"},
       "claim_type":{"type":"string"},
-      "source_refs":{"type":"array","items":{"type":"string"}},
-      "counter_evidence_refs":{"type":"array","items":{"type":"string"}},
+      "evidence":{"type":"array","items":{"$ref":"#/$defs/evidence"},"minItems":1},
       "independence_group":{"type":"string"},
       "confidence":{"type":["number","null"],"minimum":0,"maximum":1},
       "confidence_method":{"type":"string"},

@@ -13,6 +13,7 @@
 - Repository Manager local inspection: repository identity, remotes, branch, tracking, status and dirty tree.
 - Fetch-on-entry policy fields; actual remote fetch only through authorized Gateway route and controlled remote-tracking refspec.
 - Explicit behind/ahead/diverged/stale/unknown status with fetch timestamp.
+- Summaries of local-only/remote-only commits, changed paths and likely integration hotspots where history permits.
 - Local task branch/worktree creation and operation permission separation for commit/push/merge.
 - Checkpoint/session records and context version stamps.
 
@@ -22,6 +23,7 @@
 - Local Git state accurately reported offline.
 - Fetch changes remote-tracking refs only; local branch/worktree remains untouched.
 - Unsafe fetch refspecs are rejected.
+- Ahead/behind/diverged status and remote-only commit summary match Git history at fetch timestamp; shallow history limitations are disclosed.
 - Dirty work is preserved; task write sessions use separate worktrees.
 - Local commit, push and protected integration are separately authorized.
 - Two adapters can consume same abstract session pack fixture.

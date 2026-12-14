@@ -8,7 +8,7 @@ Coordinate agent identity, roles, instructions, project context, task authority,
 ## Role, adapter and session
 - **Role:** work configuration/instructions (Researcher, Developer, Designer, Analyst).
 - **Adapter:** provider/runtime integration (Claude Code, local model, other supported runtime).
-- **Session:** bounded execution with project, task, role, adapter, permissions, sandbox, resources and stop conditions.
+- **Session:** bounded execution with project, task, role, adapter, permissions, local sandbox boundary, resources and stop conditions.
 
 A role may use multiple compatible adapters; one adapter may support multiple roles. Capability compatibility is tested. A provider name never determines role authority.
 
@@ -19,7 +19,7 @@ Every managed session follows the [Project Entry and Context Assembly Protocol](
 1. **Enter:** identify adapter/runtime, project and task; load instruction hierarchy and minimum context.
 2. **Resolve authority:** determine role, capability, project policy, independent permissions, resource budget and stop rules.
 3. **Inspect repository:** inspect local Git state and fetch authorized refs without integration.
-4. **Isolate:** create a new approved sandbox for this session, including read-only managed sessions. A continuation creates a new session; it does not silently resume an old sandbox.
+4. **Isolate:** create a new approved local sandbox boundary for this session, including read-only managed sessions. A local runtime executes inside it. A remote provider's inference is outside local OS isolation; only the local connector, tools, workspace, credentials and egress are controlled. A continuation creates a new session; it does not silently resume an old sandbox.
 5. **Prepare:** provide task, context, repository state, tools, boundaries, budget, stop rules and output contract.
 6. **Execute:** work only within granted workspace/actions.
 7. **Verify:** run task, repository, offline and permission checks; record missing checks.
@@ -28,7 +28,7 @@ Every managed session follows the [Project Entry and Context Assembly Protocol](
 10. **Exit:** stop/cancel, record final state, revoke temporary access, capture outputs, then clean disposable resources.
 
 ## Capability level
-Read-only, Writer and Workshop may describe broad capability. They do not replace specific grants. Read-only managed sessions still run in a sandbox.
+Read-only, Writer and Workshop may describe broad capability. They do not replace specific grants. Read-only managed sessions still have a local sandbox boundary.
 
 ## Permissions
 File, tool, network, repository and resource permissions are independently evaluated and enforced by Sandbox Manager, Tool Chest, Gateway and Repository Manager.

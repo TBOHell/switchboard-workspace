@@ -7,7 +7,7 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 2. **Knowledge API contract** — request/response envelopes and operation argument requirements drafted; finalize result payloads, local transport, authentication/authorization context and versioning.
 3. **Agent adapter protocol** — lifecycle/events drafted; finalize wire encoding, streaming, backpressure, cancellation, artifact transfer and compatibility rules.
 4. **Permission policy syntax** — dimensions/evaluation and approval schema drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
-5. **Research Package schema** — semantic fields and JSON Schema drafted; finalize source identity/deduplication rules and package versioning.
+5. **Research Package schema** — source-version-level evidence locators are required; finalize source identity/deduplication rules and package versioning.
 6. **Agent Director manifest/publication** — manifest and workflow drafted; choose distribution mechanism(s), access model, revocation limits and publication approval flow.
 7. **Staging lifecycle** — state machine and approval binding drafted; finalize artifact storage, validators, partial acceptance, rejection retention and apply recovery.
 8. **Conversation data lifecycle** — ADR-0021 proposes managed-session capture and deletion behavior; owner must approve capture gaps, retention classes, deletion effects, backup expiry and unsupported-claim handling before M6.
@@ -19,6 +19,7 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 14. **Processor/tool compatibility** — processor and Tool Chest contracts drafted; finalize package trust/signature, update verification, rollback and compatibility rules.
 15. **Sandbox backend** — ADR-0023 proposes evaluating rootless Podman first and Bubblewrap second; select only after G1 target-machine evidence.
 16. **SQLite driver/durability** — ADR-0019/0020 propose the benchmark shortlist and WAL/FULL baseline; final choice requires target hardware/filesystem tests.
+17. **Remote agent isolation language** — ADR-0024 clarifies that local adapters/tools can be sandboxed but remote inference cannot be enclosed by a local container; approve wording and assurance labels before managed cloud adapters.
 
 ## Evidence-dependent technical choices
 - **SQLite driver/profile:** benchmark mattn/go-sqlite3 and modernc.org/sqlite first on target workloads; ncruces is a secondary portability candidate. Verify FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution.

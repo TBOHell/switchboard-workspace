@@ -17,7 +17,7 @@ Switchboard's default fetch must use a controlled refspec that writes only under
 
 Never run implicit `pull`. A user-facing “update” action must name the actual operation (fetch, rebase, merge, etc.).
 
-## 4. Status computation
+## 4. Status and divergence summary
 Report separate dimensions:
 - Local branch/worktree state: clean, dirty, conflicted, detached, operation-in-progress.
 - Remote knowledge: current, ahead, behind, diverged, unknown, stale, unavailable.
@@ -25,6 +25,9 @@ Report separate dimensions:
 - If no upstream or remote ref exists, report Unknown/Not configured, not “up to date”.
 - Ahead/behind counts are valid only for the recorded base and fetched ref.
 - Uncommitted changes are not counted as commits ahead/behind.
+- Where history permits, summarize local-only and remote-only commits, changed paths and diff statistics from the merge base.
+- Report overlapping paths as potential integration hotspots, not guaranteed conflicts.
+- Shallow/incomplete history, missing objects or unavailable merge base must be disclosed; do not fabricate counts or summaries.
 
 ## 5. Task workspaces
 Prefer one branch/worktree per managed write session. Create task branch from a declared base commit. Record base commit and working-tree baseline. Never reuse a worktree concurrently for multiple writers. Read-only sessions may share filesystem reads only if no tool can mutate through that path.
@@ -40,4 +43,4 @@ Protected-branch integration requires explicit owner approval. Approval binds to
 Use per-repository operation locks for mutating Git operations, with read operations coordinated against operations that could invalidate their observations. Detect external Git processes and report lock/busy state; do not kill them. If operation times out, inspect repository state before retry. Never automatically roll back a partially completed Git operation without understanding its state.
 
 ## 8. Acceptance
-Fixtures cover multiple remotes, non-origin upstream, non-main branch, detached HEAD, dirty/staged/untracked/conflicted state, no upstream, shallow clone, submodules, LFS pointers, active rebase/merge, external Git process, stale fetch, malicious fetch refspec and interrupted operation.
+Fixtures cover multiple remotes, non-origin upstream, non-main branch, detached HEAD, dirty/staged/untracked/conflicted state, no upstream, shallow clone, submodules, LFS pointers, active rebase/merge, external Git process, stale fetch, malicious fetch refspec and interrupted operation. Divergence summaries match Git's merge-base/log/diff results and disclose incomplete history.
