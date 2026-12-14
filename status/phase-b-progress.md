@@ -14,7 +14,7 @@ Implemented:
 - Same-directory atomic record replacement with file and parent-directory sync.
 - Append-only JSONL idempotency journal with Linux `flock`, request digest conflict detection and durable append.
 - Journal tests for idempotency, request conflicts, concurrent duplicate requests and fail-closed handling of malformed records.
-- Linux single-instance Core lock using non-blocking `flock`.
+- Linux single-instance Core lock using non-blocking `flock`, no-follow lock-file opens, owner checks and private runtime-directory validation.
 - Local Unix-domain health IPC with protocol versioning, peer UID verification, restrictive socket permissions, bounded request line, safe socket cleanup and verified stale-socket recovery after instance-lock acquisition.
 - CLI commands: `sb check`, `sb serve`, and `sb status`.
 - Explicit-input backup bundle creation with versioned manifest, SHA-256 integrity checks, bounded record sizes and no-follow source opens.

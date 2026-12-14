@@ -68,3 +68,43 @@ func TestLockHelperProcess(t *testing.T) {
 	fmt.Fprintln(os.Stdout, "LOCKED")
 	select {}
 }
+
+func TestAcquireRejectsSymlinkLockPath(t *testing.T) {
+	runtimeDir := filepath.Join(t.TempDir(), "runtime")
+	if err := os.Mkdir(runtimeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "protected")
+	if err := os.WriteFile(target, []byte("preserve"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(runtimeDir, "core.lock")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Acquire(link); err == nil {
+		t.Fatal("expected symlink lock path to be rejected")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != "preserve" {
+		t.Fatalf("symlink target changed: %q, %v", got, err)
+	}
+}
+
+func TestAcquireRejectsUnsafeRuntimeDirectory(t *testing.T) {
+	root := t.TempDir()
+	permissive := filepath.Join(root, "permissive")
+	if err := os.Mkdir(permissive, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Acquire(filepath.Join(permissive, "core.lock")); err == nil {
+		t.Fatal("expected permissive runtime directory to be rejected")
+	}
+	link := filepath.Join(root, "runtime-link")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Acquire(filepath.Join(link, "core.lock")); err == nil {
+		t.Fatal("expected symlink runtime directory to be rejected")
+	}
+}
