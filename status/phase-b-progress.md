@@ -204,3 +204,6 @@ Initial provider-neutral lifecycle added in `internal/agentops/handoff_lifecycle
 - Tests cover publication identity/state, recipient binding, digest mismatch, acknowledgement replay/conflict, declined continuation, new-session continuation, task/session/handoff substitution, staged submission verification and review/receipt separation.
 
 **Boundary:** `InMemoryHandoffLifecycleStore` is a replaceable prototype, not durable persistence. Receiver and reviewer identities must be supplied by trusted Core authentication, which this package does not implement. No apply handler, adapter launch, permission grant, wire transport or cross-process persistence is added.
+
+
+**M1.7 integrated verification:** GitHub Actions run [49421668851](https://github.com/TBOHell/switchboard-workspace/actions/runs/49421668851) passed the complete Go package suite and integrated M0 checks, including handoff lifecycle, staging verifier, and existing project-record/repository tests. Hosted offline isolation was skipped because the runner cannot create an unprivileged network namespace.

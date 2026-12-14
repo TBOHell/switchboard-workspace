@@ -83,3 +83,15 @@ A received handoff can seed a **new Requested session** only through the continu
 Changed artifacts are separate from receipt. A staged artifact uses the reference `staging:submission:<submission-id>` and exact candidate digest. The Staging verifier checks the immutable submission's project, task, actor and candidate digest before a separate reviewer disposition is recorded. Reviewer approval means ready for a later authority-specific apply operation; it does not apply or verify the change.
 
 The first lifecycle store is an in-memory prototype behind an interface. Durable handoff/review persistence, authenticated reviewer identity, durable audit, apply handlers and revocation/recovery behavior remain open.
+
+
+## M1.7 handoff lifecycle implementation boundary
+
+The initial lifecycle service is provider-neutral and keeps four actions separate:
+
+1. **Publish:** a terminal sender session publishes an immutable Handoff 0.1 snapshot bound to its project/task, sender session and intended recipient.
+2. **Acknowledge:** only the intended recipient may record received or declined receipt for the exact handoff digest. Identical receipt retries are idempotent; contradictory receipts conflict.
+3. **Continue:** received receipt is required. The Core supplies a validated Continue Entry Pack with the same project/task/handoff and a new session ID. A new Requested session record is created; the prior session is not resumed and no adapter is launched.
+4. **Review staged artifacts:** changed artifacts link to a private staging submission using `staging:submission:<id>` plus candidate digest. The verifier checks project/task/actor/submission/digest before review. An approved review is not applied or verified.
+
+The first store is in-memory behind `HandoffLifecycleStore`; it is a replaceable domain prototype, not durable storage. Receiver/reviewer identity is trusted Core input, not authenticated by this package. No wire protocol, adapter launcher, permission grant, apply handler or durable audit is implemented.
