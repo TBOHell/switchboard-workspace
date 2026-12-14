@@ -1,10 +1,19 @@
-# M6 — Agent Runtime and Conversations
+# M6 — Agent runtime and conversations
 
 **Depends on:** M1, M3, M5 and tested Sandbox Manager; G3 before network-enabled managed cloud agents  
 **Goal:** run agent-agnostic managed sessions and external-aware collaboration.
 
 ## Scope
-Provider-independent adapter runtime; first adapters chosen by feasibility (Claude Code and one local model are candidates, not architecture requirements); default sandboxed managed sessions; initial roles Researcher/Developer/Designer/Analyst; Research Package workflow; Agent Director generation and curated versioned publication; external submission intake/review; visible configurable conversation capture; owner-approved lifecycle specification before deletion implementation; stop conditions, budgets, cancellation, staging, cleanup; multi-agent concurrency.
+- Finalize provider-independent adapter protocol and capability manifest.
+- Implement adapter host and validated session state machine.
+- Default sandboxed managed sessions with session-scoped Core API broker.
+- Initial roles Researcher/Developer/Designer/Analyst; roles remain provider-independent.
+- Agent adapters selected by conformance and feasibility; Claude Code and one local model are candidates, not architecture requirements.
+- Research Package production, validation and Knowledge Engine intake.
+- Agent Director generation, curated versioned publication and return submission.
+- Visible configurable conversation capture and owner-approved lifecycle.
+- Stop conditions, budgets, cancellation, staging, cleanup and interrupted-session recovery.
+- Multi-agent concurrency with separate workspaces and explicit coordination.
 
 ## Acceptance
 - Two adapters run same role/task under equivalent policy.
@@ -13,3 +22,5 @@ Provider-independent adapter runtime; first adapters chosen by feasibility (Clau
 - Agent Director includes only approved content and source versions.
 - External-aware agents are labelled unmanaged.
 - Session handoff and exit cleanup are verified.
+- Interrupted sessions do not auto-resume or repeat side effects.
+- Conversation lifecycle and deletion drills pass approved policy.

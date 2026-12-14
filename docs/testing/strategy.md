@@ -1,62 +1,46 @@
-# Testing and verification strategy
+# Testing strategy
 
-**Status:** Adopted testing direction; test harness and detailed cases are implemented milestone by milestone.
+## Purpose
+Prove behavior, recoverability, security boundaries and human-operability. A configuration setting or successful happy-path run is not proof.
 
-## Principles
-Tests demonstrate behavior, not only documentation. Run on actual target hardware/OS. Record environment, evidence and limitations. Never claim enforcement based only on configuration. Important state transitions must be observable and recoverable. Start each test family when functionality exists and retain it as regression. Test safe failure and offline operation.
+## Test groups
 
-## Six test groups
+### 1. Core correctness
+Pure unit tests, contract tests, golden fixtures, state-machine transition tests, parser/schema validation, migration tests, deterministic rebuild checks and idempotency tests.
 
-### A. Core correctness
-1. Golden behavior/deterministic outputs.
-2. Authority and rebuild integrity.
-3. Cross-system consistency and freshness.
-4. Adapter contract conformance.
-5. Git workflow correctness.
-6. Research provenance and knowledge-state integrity.
-7. Agent Director content/version correctness.
+### 2. Reliability and recovery
+Fault injection at every durable transition; process termination; power-loss simulation where practical; database lock/contention; disk full; permission denied; malformed/corrupt input; partial writes; interrupted Git/asset operations; backup restore; migration interruption; cleanup failure.
 
-### B. Reliability and recovery
-8. Fault injection/crash recovery.
-9. Offline operability.
-10. Backup and restore.
-11. Resource exhaustion/graceful degradation.
-12. Upgrade/migration compatibility.
-13. Session cleanup and resumability.
+### 3. Security
+Sandbox escape/path traversal/symlink races; filesystem boundary; process/IPC exposure; network DNS/raw socket/IPv4/IPv6/proxy/LAN bypass; credential leakage; prompt injection; tool supply-chain/update abuse; cross-project and cross-agent access; approval replay/tampering; stale approval; malicious archive/parser payloads; resource exhaustion.
 
-### C. Security
-14. Permission enforcement.
-15. Sandbox isolation and escape attempts.
-16. Network bypass prevention.
-17. Adversarial agent security: direct/indirect prompt injection, malicious content, memory poisoning, data exfiltration, tool misuse and cross-agent manipulation.
-18. Approval integrity/replay prevention.
-19. Tool/dependency integrity and permission expansion.
-20. Auditability and privacy/log protection.
+### 4. Agent Operations
+Two distinct adapters against same role/task fixture; equivalent permission/context; lifecycle transitions; cancellation and timeout; interrupted recovery; handoff completeness; session isolation; concurrent agent worktrees; adapter capability misreporting; untrusted output.
 
-### D. Agent operations
-21. Cross-agent handoffs and multi-agent coordination.
-22. Concurrency/resource contention.
-23. Agent Director aware-vs-managed boundary.
-24. Conversation capture/lifecycle behavior.
+### 5. Data governance
+Source-to-claim provenance; independence groups; stale invalidation; Extracted/Proposed/Verified/Decided transitions; conversation deletion impact; backup expiry; Agent Director exclusion/publication; staging approval binding; retention and restore.
 
-### E. Data governance
-25. Data lifecycle/deletion propagation.
-26. Provenance, retention and unsupported-claim handling.
-27. Source-version freshness/stale-result disclosure.
+### 6. Human operation
+Task-based usability tests: enter project, understand Git state, distinguish fetch from merge, approve exact change, inspect provenance, resolve ambiguous asset match, understand sandbox status, recover failed operation, review external publication and identify what remains unverified.
 
-### F. Human operation
-28. Operator acceptance and comprehensible status.
-29. Review/approval clarity and recoverability.
-30. Usability across Application, Workspace and Headless where applicable.
+## Test fixture policy
+Fixtures use synthetic projects, files, conversations, repositories and agent outputs. No credentials, personal information or private user project content. Include representative large files, malformed files, unicode paths, spaces, symlinks, nested roots, case sensitivity and platform differences.
 
-## Evidence record
-Each result includes test ID, version/commit, environment, fixture/input, expected/actual behavior, logs/artifacts, pass/fail/blocked status and known limitations. Security evidence records the mechanism tested.
+## Required test record
+Every test result records test ID/version, code/spec commit, environment (OS/kernel/hardware/runtime), fixture version, command, result, logs/artifact references, limitations and reviewer. A pass on one machine does not prove all supported platforms.
 
-## Offline definition
-Local Core capabilities remain operational without network: project access, local Git inspection/authorized commits, Library, Workshop with installed apps, Knowledge Engine, local tools/agents, history, handoffs and staging. Remote fetch/push, cloud agents, external research, downloads and updates may be unavailable but fail gracefully.
+## Acceptance semantics
+- Pass: assertion executed and passed in declared environment.
+- Fail: assertion executed and failed.
+- Blocked: could not run due to missing prerequisite.
+- Not tested: no evidence.
+- Not applicable: reason recorded.
+Do not report Blocked/Not tested as Pass.
 
-## Performance
-Set targets after workload characterization. Benchmark repository sizes, asset counts, concurrent knowledge readers, serialized writes, FTS5 queries, rebuilds, ingestion, conversions and local agents on target hardware.
-
-## Database validation
-Test FTS5 correctness, WAL behavior, one-writer coordination, bounded readers, busy handling, crash consistency, backup/restore, migrations, query performance and Go driver comparison.
+## Test gates
+- Security controls require adversarial bypass evidence.
+- Durability claims require fault/recovery evidence.
+- Performance claims require reproducible target hardware benchmarks.
+- Provider independence requires at least two materially different adapters.
+- Offline claims require network physically/logically disconnected test, not just DNS failure.
+- Restore claims require actual restore into a clean recovery area.

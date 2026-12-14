@@ -6,7 +6,8 @@
 ```mermaid
 flowchart TB
  H[Human interfaces: Application / Workspace / CLI] --> API[Shared Core Interfaces]
- LA[Managed agent adapters] --> API
+ LA[Managed agent adapters] --> SB[Session-scoped broker]
+ SB --> API
  EA[External Agent Director readers] --> AD[Curated read-only projection]
  AD --> SI[Submission intake]
  SI --> API
@@ -44,7 +45,7 @@ flowchart TB
 - **Workshop:** native applications, editing sessions, stable-save detection and Live asset coordination.
 - **Knowledge Engine:** cataloguing, extraction, classification, indexing, cross-references, recall, archive and provenance.
 - **Agent Operations:** roles, instructions, task context, session lifecycle, adapters, handoffs and Agent Director generation.
-- **Sandbox Manager:** isolated execution, filesystem/network/resource controls and cleanup.
+- **Sandbox Manager:** isolated execution, filesystem/network/resource controls and cleanup, based on proven host mechanisms.
 - **Tool Chest:** native apps, editors, processors, utilities and agent tools.
 - **Staging and Review:** validation, comparison, approval and acceptance into authoritative locations.
 
@@ -64,4 +65,4 @@ SQLite is the selected embedded database; FTS5 is the initial full-text search t
 Host/sandbox; Local Core/Gateway; managed/external agent; agent/tool; source/derived knowledge; Proposed/Verified/Decided; authority/staging; local repository/remote.
 
 ## Initial process shape
-Prefer a modular Go application with explicit package boundaries and one Local Core process initially. Split into separate services only when a measured operational need justifies it.
+The proposed initial topology is one modular Go Local Core with explicit package boundaries, local IPC clients and per-session sandboxed adapter processes. Exact process/IPC details remain subject to runtime-topology and local API security review. Avoid microservices until measured operational need justifies them.

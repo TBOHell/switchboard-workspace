@@ -1,31 +1,35 @@
 # Open questions and evidence gates
 
-Only unresolved matters belong here. Accepted decisions are in `status/decision-register.md`.
+This file tracks unresolved choices only. Accepted direction is summarized in `status/decision-register.md`; technical detail is in linked specifications. “Drafted” means documented for review, not approved.
 
-## Phase A closure
-1. Final project manifest filename/schema/versioning.
-2. Knowledge API requests/responses/errors.
-3. Asset/revision/location schema and migrations.
-4. Adapter event protocol, capability schema and compatibility.
-5. Permission syntax and exact approval binding semantics.
-6. Research Package schema.
-7. Agent Director projection manifest and publication transport.
-8. Staging artifact lifecycle and review interface.
-9. Project backup scope and restore policy.
-10. Final conversation data lifecycle, retention and deletion; owner approval before M6 deletion implementation.
+## Phase A owner review
+1. **Project manifest serialization and filename** — semantics drafted; decide JSON/TOML/YAML and canonical location, companion human-readable files, compatibility policy.
+2. **Knowledge API contract** — operations drafted; finalize request/response payload schemas, transport, authentication/authorization context and versioning.
+3. **Agent adapter protocol** — lifecycle/events drafted; finalize wire encoding, streaming, backpressure, cancellation, artifact transfer and compatibility rules.
+4. **Permission policy syntax** — dimensions/evaluation drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
+5. **Research Package schema** — semantic fields drafted; finalize machine schema, source identity/deduplication rules and package versioning.
+6. **Agent Director manifest/publication** — manifest and workflow drafted; choose distribution mechanism(s), access model, revocation limits and publication approval flow.
+7. **Staging lifecycle** — state machine and approval binding drafted; finalize artifact storage, validators, partial acceptance, rejection retention and apply recovery.
+8. **Conversation data lifecycle** — detailed proposal drafted; owner must approve capture gaps, retention classes, deletion effects, backup expiry and unsupported-claim handling before M6.
+9. **Relational schema** — logical table map drafted; finalize ID encoding, timestamp representation, normalized schema, content store and migration policy before M3.
+10. **Backup policy** — recovery classes drafted; select destinations, cadence, retention, encryption/key ownership, RPO/RTO and required coverage before destructive workflows.
+11. **Asset boundary and revision model** — model drafted; decide multi-file project boundaries, stable-save app rules, large binary snapshot retention and asset deletion behavior.
+12. **Repository Manager command/API surface** — semantics drafted; finalize command names, exact Git operation allowlist, worktree path policy and per-operation approvals.
+13. **Audit retention** — event model drafted; choose retention/rotation and integrity-evidence requirements.
 
 ## Evidence-dependent technical choices
-- SQLite driver: benchmark maintained Go candidates on target workloads (FTS5, queries, ingest, concurrency, memory, build and restore).
-- Sandbox backend: G1 tests rootless Podman and Bubblewrap on target hardware.
-- Native app isolation: measure each installed application/version.
-- Hardware profile: index, FTS5, scan, conversion and local-model workloads.
-- GUI toolkit: defer to M7.
-- Large binary retention: preserve metadata; decide snapshots after size/backup measurements.
-- Local model: include only if capability/performance is practical.
-- Agent Director distribution: export file, authenticated read-only endpoint or both; no public release by default.
-- Git credential broker: no reusable credentials in agent environments.
+- **SQLite driver:** benchmark maintained Go candidates on target workloads (FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution).
+- **SQLite durability tuning:** measure WAL suitability, synchronous mode, busy timeout, checkpoint policy and crash recovery on target storage.
+- **Sandbox backend:** G1 tests rootless Podman and Bubblewrap on target hardware; VM backend only if required by risk/compatibility.
+- **Native app isolation:** measure each installed application/version and launch packaging method.
+- **Hardware profile:** index, FTS5, scan, conversion, multi-agent and local-model workloads.
+- **GUI toolkit:** defer to M7 interaction/platform evaluation.
+- **Large binary retention:** preserve revision metadata; decide snapshots after storage/backup measurements.
+- **Local model:** include only if capability/performance is practical and does not compromise Local Core.
+- **Git credential broker:** choose host integration without exposing reusable credentials to agents.
+- **External research:** choose browser/search adapters only after data-egress and Gateway contracts are defined.
 
 ## Owner approvals still required
-Approve final project manifest schema, data lifecycle, binary snapshot policy, external publication destinations/recipients, and any proposed relaxation of sandbox/network defaults.
+Approve final interface schemas, conversation lifecycle, backup policy, multi-file asset boundaries, external publication destinations/recipients, and any proposed relaxation of sandbox/network defaults.
 
-Do not block early milestone specification on GUI toolkit or local model preference.
+Do not block M0/M1 specification on GUI toolkit or local model preference.

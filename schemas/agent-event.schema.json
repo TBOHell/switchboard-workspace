@@ -1,0 +1,22 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/agent-event-0.1.schema.json",
+  "title":"Switchboard Agent Event",
+  "description":"Draft event envelope; event payload schemas are operation-specific and remain under review.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["protocol_version","event_id","session_id","sequence","occurred_at","adapter_id","adapter_version","event_type","payload"],
+  "properties":{
+    "protocol_version":{"const":"0.1"},
+    "event_id":{"type":"string","minLength":1},
+    "session_id":{"type":"string","minLength":1},
+    "sequence":{"type":"integer","minimum":1},
+    "occurred_at":{"type":"string","format":"date-time"},
+    "adapter_id":{"type":"string"},
+    "adapter_version":{"type":"string"},
+    "runtime_identity":{"type":"string"},
+    "event_type":{"enum":["session.accepted","session.started","session.waiting","session.stopping","session.completed","session.failed","session.cancelled","session.interrupted","message.received","message.sent","permission.requested","permission.denied","tool.requested","tool.started","tool.completed","tool.failed","artifact.produced","resource.usage","resource.limit","checkpoint.created","handoff.ready"]},
+    "correlation_id":{"type":"string"},
+    "payload":{"type":"object"}
+  }
+}

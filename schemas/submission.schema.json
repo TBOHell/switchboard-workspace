@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://switchboard.local/schemas/submission-0.1.schema.json",
+  "title": "Switchboard Staged Submission",
+  "description": "Proposed immutable submission envelope for agent, tool and external outputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","submission_id","project_id","task_id","origin","submission_type","created_at","base_versions","artifacts","requested_disposition"],
+  "properties": {
+    "schema_version": {"const":"0.1"},
+    "submission_id": {"type":"string"},
+    "project_id": {"type":"string"},
+    "task_id": {"type":"string"},
+    "session_id": {"type":["string","null"]},
+    "origin": {"type":"object","required":["actor_kind","actor_id"],"properties":{"actor_kind":{"enum":["managed_agent","tool","human","external_agent","system"]},"actor_id":{"type":"string"},"adapter_id":{"type":"string"},"adapter_version":{"type":"string"}},"additionalProperties":false},
+    "submission_type": {"enum":["git_change","asset_revision","project_record","research_package","knowledge_proposal","tool_output","agent_director_projection","external_contribution"]},
+    "created_at": {"type":"string","format":"date-time"},
+    "base_versions": {"type":"array","items":{"type":"object","required":["target_id","version"],"properties":{"target_id":{"type":"string"},"version":{"type":"string"},"digest":{"type":"string"}},"additionalProperties":false}},
+    "artifacts": {"type":"array","items":{"type":"object","required":["artifact_id","media_type","digest","content_ref"],"properties":{"artifact_id":{"type":"string"},"media_type":{"type":"string"},"digest":{"type":"string"},"content_ref":{"type":"string"},"size_bytes":{"type":"integer","minimum":0}},"additionalProperties":false}},
+    "checks": {"type":"array","items":{"type":"object","required":["check_id","result"],"properties":{"check_id":{"type":"string"},"result":{"enum":["pass","fail","blocked","not_tested","not_applicable"]},"evidence_ref":{"type":"string"},"notes":{"type":"string"}},"additionalProperties":false}},
+    "requested_disposition": {"enum":["review","apply","catalog","publish","reject"]},
+    "projection_ref": {"type":"string"}
+  }
+}

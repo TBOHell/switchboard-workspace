@@ -10,7 +10,10 @@ Coordinate agent identity, roles, instructions, project context, task authority,
 - **Adapter:** provider/runtime integration (Claude Code, local model, other supported runtime).
 - **Session:** bounded execution with project, task, role, adapter, permissions, sandbox, resources and stop conditions.
 
-A role may use multiple compatible adapters; one adapter may support multiple roles. Capability compatibility is tested.
+A role may use multiple compatible adapters; one adapter may support multiple roles. Capability compatibility is tested. A provider name never determines role authority.
+
+## Project-aware entry
+Every managed session follows the [Project Entry and Context Assembly Protocol](project-entry-context.md). It resolves project instructions, start/current-state card, newer handoffs, task routes, accepted decisions and open questions before loading task-specific sources. It loads minimum sufficient context and records source versions in an immutable Entry Pack. This preserves structured project-aware work rather than becoming generic agent chat.
 
 ## Common Agent Session Lifecycle
 1. **Enter:** identify adapter/runtime, project and task; load instruction hierarchy and minimum context.
@@ -27,14 +30,11 @@ A role may use multiple compatible adapters; one adapter may support multiple ro
 ## Capability level
 Read-only, Writer and Workshop may describe broad capability. They do not replace specific grants. Read-only managed sessions still run in a sandbox.
 
-## Context
-Resolve project instructions, start card/current status, task routes, decisions, open questions, repository/asset state, relevant Knowledge Engine records and freshness. Record source versions. Context should be minimal but sufficient.
-
 ## Permissions
 File, tool, network, repository and resource permissions are independently evaluated and enforced by Sandbox Manager, Tool Chest, Gateway and Repository Manager.
 
 ## Handoff
-Capture objective, project, task, role, adapter, instruction/context versions, repository start/end state, branch/commit/worktree, changed files, sandbox profile, permissions, tools, network activity, tests/evidence, questions and next action.
+Capture objective, project, task, role, adapter, instruction/context versions, repository start/end state, branch/commit/worktree, changed files, sandbox profile, permissions, tools, network activity, tests/evidence, questions and next action. Handoff is a continuation aid, not authority or a replacement for source records.
 
 ## External-aware agents
 An Agent Director-only agent is Switchboard-aware but unmanaged; its permissions are not technically enforced locally. A controlled adapter/interface is required for managed guarantees.

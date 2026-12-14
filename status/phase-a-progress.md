@@ -1,20 +1,29 @@
 # Phase A progress
 
 **Working branch:** `spec/phase-a-foundation`  
-**Current phase:** Specification foundation authored; completion review pending.
+**Current phase:** Specification deepening and consistency review.  
+**Implementation status:** Not started; Phase B remains gated on explicit owner approval.
 
-## Authored
+## Foundation authored
 Product definition and requirements; logical architecture and component boundaries; project authority; deployment profiles; Repository Manager; Library/Asset Registry; Workshop/Live Files; Knowledge Engine; Researcher; Agent Operations and adapter contract; Sandbox Manager; Tool Chest; Network Gateway; Agent Director; Staging and Review; conversation lifecycle baseline; logical data model; security/threat model; testing strategy and acceptance matrix; roadmap and M0-M7/G1-G3 milestone outlines; glossary; decision register and open questions.
 
+## Technical detail added in this pass
+SQLite storage/transaction requirements; relational data-model mapping; asset identity/revision/location semantics; detailed Repository Manager operation contract; project entry/context protocol; managed agent session state machine; Staging and Review operation contract; Researcher evidence workflow; conversation data lifecycle proposal; Agent Director publication protocol; backup policy framework; observability event model; API error/idempotency contract; adapter capability manifest; project manifest semantic contract; Local Core runtime topology; Switchboard home layout; local API security; permission evaluation semantics; requirements traceability; milestone task breakdown; draft JSON Schemas for project manifest, permission policy, Research Package, agent events/capabilities, Agent Director projection, submission, API errors and backup manifest.
+
 ## Remaining Phase A work
-- Final project manifest schema.
-- Concrete Knowledge API contract and error model.
-- Exact permission policy schema and approval binding.
-- Research Package schema.
-- Agent Director projection manifest/transport.
-- Detailed data lifecycle specification for owner review.
-- Complete per-milestone task breakdown and behavioral fixtures.
-- Cross-document consistency review and owner approval.
+- Review draft schemas and decide whether JSON is the canonical project-manifest serialization.
+- Define complete Knowledge API request/response payload schemas and transport.
+- Define agent event payload schemas, streaming/backpressure and cancellation details.
+- Finalize permission selector syntax and approval UX.
+- Finalize Research Package, staging and Agent Director compatibility/versioning.
+- Obtain owner approval for conversation retention/deletion proposal.
+- Finalize relational schema, migrations and content-store boundaries.
+- Define backup defaults and recovery objectives.
+- Complete tool integration contract and native app capability matrix.
+- Complete sandbox/Gateway threat scenarios and target-machine G1 evidence plan.
+- Expand machine-readable test fixtures and conformance suite.
+- Run cross-document consistency review and resolve all contradictions.
+- Obtain explicit owner approval to begin Phase B.
 
 ## Phase B gate
-No software implementation begins until the owner approves the consolidated Phase A specification and authorizes Phase B.
+No software implementation begins until the consolidated Phase A specification is complete, reviewed and explicitly approved by the owner.

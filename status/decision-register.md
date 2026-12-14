@@ -1,6 +1,6 @@
 # Decision register
 
-**Status:** Current summary. Detailed reasoning is in `decisions/accepted/`.
+**Status:** Current summary. Detailed reasoning is in `decisions/accepted/`. Acceptance is a product/architecture decision, not proof of implementation.
 
 ## Accepted
 - `TBOHell/switchboard-workspace` is the only active Switchboard repository; existing repos remain untouched.
@@ -26,13 +26,22 @@
 - No built-in remote desktop, remote execution, multi-device editing or network file synchronization.
 - Agent/tool/conversation state, provenance and acceptance must be observable and recoverable.
 
+## Proposed technical baselines — not yet owner-approved
+- One Local Core SQLite database initially, with one coordinated writer queue and bounded concurrent readers.
+- WAL as candidate journal mode, subject to target filesystem/hardware validation.
+- Opaque generated IDs; exact encoding remains open.
+- Project declaration and runtime observation are separate records.
+- Submission artifacts are immutable once submitted; changed content creates a new submission version.
+- Managed agent sessions use explicit Requested-to-terminal state machine and never auto-resume after interruption.
+- Relational table map is a design proposal, not migration-ready DDL.
+
 ## Open/evidence-dependent
-Project manifest/schema; Knowledge API contract/versioning; permission policy/approval token; Research Package schema; projection manifest/transport; staging artifact lifecycle; backup policy; conversation lifecycle; SQLite driver/settings; sandbox backend; GUI toolkit; large binary retention; local model utility; Git credential broker; exact Repository Manager command/API.
+Project manifest serialization; concrete Knowledge API and adapter wire schemas; permission policy syntax; Research Package and projection schemas; staging validators/apply recovery; conversation retention/deletion; relational schema details; backup destination/retention; SQLite driver/tuning; sandbox backend; native app isolation; GUI toolkit; large binary retention; local model utility; Git credential broker; exact CLI/API surface.
 
 ## Status meanings
 - **Accepted:** owner-approved direction; implementation may be pending.
-- **Open:** decision/schema/evidence required.
-- **Proposed:** not binding.
-- **Superseded:** history only.
-- **Implemented:** code exists and passes relevant tests.
-- **Verified:** behavior demonstrated with retained evidence on target environment.
+- **Proposed:** technical recommendation awaiting review.
+- **Open:** choice/evidence required.
+- **Implemented:** code exists.
+- **Verified:** behavior demonstrated with retained evidence on declared environment.
+- **Superseded:** historical decision replaced by a later accepted ADR.

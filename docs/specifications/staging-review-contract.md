@@ -1,0 +1,44 @@
+# Staging and Review operation contract
+
+**Status:** Proposed detailed contract for Phase A review.
+
+## 1. Submission envelope
+Every submission includes stable submission ID, project/task/session/actor, adapter/tool identity, submission type, creation time, base authority versions, source context versions, artifact manifest, checks/evidence, permissions used, provenance and requested disposition.
+
+Artifacts are immutable after submission. A changed artifact creates a new submission version and invalidates prior review/approval.
+
+## 2. Submission types
+- Git patch/branch/worktree reference.
+- New or modified asset/revision.
+- Project-record/document change.
+- Research Package.
+- Knowledge claim/relationship/decision proposal.
+- Tool output/conversion.
+- Agent Director projection candidate.
+- External contribution.
+
+Each type has a validator and acceptance handler. Unknown types remain quarantined and cannot be applied.
+
+## 3. Review states
+Received -> Quarantined -> Validating -> ReadyForReview -> Approved | Rejected | NeedsChanges | Stale. Application after approval moves through Applying -> Applied | ApplyFailed -> Verified. Rejected and superseded submissions remain auditable under retention policy.
+
+Approval is distinct from application and verification. An approved operation can fail to apply; a successful file write is not proof of semantic correctness.
+
+## 4. Validation
+Check artifact size/type, path traversal, symlinks, archive expansion, executable content, malware/scanner status where available, schema, source/base version, permissions, secrets, test evidence, and target conflicts. Validators are bounded and isolated. A scanner's absence is disclosed, not treated as clean.
+
+## 5. Approval binding
+Approval records reviewer, exact submission/version, target, operation, base version, content digest, parameters, expiry and policy. Any mismatch invalidates approval. High-impact operations require fresh confirmation at application time if preconditions changed.
+
+## 6. Apply handlers
+- Git: Repository Manager applies reviewed commit/patch under branch policy.
+- Asset: Asset Registry records new revision or new asset; original replacement is separately authorized.
+- Project records: safe-write/journal primitive with expected-version check.
+- Knowledge: Knowledge API performs state transition; only authorized reviewer can Verify/Decide.
+- Publication: Agent Director publisher requires destination/audience-specific approval.
+
+## 7. Failure and recovery
+Before apply, create recoverable operation record and capture expected prior state. On partial failure, mark ApplyFailed, preserve both source and target evidence, and do not auto-retry destructive steps. Retry requires idempotency check and fresh precondition validation.
+
+## 8. Acceptance
+Tampered submission invalidates approval; stale base blocks apply; duplicate delivery is idempotent; unknown type quarantined; failed apply preserves evidence; rejection leaves authority unchanged.

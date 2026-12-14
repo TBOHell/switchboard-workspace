@@ -1,0 +1,25 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/agent-capability-manifest-0.1.schema.json",
+  "title":"Switchboard Agent Adapter Capability Manifest",
+  "description":"Proposed adapter capability declaration; conformance evidence is required before enabling capabilities.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","adapter_id","adapter_version","provider","runtime","execution_location","capabilities"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "adapter_id":{"type":"string"},
+    "adapter_version":{"type":"string"},
+    "provider":{"type":"string"},
+    "runtime":{"type":"string"},
+    "execution_location":{"enum":["local_process","remote_provider","external_platform"]},
+    "publisher":{"type":"string"},
+    "supported_roles":{"type":"array","items":{"type":"string"}},
+    "capabilities":{"type":"array","items":{"type":"object","required":["capability_id","supported","conformance_state"],"properties":{"capability_id":{"type":"string"},"supported":{"type":"boolean"},"contract_version":{"type":"string"},"required_permissions":{"type":"array","items":{"type":"string"}},"network_requirements":{"type":"array","items":{"type":"string"}},"conformance_state":{"enum":["untested","passed","failed","limited"]},"evidence_ref":{"type":"string"},"limitations":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}},
+    "cancellation":{"enum":["graceful","forced_only","unsupported","unknown"]},
+    "message_capture":{"enum":["complete","partial","unsupported","unknown"]},
+    "resource_reporting":{"enum":["complete","partial","unsupported","unknown"]},
+    "data_handling_ref":{"type":"string"},
+    "known_limitations":{"type":"array","items":{"type":"string"}}
+  }
+}

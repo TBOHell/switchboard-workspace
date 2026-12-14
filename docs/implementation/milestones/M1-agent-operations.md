@@ -9,6 +9,7 @@
 - Entry/task/context resolution, capability reporting and handoff validation.
 - Role/adapter separation and initial adapter contract types.
 - Independent permission dimensions and authorization records.
+- Local API client identity and session-scoped capability prototype.
 - Repository Manager local inspection: repository identity, remotes, branch, tracking, status and dirty tree.
 - Fetch-on-entry policy fields; actual remote fetch only through authorized Gateway route.
 - Checkpoint/session records and context version stamps.
@@ -20,3 +21,4 @@
 - Fetch policy represented; network operations do not bypass Gateway.
 - Handoff validator rejects missing fields.
 - Two adapters can consume same abstract session pack fixture.
+- Session-scoped API capability cannot read another project or invoke ungranted operations.

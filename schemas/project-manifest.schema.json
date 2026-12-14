@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://switchboard.local/schemas/project-manifest-0.1.schema.json",
+  "title": "Switchboard Project Manifest",
+  "description": "Proposed JSON serialization candidate for project manifest semantics. Owner approval required before implementation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","project","instructions","records","repositories","asset_roots","knowledge","roles","permissions","backup","publication"],
+  "properties": {
+    "schema_version": {"const":"0.1"},
+    "project": {"type":"object","required":["id","name","purpose","state"],"properties":{"id":{"type":"string","minLength":1},"name":{"type":"string","minLength":1},"purpose":{"type":"string"},"state":{"enum":["active","paused","archived"]}},"additionalProperties":false},
+    "instructions": {"type":"array","items":{"type":"object","required":["id","locator","precedence"],"properties":{"id":{"type":"string"},"locator":{"type":"string"},"precedence":{"type":"integer","minimum":0},"applies_to":{"type":"array","items":{"type":"string"}},"digest":{"type":"string"}},"additionalProperties":false}},
+    "records": {"type":"array","items":{"type":"object","required":["kind","authority_kind","locator","version_policy","write_owner","backup_class"],"properties":{"kind":{"type":"string"},"authority_kind":{"enum":["file","git","database","external_reference","generated_projection"]},"locator":{"type":"string"},"version_policy":{"type":"string"},"write_owner":{"type":"string"},"read_policy":{"type":"string"},"backup_class":{"enum":["A","B","C","D"]},"conflict_policy":{"type":"string"}},"additionalProperties":false}},
+    "repositories": {"type":"array","items":{"type":"object","required":["id","path","remotes","fetch_policy","integration_branch"],"properties":{"id":{"type":"string"},"path":{"type":"string"},"remotes":{"type":"array","items":{"type":"object","required":["name","url"],"properties":{"name":{"type":"string"},"url":{"type":"string"},"fetch_allowed":{"type":"boolean"},"push_allowed":{"type":"boolean"}},"additionalProperties":false}},"fetch_policy":{"enum":["never","on_entry","manual"]},"integration_branch":{"type":"string"},"protected_branches":{"type":"array","items":{"type":"string"}},"worktree_policy":{"type":"string"}},"additionalProperties":false}},
+    "asset_roots": {"type":"array","items":{"type":"object","required":["id","locator","base_mode","live"],"properties":{"id":{"type":"string"},"locator":{"type":"string"},"base_mode":{"enum":["referenced","managed"]},"live":{"type":"boolean"},"include":{"type":"array","items":{"type":"string"}},"exclude":{"type":"array","items":{"type":"string"}},"symlink_policy":{"enum":["deny_escape","follow_within_root","record_only"]}},"additionalProperties":false}},
+    "knowledge": {"type":"object","properties":{"indexing_enabled":{"type":"boolean"},"source_classes":{"type":"array","items":{"type":"string"}},"retention_policy_ref":{"type":"string"},"stale_policy":{"type":"string"}},"additionalProperties":false},
+    "roles": {"type":"array","items":{"type":"object","required":["role_id","enabled"],"properties":{"role_id":{"type":"string"},"enabled":{"type":"boolean"},"task_scopes":{"type":"array","items":{"type":"string"}},"capability_policy_ref":{"type":"string"}},"additionalProperties":false}},
+    "permissions": {"type":"object","required":["default_network"],"properties":{"default_network":{"const":"deny"},"policy_ref":{"type":"string"},"exceptions":{"type":"array","items":{"type":"string"}}},"additionalProperties":false},
+    "backup": {"type":"object","properties":{"policy_ref":{"type":"string"},"required_classes":{"type":"array","items":{"enum":["A","B","C","D"]}}},"additionalProperties":false},
+    "publication": {"type":"object","properties":{"agent_director_enabled":{"type":"boolean"},"allowlist":{"type":"array","items":{"type":"string"}},"approval_policy_ref":{"type":"string"}},"additionalProperties":false},
+    "extensions": {"type":"object","additionalProperties":{"type":"object"}}
+  }
+}

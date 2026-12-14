@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://switchboard.local/schemas/permission-policy-0.1.schema.json",
+  "title": "Switchboard Permission Policy",
+  "description": "Proposed policy schema. Missing grants deny; exact selector language remains under review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","policy_id","version","default","rules"],
+  "properties": {
+    "schema_version": {"const":"0.1"},
+    "policy_id": {"type":"string"},
+    "version": {"type":"integer","minimum":1},
+    "default": {"const":"deny"},
+    "rules": {"type":"array","items":{"type":"object","required":["rule_id","subject","dimension","target","operations","effect"],"properties":{"rule_id":{"type":"string"},"subject":{"type":"object","required":["kind","id"],"properties":{"kind":{"enum":["project","role","adapter","session","tool","human"]},"id":{"type":"string"}},"additionalProperties":false},"dimension":{"enum":["file","tool","network","repository","resource","knowledge","publication"]},"target":{"type":"string"},"operations":{"type":"array","items":{"type":"string"},"minItems":1},"effect":{"enum":["allow","deny"]},"purpose":{"type":"string"},"data_classes":{"type":"array","items":{"type":"string"}},"expires_at":{"type":["string","null"],"format":"date-time"},"requires_approval":{"type":"boolean"},"enforcement_requirement":{"enum":["required","best_effort","declared_only"]}},"additionalProperties":false}},
+    "inheritance_mode": {"const":"restrictive_intersection"}
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/api-error-0.1.schema.json",
+  "title":"Switchboard Core API Error",
+  "description":"Proposed common error envelope.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","request_id","error_code","error_class","message","retryable"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "request_id":{"type":"string"},
+    "operation_id":{"type":["string","null"]},
+    "error_code":{"type":"string"},
+    "error_class":{"enum":["denied","conflict","invalid","not_found","unavailable","busy","stale","partial","failed","interrupted"]},
+    "message":{"type":"string"},
+    "retryable":{"type":"boolean"},
+    "target_ref":{"type":["string","null"]},
+    "correlation_id":{"type":["string","null"]},
+    "remediation_hint":{"type":["string","null"]}
+  }
+}

@@ -1,0 +1,53 @@
+# Repository Manager operation contract
+
+**Status:** Proposed API and state semantics for Phase A review.
+
+## 1. Repository registration
+A repository registration binds project ID, stable repository ID, canonical local path, Git common directory identity, remotes by name/URL, default fetch remote, default integration branch, branch protections, worktree policy, and credential/network policy. A repository may be associated with more than one project only through explicit shared registration.
+
+Do not assume `origin`, `main`, a single remote or a clean working tree. Normalize paths and remote identities carefully; avoid logging embedded credentials in URLs.
+
+## 2. Entry inspection
+Inspection is local and precedes network access. Capture:
+- Repository validity and Git version.
+- HEAD commit and symbolic/detached state.
+- Current branch and upstream.
+- Working tree staged/unstaged/untracked/conflict state.
+- Active operations (merge/rebase/cherry-pick/revert).
+- Remotes and fetch configuration.
+- Worktree identity and common Git directory.
+- Last successful fetch and remote freshness.
+
+If inspection fails, do not fetch or mutate. Report the exact local error and preserve user state.
+
+## 3. Fetch semantics
+Fetch updates remote-tracking refs and associated Git metadata. It does not integrate commits or change the checked-out branch/worktree. Fetch policy is per repository and operation. Entry may fetch configured refs only when authorized and when network/Gateway is available.
+
+A fetch result records remote, refspec scope, start/end, result, observed remote tip(s), shallow/partial status, and error. Fetch can update remote-tracking refs even if the working tree is dirty; it must not update local branches unless explicitly configured refspecs target them, which Switchboard's default fetch policy forbids.
+
+Never run implicit `pull`. A user-facing “update” action must name the actual operation (fetch, rebase, merge, etc.).
+
+## 4. Status computation
+Report separate dimensions:
+- Local branch/worktree state: clean, dirty, conflicted, detached, operation-in-progress.
+- Remote knowledge: current, ahead, behind, diverged, unknown, stale, unavailable.
+- Relationship is computed against the configured upstream tracking ref at the last successful fetch time.
+- If no upstream or remote ref exists, report Unknown/Not configured, not “up to date”.
+- Ahead/behind counts are valid only for the recorded base and fetched ref.
+- Uncommitted changes are not counted as commits ahead/behind.
+
+## 5. Task workspaces
+Prefer one branch/worktree per managed write session. Create task branch from a declared base commit. Record base commit and working-tree baseline. Never reuse a worktree concurrently for multiple writers. Read-only sessions may share filesystem reads only if no tool can mutate through that path.
+
+Worktree creation is a write operation to repository metadata and filesystem; require repository permission. A worktree path must be inside an approved sandbox mount or explicit workspace grant.
+
+## 6. Integration
+Commit, push, merge, rebase, cherry-pick, reset, clean and branch deletion are distinct operations. Each operation declares exact repository, branch/ref, commit(s), paths, remote and expected preconditions. The result is staged for review where policy requires.
+
+Protected-branch integration requires explicit owner approval. Approval binds to exact diff/base/target. If base/target changes, invalidate approval and rerun checks. Force push, hard reset and destructive clean are denied by default.
+
+## 7. Concurrency and failure
+Use per-repository operation locks for mutating Git operations, with read operations coordinated against operations that could invalidate their observations. Detect external Git processes and report lock/busy state; do not kill them. If operation times out, inspect repository state before retry. Never automatically roll back a partially completed Git operation without understanding its state.
+
+## 8. Acceptance
+Fixtures cover multiple remotes, non-origin upstream, non-main branch, detached HEAD, dirty/staged/untracked/conflicted state, no upstream, shallow clone, submodules, LFS pointers, active rebase/merge, external Git process, stale fetch, and interrupted operation.

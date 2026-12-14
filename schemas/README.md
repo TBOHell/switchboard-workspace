@@ -1,13 +1,25 @@
 # Schemas
 
-This directory is reserved for machine-readable schemas once the draft interface contracts are approved.
+This directory contains draft machine-readable contracts. Draft schemas are validation aids for review, not yet stable public APIs or implementation authorization.
 
-Candidate schemas include:
-- Project manifest.
-- Agent adapter/session events.
-- Permission policy and approval binding.
-- Research Package.
-- Agent Director projection manifest.
-- Staging submission envelope.
+## Current drafts
+- `project-manifest.schema.json` — JSON serialization candidate for project manifest semantics.
+- `permission-policy.schema.json` — independent-grant policy candidate.
+- `research-package.schema.json` — Research Package envelope and evidence structure.
+- `agent-event.schema.json` — provider-independent event envelope.
+- `agent-capability-manifest.schema.json` — adapter capability declarations.
+- `agent-director-manifest.schema.json` — curated projection manifest.
+- `submission.schema.json` — staged submission envelope.
+- `api-error.schema.json` — common error envelope.
+- `backup-manifest.schema.json` — backup inventory and integrity record.
 
-Do not add schemas that silently choose a format or field meaning that remains open in the corresponding interface document. Each schema must include a version, examples, validation rules and compatibility policy.
+## Still required
+- Knowledge API operation request/response payloads.
+- Conversation export/lifecycle record.
+- Audit event envelope.
+- Test fixtures and compatibility fixtures for every schema.
+
+## Schema rules
+Each schema declares JSON Schema dialect, identifier, version and compatibility policy. Use strict validation for authorization/security-relevant fields. Unknown optional extension data must be namespaced. Unknown permission or required fields fail closed. Include valid/invalid fixtures and compatibility tests before a schema is accepted.
+
+A schema file is not accepted merely because it parses as JSON. It must match its semantic contract and pass fixture validation. All current schemas are drafts; the project manifest JSON serialization in particular remains an owner decision.

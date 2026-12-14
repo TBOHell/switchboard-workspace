@@ -1,0 +1,29 @@
+# Requirements traceability
+
+This matrix connects product requirements to their detailed contract and the milestone that must prove them. Requirements are not complete until the linked acceptance evidence exists.
+
+| Requirement IDs | Contract/specification | Verification milestone |
+|---|---|---|
+| FR-001–005 | Project manifest semantics; project authority | M0/M1 |
+| FR-010–015 | Repository Manager; operation contract | M1 |
+| FR-020–025 | Asset Registry; asset revision model; Workshop | M2/M4 |
+| FR-030–035 | Knowledge Engine; Knowledge API; SQLite storage | M3 |
+| FR-040–047 | Agent Operations; project entry/context; adapter contract; session state machine; Sandbox Manager | M1/M6/G1 |
+| FR-050–055 | Researcher; research workflow; Agent Director publication | M3/M6 |
+| FR-060–062 | Network Gateway; permission evaluation; threat model | G1/G2/G3 |
+| FR-063 | Observability event model; backup/recovery | M0 onward |
+| FR-064 | Product definition; Local Core/Gateway boundary | M0 onward |
+| FR-065 | Conversation lifecycle and data lifecycle | M6 |
+| NFR-001 | Offline test strategy and Gateway independence | M0 onward |
+| NFR-002 | SQLite transaction and safe-write specifications | M0/M3 |
+| NFR-003 | Knowledge provenance and relational model | M3 |
+| NFR-004 | SQLite concurrency model | M3 |
+| NFR-005 | Sandbox/resource policy and workload scheduler | G1/M4/M6 |
+| NFR-006 | Interface contracts and adapter conformance | M1/M3/M6 |
+| NFR-007 | G1/G3 enforcement evidence | G1/G3 |
+| NFR-008 | Backup policy and restore drills | M0/M3 |
+| NFR-009 | Shared Core interfaces and profile tests | M1/M7 |
+| NFR-010 | State/freshness/enforcement vocabulary and UI tests | M1/M7 |
+
+## Coverage rule
+A requirement with no linked acceptance test is a specification gap. A requirement with a test that cannot run is Blocked, not passed. A test pass applies only to the recorded environment and commit.

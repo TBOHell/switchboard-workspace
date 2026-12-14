@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://switchboard.local/schemas/agent-director-manifest-0.1.schema.json",
+  "title": "Switchboard Agent Director Projection Manifest",
+  "description": "Draft manifest describing a curated read-only projection. Publication requires separate approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version","projection_id","projection_version","project_id","audience","purpose","generated_at","included_sources","exclusion_policy_version","freshness_state"],
+  "properties": {
+    "schema_version": {"const":"0.1"},
+    "projection_id": {"type":"string"},
+    "projection_version": {"type":"integer","minimum":1},
+    "project_id": {"type":"string"},
+    "audience": {"type":"string"},
+    "purpose": {"type":"string"},
+    "generated_at": {"type":"string","format":"date-time"},
+    "approved_at": {"type":["string","null"],"format":"date-time"},
+    "published_at": {"type":["string","null"],"format":"date-time"},
+    "generator_version": {"type":"string"},
+    "exclusion_policy_version": {"type":"string"},
+    "included_sources": {"type":"array","items":{"type":"object","required":["source_id","source_version","content_digest"],"properties":{"source_id":{"type":"string"},"source_type":{"type":"string"},"source_version":{"type":"string"},"content_digest":{"type":"string"}},"additionalProperties":false}},
+    "exclusion_summary": {"type":"array","items":{"type":"object","required":["rule_id","count"],"properties":{"rule_id":{"type":"string"},"count":{"type":"integer","minimum":0}},"additionalProperties":false}},
+    "freshness_state": {"enum":["current","stale","revoked","expired"]},
+    "expires_at": {"type":["string","null"],"format":"date-time"},
+    "approver_id": {"type":["string","null"]},
+    "publication_target_id": {"type":["string","null"]}
+  }
+}
