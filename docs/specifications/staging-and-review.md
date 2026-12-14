@@ -25,3 +25,8 @@ If source changes since work began, submission is stale and must be revalidated.
 
 ## Acceptance
 Every submission identifies origin/project/task/base version; review shows exact changes and target; approval is bound to content/target; rejected output changes no authority; duplicate submissions are safe; partial acceptance and recovery are documented.
+
+
+## Handoff receipt is not artifact approval
+
+Receiving or declining a handoff records only whether the recipient received the continuation snapshot. It does not approve, reject or apply any changed artifact listed in that handoff. Staged outputs require their own exact submission ID/digest, validation and separate reviewer disposition. An approved review still requires a separate authority-specific apply and verification operation.

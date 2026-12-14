@@ -72,3 +72,14 @@ The initial `internal/projectcontext` resolver loads one explicit source set thr
 The initial `internal/agentops` resolver uses default-deny authorization. A grant must exactly match a managed session, project, resource kind and resource ID, and operation. Wildcards are rejected. File, asset, knowledge, tool, network and Git operations are distinct; Git inspect, fetch, branch creation, commit and push are separately named. Terminal sessions are denied. Role, adapter and requested capability metadata do not participate in authorization.
 
 This is a pure domain decision function, not a security boundary by itself. Durable approvals, approver authentication, audit storage, expiry defaults, revocation, Gateway integration and enforcement at the relevant subsystem boundaries remain open.
+
+
+## Handoff lifecycle and receipt
+
+A handoff is an immutable continuation snapshot, not an authority source. Publication binds it to the terminal sender session, project/task and intended recipient identity. The recipient's receipt acknowledgement is bound to the immutable handoff digest. Receipt may be received or declined; contradictory replays are rejected and identical retries are idempotent.
+
+A received handoff can seed a **new Requested session** only through the continuation service. Continuation validates a Continue Entry Pack for the same project, task and handoff, and creates a distinct session ID. It does not resume the sender session, launch an adapter or grant permissions.
+
+Changed artifacts are separate from receipt. A staged artifact uses the reference `staging:submission:<submission-id>` and exact candidate digest. The Staging verifier checks the immutable submission's project, task, actor and candidate digest before a separate reviewer disposition is recorded. Reviewer approval means ready for a later authority-specific apply operation; it does not apply or verify the change.
+
+The first lifecycle store is an in-memory prototype behind an interface. Durable handoff/review persistence, authenticated reviewer identity, durable audit, apply handlers and revocation/recovery behavior remain open.

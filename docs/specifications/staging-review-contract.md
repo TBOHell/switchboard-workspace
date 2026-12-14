@@ -42,3 +42,10 @@ Before apply, create recoverable operation record and capture expected prior sta
 
 ## 8. Acceptance
 Tampered submission invalidates approval; stale base blocks apply; duplicate delivery is idempotent; unknown type quarantined; failed apply preserves evidence; rejection leaves authority unchanged.
+
+
+## Handoff receipt and artifact review separation
+
+A handoff acknowledgement records only the intended recipient's receipt of the exact handoff digest. It cannot change a staged submission's review state, authorize an apply handler, grant permissions or accept repository/asset/knowledge changes.
+
+A staged artifact linked from a handoff uses `staging:submission:<submission-id>` plus its immutable candidate digest. The Staging verifier re-reads the private submission and checks project, task, actor, submission ID and candidate digest before review. Review approval remains distinct from Applying and Verified. A continuation session requires a received handoff and a new session bound to a Continue Entry Pack for that same project/task/handoff.

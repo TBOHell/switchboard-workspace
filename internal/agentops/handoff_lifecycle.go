@@ -207,9 +207,11 @@ func (store *InMemoryHandoffLifecycleStore) Continue(ctx context.Context, contin
 		continuation.ReceiverID != record.RecipientID ||
 		continuation.Session.ProjectID != record.Handoff.ProjectID ||
 		continuation.Session.TaskID != record.Handoff.TaskID ||
-		continuation.Session.SessionID == "" || continuation.Session.SessionID == record.SenderSessionID ||
+		!canonicalHandoffIdentity(continuation.Session.SessionID) || continuation.Session.SessionID == record.SenderSessionID ||
 		continuation.Session.State != SessionRequested ||
 		continuation.Session.EntryPackID != continuation.EntryPackID ||
+		continuation.Session.UpdatedAt.IsZero() || !continuation.Session.UpdatedAt.Equal(continuation.CreatedAt) ||
+		len(continuation.Session.History) != 0 ||
 		continuation.EntryPackID == "" || !validSHA256(continuation.EntryPackDigest) ||
 		continuation.CreatedAt.IsZero() ||
 		continuation.CreatedAt.Before(record.Acknowledgement.AcknowledgedAt) {
@@ -247,13 +249,16 @@ func (store *InMemoryHandoffLifecycleStore) ReviewArtifact(ctx context.Context, 
 	if !ok {
 		return HandoffLifecycleRecord{}, ErrHandoffNotFound
 	}
-	if review.HandoffDigest != record.Digest || review.ReviewerID == "" ||
+	if review.HandoffDigest != record.Digest || !canonicalHandoffIdentity(review.ReviewerID) ||
+		!validSubmissionID(review.SubmissionID) || !validSHA256(review.CandidateDigest) ||
+		review.ArtifactReference != "staging:submission:"+review.SubmissionID ||
 		review.ReviewedAt.IsZero() || !validArtifactReviewDisposition(review.Disposition) {
 		return HandoffLifecycleRecord{}, ErrHandoffConflict
 	}
 	matched := false
 	for _, artifact := range record.Handoff.ChangedArtifacts {
-		if artifact.Reference == review.ArtifactReference && artifact.Digest == review.CandidateDigest {
+		if artifact.Reference == review.ArtifactReference && artifact.Digest == review.CandidateDigest &&
+			artifact.ChangeType != "deleted" {
 			matched = true
 			break
 		}
@@ -306,7 +311,10 @@ func (service *HandoffLifecycleService) Publish(ctx context.Context, sender Sess
 		return HandoffLifecycleRecord{}, err
 	}
 	if !handoffSessionTerminal(sender.State) ||
-		sender.SessionID == "" || sender.ProjectID == "" || sender.TaskID == "" ||
+		!canonicalHandoffIdentity(sender.SessionID) || !canonicalHandoffIdentity(sender.ProjectID) ||
+		!canonicalHandoffIdentity(sender.TaskID) || sender.UpdatedAt.IsZero() ||
+		!canonicalHandoffIdentity(handoff.HandoffID) || !canonicalHandoffIdentity(handoff.ProjectID) ||
+		!canonicalHandoffIdentity(handoff.TaskID) || !canonicalHandoffIdentity(handoff.Actor.ID) ||
 		handoff.ProjectID != sender.ProjectID || handoff.TaskID != sender.TaskID ||
 		!canonicalHandoffIdentity(recipientID) {
 		return HandoffLifecycleRecord{}, errors.New("handoff must bind to a terminal sender session, matching project/task and intended recipient")
@@ -467,6 +475,9 @@ func validateHandoffLifecycleRecord(record HandoffLifecycleRecord) error {
 	}
 	if digest != record.Digest || !canonicalHandoffIdentity(record.SenderSessionID) ||
 		!canonicalHandoffIdentity(record.RecipientID) || record.PublishedAt.IsZero() ||
+		record.PublishedAt.Before(record.Handoff.CreatedAt) ||
+		(record.Handoff.Actor.SessionID != "" && record.Handoff.Actor.SessionID != record.SenderSessionID) ||
+		(record.Handoff.Actor.Kind == "managed_agent" && record.Handoff.Actor.SessionID != record.SenderSessionID) ||
 		record.State != HandoffStatePublished || record.Acknowledgement != nil ||
 		record.Continuation != nil || record.ArtifactReviews == nil {
 		return errors.New("initial handoff lifecycle record is invalid")

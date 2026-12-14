@@ -293,3 +293,31 @@ func (verifier *testStagedSubmissionVerifier) VerifyStagedSubmission(ctx context
 	verifier.digest = candidateDigest
 	return verifier.err
 }
+
+func TestHandoffLifecycleStoreRejectsMalformedContinuationEnvelope(t *testing.T) {
+	ctx := context.Background()
+	service, store, sender, handoff, _ := newHandoffLifecycleFixture(t)
+	record, err := service.Publish(ctx, sender, "recipient-agent-1", handoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	acknowledged, err := service.Acknowledge(ctx, handoff.HandoffID, record.Digest,
+		"recipient-agent-1", HandoffReceiptReceived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ackTime := acknowledged.Acknowledgement.AcknowledgedAt
+	badSession := SessionLifecycle{
+		SessionID: "new-session", ProjectID: sender.ProjectID, TaskID: sender.TaskID,
+		EntryPackID: "entry-1", State: SessionRequested, UpdatedAt: ackTime.Add(time.Second),
+		History: []SessionTransition{{From: SessionRequested, To: SessionResolved, At: ackTime}},
+	}
+	_, err = store.Continue(ctx, HandoffContinuation{
+		HandoffID: handoff.HandoffID, HandoffDigest: record.Digest, ReceiverID: "recipient-agent-1",
+		Session: badSession, EntryPackID: "entry-1", EntryPackDigest: strings.Repeat("d", 64),
+		CreatedAt: ackTime.Add(2 * time.Second),
+	})
+	if !errors.Is(err, ErrHandoffConflict) {
+		t.Fatalf("session history/updated time mismatch must be rejected by store: %v", err)
+	}
+}

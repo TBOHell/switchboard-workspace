@@ -191,3 +191,16 @@ Initial `internal/repository` implementation:
 
 
 **M1.6 integrated verification:** GitHub Actions run [49419674941](https://github.com/TBOHell/switchboard-workspace/actions/runs/49419674941) passed the complete Go package test suite and integrated M0 checks, including repository worktree tests. The tests include exact configuration binding, cross-project rejection, source-worktree preservation, clean-only removal, branch retention, current-user ownership/non-writable roots, hook suppression and checkout-filter preflight denial before filesystem mutation. Hosted offline isolation was skipped because the runner cannot create an unprivileged network namespace.
+
+
+## M1.7 — Handoff lifecycle and review prototype
+
+Initial provider-neutral lifecycle added in `internal/agentops/handoff_lifecycle.go`:
+- Publication requires a terminal sender session, exact matching project/task, managed-agent sender session binding, intended recipient identity and an immutable Handoff 0.1 digest.
+- Receipt acknowledgement is bound to the exact intended recipient and handoff digest. Received/declined dispositions are supported; identical retries are idempotent and contradictory replay conflicts.
+- Continuation requires a received acknowledgement and a validated Continue Entry Pack with the same project/task and exact handoff reference. It creates a new `Requested` session ID, never resumes the sender session, and grants no permission or adapter execution.
+- Staged artifact review is independent from receipt and continuation. A handoff references a staged candidate as `staging:submission:<id>` plus digest. The Staging verifier checks immutable submission project/task/actor/ID/digest before a reviewer disposition is recorded.
+- Review approval means ready for a separate apply step only; it does not apply or verify changes.
+- Tests cover publication identity/state, recipient binding, digest mismatch, acknowledgement replay/conflict, declined continuation, new-session continuation, task/session/handoff substitution, staged submission verification and review/receipt separation.
+
+**Boundary:** `InMemoryHandoffLifecycleStore` is a replaceable prototype, not durable persistence. Receiver and reviewer identities must be supplied by trusted Core authentication, which this package does not implement. No apply handler, adapter launch, permission grant, wire transport or cross-process persistence is added.
