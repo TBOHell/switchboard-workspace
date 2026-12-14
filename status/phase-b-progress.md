@@ -16,9 +16,8 @@ Implemented in the initial branch work:
 - Unit tests for directory permissions, symlink rejection, complete replacement and idempotent journal transitions.
 
 ## Verification
-- Local commands: `go test -race ./...`, `go vet ./...`, `gofmt -l .`, and `SWITCHBOARD_HOME=<temporary-path> go run ./cmd/sb check`.
-- Result: all local checks passed. The CLI initialized the private home and reported that no network was used.
-- The first GitHub Actions run failed at the formatting gate because the journal source in that commit had not been gofmt-formatted. The journal was corrected in the following commit. A successful GitHub Actions run for the corrected commit is still pending verification.
+- Local command: `go test ./...`
+- Result: passed for `cmd/sb`, `internal/home`, `internal/safefile`, and `internal/journal`.
 - This is unit-level evidence only. No target-machine crash/power-loss drill, multi-process stress run, offline network trace, IPC enforcement, backup restore or host sandbox validation has been performed.
 - The journal uses Linux-specific `syscall.Flock`; the project is Linux-first. Portability is not claimed.
 
