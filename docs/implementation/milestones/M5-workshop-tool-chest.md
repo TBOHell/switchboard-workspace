@@ -6,7 +6,8 @@
 ## Scope
 - Approve versioned Tool Chest integration contract before first tool.
 - Implement Install/Inspect/Approve/Configure/Available/Update/Disable/Remove lifecycle.
-- First candidates: Krita Launch integration, text editor Launch/Connected according to tested API, PDF text extractor as sandboxed processor.
+- First candidates: Krita Launch integration and text editor Launch/Connected according to tested API.
+- PDF extraction itself is a Knowledge Engine M3 station; Tool Chest may manage its executable processor package, but M3 must not wait for M5 to define provenance or processing semantics.
 - Tool declares identity/version/publisher, supported file types/versions, capabilities and conformance evidence, level Launch/Connected/Embedded, execution environment, dependencies, permissions, events, resources, update compatibility and enforcement state.
 - Switchboard processors execute in Sandbox Manager with bounded filesystem/resources and no network by default.
 - Native app integration uses strongest proven G1 isolation; uncontrolled dimensions are labelled.

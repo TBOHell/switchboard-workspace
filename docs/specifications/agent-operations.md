@@ -19,7 +19,7 @@ Every managed session follows the [Project Entry and Context Assembly Protocol](
 1. **Enter:** identify adapter/runtime, project and task; load instruction hierarchy and minimum context.
 2. **Resolve authority:** determine role, capability, project policy, independent permissions, resource budget and stop rules.
 3. **Inspect repository:** inspect local Git state and fetch authorized refs without integration.
-4. **Isolate:** create/resume approved sandbox, including for read-only managed sessions.
+4. **Isolate:** create a new approved sandbox for this session, including read-only managed sessions. A continuation creates a new session; it does not silently resume an old sandbox.
 5. **Prepare:** provide task, context, repository state, tools, boundaries, budget, stop rules and output contract.
 6. **Execute:** work only within granted workspace/actions.
 7. **Verify:** run task, repository, offline and permission checks; record missing checks.

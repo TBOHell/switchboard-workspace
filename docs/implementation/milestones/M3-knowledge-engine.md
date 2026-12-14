@@ -1,6 +1,6 @@
 # M3 — Knowledge Engine
 
-**Depends on:** M2; G1 starts alongside  
+**Depends on:** M2 and minimum G1 isolation evidence for untrusted processors; G1 runs in parallel after M0  
 **Goal:** catalog source material, index supported content, preserve provenance and provide source-backed recall.
 
 ## Scope
@@ -27,3 +27,4 @@
 - Database backup/restore succeeds.
 - Proposals and Research Packages survive restore.
 - Nothing becomes Verified or Decided without authorized evidence/review.
+- No untrusted processor runs outside the minimum G1-verified isolation profile.

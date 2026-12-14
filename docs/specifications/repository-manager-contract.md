@@ -5,25 +5,15 @@
 ## 1. Repository registration
 A repository registration binds project ID, stable repository ID, canonical local path, Git common directory identity, remotes by name/URL, default fetch remote, default integration branch, branch protections, worktree policy, and credential/network policy. A repository may be associated with more than one project only through explicit shared registration.
 
-Do not assume `origin`, `main`, a single remote or a clean working tree. Normalize paths and remote identities carefully; avoid logging embedded credentials in URLs.
+Do not assume `origin`, `main`, a single remote or a clean working tree. Normalize paths and remote identities carefully; avoid logging embedded credentials in URLs. Reject or sanitize remote URLs containing embedded userinfo/tokens before persistence.
 
 ## 2. Entry inspection
-Inspection is local and precedes network access. Capture:
-- Repository validity and Git version.
-- HEAD commit and symbolic/detached state.
-- Current branch and upstream.
-- Working tree staged/unstaged/untracked/conflict state.
-- Active operations (merge/rebase/cherry-pick/revert).
-- Remotes and fetch configuration.
-- Worktree identity and common Git directory.
-- Last successful fetch and remote freshness.
-
-If inspection fails, do not fetch or mutate. Report the exact local error and preserve user state.
+Inspection is local and precedes network access. Capture Git version, HEAD and symbolic/detached state, branch/upstream, staged/unstaged/untracked/conflict state, active merge/rebase/cherry-pick/revert, remotes/fetch configuration, worktree/common-dir identity and last successful fetch. If inspection fails, do not fetch or mutate.
 
 ## 3. Fetch semantics
 Fetch updates remote-tracking refs and associated Git metadata. It does not integrate commits or change the checked-out branch/worktree. Fetch policy is per repository and operation. Entry may fetch configured refs only when authorized and when network/Gateway is available.
 
-A fetch result records remote, refspec scope, start/end, result, observed remote tip(s), shallow/partial status, and error. Fetch can update remote-tracking refs even if the working tree is dirty; it must not update local branches unless explicitly configured refspecs target them, which Switchboard's default fetch policy forbids.
+Switchboard's default fetch must use a controlled refspec that writes only under the selected remote-tracking namespace. It must inspect configured fetch refspecs and reject any mapping into local branch or other protected namespaces. Do not rely blindly on user-defined wildcard refspecs. Do not prune remote-tracking refs on entry by default. Record FETCH_HEAD and remote-tracking updates as fetch metadata.
 
 Never run implicit `pull`. A user-facing “update” action must name the actual operation (fetch, rebase, merge, etc.).
 
@@ -50,4 +40,4 @@ Protected-branch integration requires explicit owner approval. Approval binds to
 Use per-repository operation locks for mutating Git operations, with read operations coordinated against operations that could invalidate their observations. Detect external Git processes and report lock/busy state; do not kill them. If operation times out, inspect repository state before retry. Never automatically roll back a partially completed Git operation without understanding its state.
 
 ## 8. Acceptance
-Fixtures cover multiple remotes, non-origin upstream, non-main branch, detached HEAD, dirty/staged/untracked/conflicted state, no upstream, shallow clone, submodules, LFS pointers, active rebase/merge, external Git process, stale fetch, and interrupted operation.
+Fixtures cover multiple remotes, non-origin upstream, non-main branch, detached HEAD, dirty/staged/untracked/conflicted state, no upstream, shallow clone, submodules, LFS pointers, active rebase/merge, external Git process, stale fetch, malicious fetch refspec and interrupted operation.
