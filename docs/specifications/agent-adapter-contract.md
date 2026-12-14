@@ -30,3 +30,8 @@ Test identity/capability declaration, lifecycle, permission denials, sandbox int
 
 ## Remote providers
 Remote execution is outside local sandbox enforcement. The local connector may be sandboxed and controlled, but the remote model/agent is not described as locally isolated. Data sent to the provider follows explicit destination/data policy and is recorded at the local boundary. Provider retention/training behavior is separate and cannot be guaranteed by Switchboard.
+
+
+## Initial internal session envelope
+
+The active branch contains provider-neutral Go domain types for session input, sequenced runtime events, staged-output references, terminal results and checkpoint references. They do not define JSON/NDJSON or Unix-socket transport, do not encode tool permission grants and do not launch adapters. Requested capability remains descriptive; the permission resolver must make an independent decision. Outputs reference staged submissions only; authority-specific apply remains outside the adapter.

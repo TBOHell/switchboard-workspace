@@ -18,7 +18,7 @@
 2. **M1.2 — Project record loading and staging (initial implementation):** explicit-path, no-follow loading of declared small records; content-version/digest checks; immutable candidate staging with no authority apply. No directory scanning and no canonical manifest choice.
 3. **M1.3 — Entry Pack and context resolver (domain prototype added):** project/task/role/adapter identity, route, instruction sequence, source versions, applicable decisions/questions, relevant handoffs, repository observations and explicit next step. Wire this to the M1.2 provider and validate source freshness.
 4. **M1.4 — Permission resolver:** independent read/write/tool/network/Git operation capabilities, deny-by-default resolution and auditable authorization result. It must not treat Entry Pack capability level as a grant.
-5. **M1.5 — Agent adapter contract types:** provider-neutral session request, events, checkpoints and results; no provider-specific authority.
+5. **M1.5 — Agent adapter contract types (initial internal envelope added):** provider-neutral session identity, sequenced runtime events, staged-output references, terminal results and Entry-Pack-bound checkpoint references. No transport, tool permission or process-launch behavior is selected.
 6. **M1.6 — Task worktrees and repository operations:** task-specific worktree/branch creation and operation separation. Fetch remains disabled until the Gateway authorization path exists.
 7. **M1.7 — Handoff lifecycle and review:** durable handoff creation/validation, receiving-agent acknowledgement, staging/review integration and safe continuation.
 
@@ -37,4 +37,4 @@
 - Handoff continuation creates a new session; interrupted sessions do not resume.
 
 ## Current status
-M1.1 passed GitHub Actions run [49391369542](https://github.com/TBOHell/switchboard-workspace/actions/runs/49391369542). Initial M1.2 record loading/staging and M1.3 context-domain foundations are present on the branch; their integrated CI result is pending. The manifest format, persistent registry, permission resolver, adapter execution, Gateway fetch, task worktrees and staged apply remain unimplemented. The latest M1.3 resolver and staging-version changes are awaiting integrated CI.
+M1.1 passed GitHub Actions run [49391369542](https://github.com/TBOHell/switchboard-workspace/actions/runs/49391369542). Initial M1.2 record loading/staging and M1.3 context-domain foundations are present on the branch; their integrated CI result is pending. The manifest format, persistent registry, permission resolver, adapter execution, Gateway fetch, task worktrees and staged apply remain unimplemented. M1.5 has initial typed internal envelopes, but wire transport and runtime hosting are still open. The latest M1.3 resolver and staging-version changes are awaiting integrated CI.

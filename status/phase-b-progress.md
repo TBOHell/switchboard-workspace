@@ -104,3 +104,17 @@ Initial `internal/projectcontext` resolver implementation added:
 - Returns the `agentops.ProjectSnapshot`, ordered loaded records and raw contents keyed by source ID.
 
 **Verification status:** M1.3 code and tests are committed; integrated CI is pending. The resolver does not parse a manifest, infer paths, assign permissions, launch adapters or enforce a sandbox.
+
+
+## M1.5 — Provider-neutral adapter/session envelope
+
+Initial internal domain types added in `internal/agentops/runtime_contract.go`:
+- Session input binds session, project, task, Entry Pack ID/digest, role/version, adapter/version and requested capability level.
+- Requested capability is descriptive only; the envelope does not grant permissions or establish a sandbox.
+- Runtime events bind to the same session/adapter identity and use a strictly increasing sequence guard. Event categories and bodies are internal domain fields, not a wire format.
+- Runtime output proposals can reference only staged submission IDs and candidate digests; they cannot name arbitrary file paths.
+- Runtime results have bounded terminal outcomes and structured failure records.
+- Checkpoint references are bound to the session, adapter and Entry Pack digest; raw checkpoint state, credentials and provider secrets are not placed in the shared envelope.
+- Checkpoint event cursor must match the last accepted event sequence.
+
+**Verification status:** adapter/session envelope and tests are committed; integrated CI is pending. Transport serialization, Unix IPC, provider process launch, capability request schema, permission grants, checkpoint persistence and sandbox enforcement remain unimplemented.
