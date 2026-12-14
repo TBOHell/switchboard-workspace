@@ -106,16 +106,46 @@ func Inspect(ctx context.Context, path string) (Snapshot, error) {
 	return snapshot, nil
 }
 
+const maxGitOutput = 8 << 20
+const maxGitError = 64 << 10
+
 func runGit(ctx context.Context, root string, args ...string) ([]byte, error) {
 	gitArgs := []string{"-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-C", root}
 	gitArgs = append(gitArgs, args...)
 	cmd := exec.CommandContext(ctx, "git", gitArgs...)
 	cmd.Env = gitEnvironment()
-	output, err := cmd.Output()
-	if err != nil {
-		return nil, err
+	stdout := &cappedBuffer{limit: maxGitOutput}
+	stderr := &cappedBuffer{limit: maxGitError}
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git command failed: %w", err)
 	}
-	return output, nil
+	if stdout.exceeded || stderr.exceeded {
+		return nil, errors.New("Git inspection output exceeded the configured size limit")
+	}
+	return stdout.Bytes(), nil
+}
+
+type cappedBuffer struct {
+	bytes.Buffer
+	limit    int
+	exceeded bool
+}
+
+func (b *cappedBuffer) Write(data []byte) (int, error) {
+	originalLength := len(data)
+	remaining := b.limit - b.Len()
+	if remaining <= 0 {
+		b.exceeded = true
+		return originalLength, nil
+	}
+	if len(data) > remaining {
+		_, _ = b.Buffer.Write(data[:remaining])
+		b.exceeded = true
+		return originalLength, nil
+	}
+	return b.Buffer.Write(data)
 }
 
 func parseV2Status(root string, output []byte) (Snapshot, error) {

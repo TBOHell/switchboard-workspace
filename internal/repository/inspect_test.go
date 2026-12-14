@@ -264,3 +264,14 @@ func TestInspectListsRemoteNamesWithoutExposingURLs(t *testing.T) {
 		t.Fatalf("unexpected remote names: %#v", snapshot.Remotes)
 	}
 }
+
+func TestCappedBufferBoundsCapturedOutput(t *testing.T) {
+	buffer := &cappedBuffer{limit: 4}
+	n, err := buffer.Write([]byte("123456"))
+	if err != nil || n != 6 {
+		t.Fatalf("Write = %d, %v; want 6, nil", n, err)
+	}
+	if buffer.String() != "1234" || !buffer.exceeded {
+		t.Fatalf("unexpected bounded output: %q exceeded=%v", buffer.String(), buffer.exceeded)
+	}
+}
