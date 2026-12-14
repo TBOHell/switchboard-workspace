@@ -52,14 +52,14 @@ type AuthorizationRequest struct {
 }
 
 type AuthorizationDecision struct {
-	Allowed      bool
-	Reason       string
-	GrantID      string
-	SessionID    string
-	ProjectID    string
-	Resource     PermissionResource
-	Operation    PermissionOperation
-	EvaluatedAt  time.Time
+	Allowed     bool
+	Reason      string
+	GrantID     string
+	SessionID   string
+	ProjectID   string
+	Resource    PermissionResource
+	Operation   PermissionOperation
+	EvaluatedAt time.Time
 }
 
 // ResolvePermission evaluates an exact, session-scoped grant set. An empty grant

@@ -11,7 +11,7 @@ func TestResolvePermissionDeniesByDefaultAndMatchesExactGrant(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: "session-1", ProjectID: "project-1",
-		Resource: PermissionResource{Kind: "file", ID: "projects/p1/README.md"},
+		Resource:  PermissionResource{Kind: "file", ID: "projects/p1/README.md"},
 		Operation: PermissionFileWrite, At: now,
 	}
 	decision, err := ResolvePermission(session, nil, request)
@@ -34,11 +34,11 @@ func TestResolvePermissionRequiresExactSessionProjectResourceAndOperation(t *tes
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	grant := PermissionGrant{
 		GrantID: "approval-1", SessionID: "session-1", ProjectID: "project-1",
-		Resource: PermissionResource{Kind: "file", ID: "docs/a.md"},
+		Resource:  PermissionResource{Kind: "file", ID: "docs/a.md"},
 		Operation: PermissionFileRead, ApprovedAt: now.Add(-time.Minute),
 	}
 	tests := []struct {
-		name string
+		name    string
 		request AuthorizationRequest
 	}{
 		{"other session", AuthorizationRequest{SessionID: "session-2", ProjectID: "project-1", Resource: grant.Resource, Operation: PermissionFileRead, At: now}},
@@ -61,7 +61,7 @@ func TestResolvePermissionRejectsExpiredFutureAndMalformedGrants(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionPrepared}
 	request := AuthorizationRequest{
 		SessionID: "session-1", ProjectID: "project-1",
-		Resource: PermissionResource{Kind: "git_repository", ID: "repo-1"},
+		Resource:  PermissionResource{Kind: "git_repository", ID: "repo-1"},
 		Operation: PermissionGitPush, At: now,
 	}
 	base := PermissionGrant{
@@ -98,7 +98,7 @@ func TestResolvePermissionDeniesTerminalSessionsAndRejectsWildcards(t *testing.T
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionCompleted}
 	request := AuthorizationRequest{
 		SessionID: "session-1", ProjectID: "project-1",
-		Resource: PermissionResource{Kind: "file", ID: "docs/a.md"},
+		Resource:  PermissionResource{Kind: "file", ID: "docs/a.md"},
 		Operation: PermissionFileRead, At: now,
 	}
 	grant := PermissionGrant{
@@ -125,7 +125,7 @@ func TestPermissionDecisionDoesNotDependOnRoleOrAdapter(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: "session-1", ProjectID: "project-1",
-		Resource: PermissionResource{Kind: "network_destination", ID: "api.example.test"},
+		Resource:  PermissionResource{Kind: "network_destination", ID: "api.example.test"},
 		Operation: PermissionNetworkRequest, At: now,
 	}
 	grant := PermissionGrant{
