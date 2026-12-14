@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -70,22 +71,9 @@ func Create(destination string, inputs []Input) error {
 			return fmt.Errorf("duplicate backup path: %s", name)
 		}
 		seen[name] = true
-		info, err := os.Lstat(input.SourcePath)
+		data, err := readSource(input.SourcePath)
 		if err != nil {
 			return err
-		}
-		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-			return fmt.Errorf("backup source is not a regular file: %s", input.SourcePath)
-		}
-		if info.Size() > maxFileBytes {
-			return fmt.Errorf("backup source exceeds per-file limit: %s", input.SourcePath)
-		}
-		data, err := os.ReadFile(input.SourcePath)
-		if err != nil {
-			return err
-		}
-		if int64(len(data)) != info.Size() {
-			return fmt.Errorf("backup source changed while reading: %s", input.SourcePath)
 		}
 		total += int64(len(data))
 		if total > maxTotalBytes {
@@ -286,6 +274,9 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 	if len(seen) != len(entries) {
 		return Manifest{}, errors.New("backup is missing one or more manifest files")
 	}
+	if _, err := io.Copy(io.Discard, gz); err != nil {
+		return Manifest{}, fmt.Errorf("verify backup compression stream: %w", err)
+	}
 	if _, err := os.Lstat(abs); err == nil {
 		return Manifest{}, errors.New("recovery destination appeared during restore")
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -304,8 +295,42 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 	return manifest, nil
 }
 
+func readSource(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("backup source is not a regular file: %s", path)
+	}
+	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), path)
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !opened.Mode().IsRegular() {
+		return nil, fmt.Errorf("backup source changed to a non-regular file: %s", path)
+	}
+	if opened.Size() > maxFileBytes {
+		return nil, fmt.Errorf("backup source exceeds per-file limit: %s", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) != opened.Size() || len(data) > maxFileBytes {
+		return nil, fmt.Errorf("backup source changed or exceeded size limit while reading: %s", path)
+	}
+	return data, nil
+}
+
 func cleanArchivePath(name string) (string, error) {
-	if name == "" || strings.Contains(name, "\\") || strings.HasPrefix(name, "/") {
+	if name == "" || strings.ContainsRune(name, 0) || strings.Contains(name, "\\") || strings.HasPrefix(name, "/") {
 		return "", errors.New("invalid archive path")
 	}
 	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(name)))
