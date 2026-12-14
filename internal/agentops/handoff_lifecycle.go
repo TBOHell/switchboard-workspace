@@ -14,10 +14,10 @@ import (
 type HandoffLifecycleState string
 
 const (
-	HandoffStatePublished     HandoffLifecycleState = "published"
-	HandoffStateAcknowledged  HandoffLifecycleState = "acknowledged"
-	HandoffStateDeclined      HandoffLifecycleState = "declined"
-	HandoffStateContinued     HandoffLifecycleState = "continued"
+	HandoffStatePublished    HandoffLifecycleState = "published"
+	HandoffStateAcknowledged HandoffLifecycleState = "acknowledged"
+	HandoffStateDeclined     HandoffLifecycleState = "declined"
+	HandoffStateContinued    HandoffLifecycleState = "continued"
 )
 
 type HandoffReceiptDisposition string
@@ -37,58 +37,58 @@ const (
 )
 
 var (
-	ErrHandoffNotFound       = errors.New("handoff not found")
-	ErrHandoffConflict       = errors.New("handoff lifecycle conflict")
-	ErrHandoffNotAcknowledged = errors.New("handoff has not been acknowledged")
-	ErrHandoffDeclined       = errors.New("handoff receipt was declined")
+	ErrHandoffNotFound         = errors.New("handoff not found")
+	ErrHandoffConflict         = errors.New("handoff lifecycle conflict")
+	ErrHandoffNotAcknowledged  = errors.New("handoff has not been acknowledged")
+	ErrHandoffDeclined         = errors.New("handoff receipt was declined")
 	ErrStagedSubmissionMissing = errors.New("staged submission verifier is unavailable")
 )
 
 // HandoffAcknowledgement records receipt by the intended recipient. It is not
 // approval of artifacts, acceptance of work, or a permission grant.
 type HandoffAcknowledgement struct {
-	HandoffID    string                     `json:"handoff_id"`
-	HandoffDigest string                    `json:"handoff_digest"`
-	ReceiverID   string                     `json:"receiver_id"`
-	Disposition  HandoffReceiptDisposition `json:"disposition"`
-	AcknowledgedAt time.Time                `json:"acknowledged_at"`
+	HandoffID      string                    `json:"handoff_id"`
+	HandoffDigest  string                    `json:"handoff_digest"`
+	ReceiverID     string                    `json:"receiver_id"`
+	Disposition    HandoffReceiptDisposition `json:"disposition"`
+	AcknowledgedAt time.Time                 `json:"acknowledged_at"`
 }
 
 // HandoffContinuation binds a reviewed context handoff to a new requested session.
 // It does not start an adapter or grant any permissions.
 type HandoffContinuation struct {
-	HandoffID       string          `json:"handoff_id"`
-	HandoffDigest   string          `json:"handoff_digest"`
-	ReceiverID      string          `json:"receiver_id"`
+	HandoffID       string           `json:"handoff_id"`
+	HandoffDigest   string           `json:"handoff_digest"`
+	ReceiverID      string           `json:"receiver_id"`
 	Session         SessionLifecycle `json:"session"`
-	EntryPackID     string          `json:"entry_pack_id"`
-	EntryPackDigest string          `json:"entry_pack_digest"`
-	CreatedAt       time.Time       `json:"created_at"`
+	EntryPackID     string           `json:"entry_pack_id"`
+	EntryPackDigest string           `json:"entry_pack_digest"`
+	CreatedAt       time.Time        `json:"created_at"`
 }
 
 // HandoffArtifactReview is a review decision over one immutable staged submission.
 // Approval means ready for a separate authority-specific apply step; it never applies.
 type HandoffArtifactReview struct {
-	HandoffID        string                           `json:"handoff_id"`
-	HandoffDigest    string                           `json:"handoff_digest"`
-	ArtifactReference string                          `json:"artifact_reference"`
-	SubmissionID     string                           `json:"submission_id"`
-	CandidateDigest  string                           `json:"candidate_digest"`
-	ReviewerID       string                           `json:"reviewer_id"`
-	Disposition      HandoffArtifactReviewDisposition `json:"disposition"`
-	ReviewedAt       time.Time                        `json:"reviewed_at"`
+	HandoffID         string                           `json:"handoff_id"`
+	HandoffDigest     string                           `json:"handoff_digest"`
+	ArtifactReference string                           `json:"artifact_reference"`
+	SubmissionID      string                           `json:"submission_id"`
+	CandidateDigest   string                           `json:"candidate_digest"`
+	ReviewerID        string                           `json:"reviewer_id"`
+	Disposition       HandoffArtifactReviewDisposition `json:"disposition"`
+	ReviewedAt        time.Time                        `json:"reviewed_at"`
 }
 
 type HandoffLifecycleRecord struct {
-	Handoff         Handoff                    `json:"handoff"`
-	Digest          string                     `json:"digest"`
-	SenderSessionID string                     `json:"sender_session_id"`
-	RecipientID     string                     `json:"recipient_id"`
-	PublishedAt     time.Time                  `json:"published_at"`
-	State           HandoffLifecycleState      `json:"state"`
-	Acknowledgement *HandoffAcknowledgement    `json:"acknowledgement,omitempty"`
-	Continuation    *HandoffContinuation       `json:"continuation,omitempty"`
-	ArtifactReviews []HandoffArtifactReview    `json:"artifact_reviews"`
+	Handoff         Handoff                 `json:"handoff"`
+	Digest          string                  `json:"digest"`
+	SenderSessionID string                  `json:"sender_session_id"`
+	RecipientID     string                  `json:"recipient_id"`
+	PublishedAt     time.Time               `json:"published_at"`
+	State           HandoffLifecycleState   `json:"state"`
+	Acknowledgement *HandoffAcknowledgement `json:"acknowledgement,omitempty"`
+	Continuation    *HandoffContinuation    `json:"continuation,omitempty"`
+	ArtifactReviews []HandoffArtifactReview `json:"artifact_reviews"`
 }
 
 // StagedSubmissionVerifier must load the submission from the trusted Staging
