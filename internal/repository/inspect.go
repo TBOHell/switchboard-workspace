@@ -99,7 +99,7 @@ func runGit(ctx context.Context, root string, args ...string) ([]byte, error) {
 	gitArgs := []string{"-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-C", root}
 	gitArgs = append(gitArgs, args...)
 	cmd := exec.CommandContext(ctx, "git", gitArgs...)
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = gitEnvironment()
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
@@ -257,4 +257,23 @@ func activeOperation(ctx context.Context, root string) string {
 		}
 	}
 	return ""
+}
+
+func gitEnvironment() []string {
+	blocked := map[string]struct{}{
+		"GIT_DIR": {}, "GIT_WORK_TREE": {}, "GIT_INDEX_FILE": {}, "GIT_COMMON_DIR": {},
+		"GIT_OBJECT_DIRECTORY": {}, "GIT_ALTERNATE_OBJECT_DIRECTORIES": {}, "GIT_CEILING_DIRECTORIES": {},
+		"GIT_PREFIX": {}, "GIT_CONFIG": {}, "GIT_CONFIG_COUNT": {}, "GIT_CONFIG_PARAMETERS": {},
+		"GIT_CONFIG_GLOBAL": {}, "GIT_CONFIG_SYSTEM": {}, "GIT_TRACE": {}, "GIT_TRACE_SETUP": {},
+		"GIT_TRACE2_EVENT": {}, "GIT_SSH_COMMAND": {}, "GIT_ASKPASS": {}, "SSH_ASKPASS": {},
+		"GIT_EXTERNAL_DIFF": {}, "GIT_PAGER": {}, "GIT_EDITOR": {}, "GIT_SEQUENCE_EDITOR": {},
+	}
+	env := make([]string, 0, len(os.Environ())+3)
+	for _, item := range os.Environ() {
+		key, _, _ := strings.Cut(item, "=")
+		if _, skip := blocked[key]; !skip {
+			env = append(env, item)
+		}
+	}
+	return append(env, "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_PAGER=cat")
 }

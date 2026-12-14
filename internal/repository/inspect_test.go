@@ -227,3 +227,20 @@ func write(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestInspectIgnoresGitEnvironmentOverrides(t *testing.T) {
+	root := initRepo(t)
+	write(t, filepath.Join(root, "file.txt"), "initial\n")
+	git(t, root, "add", "file.txt")
+	git(t, root, "commit", "-m", "initial")
+	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "not-a-repository"))
+	t.Setenv("GIT_WORK_TREE", t.TempDir())
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(t.TempDir(), "wrong-index"))
+	snapshot, err := Inspect(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Root != root || !snapshot.HasCommit {
+		t.Fatalf("environment overrode repository path: %#v", snapshot)
+	}
+}
