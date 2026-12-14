@@ -264,7 +264,7 @@ func testAuthorizer(t *testing.T) *agentops.PermissionAuthorizer {
 }
 
 func TestPrepareTaskWorktreeRejectsWorldWritableWorkspaceRoot(t *testing.T) {
-	_, registration, _, spec := newWorktreeFixture(t)
+	_, registration, _, _ := newWorktreeFixture(t)
 	if err := os.Chmod(registration.WorktreeRoot, 0o777); err != nil {
 		t.Fatal(err)
 	}
