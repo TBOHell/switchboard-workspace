@@ -16,8 +16,8 @@ const HandoffReviewCapability = "handoff.review"
 
 var (
 	ErrUnauthenticated = errors.New("authenticated principal is unavailable")
-	ErrNotAuthorized  = errors.New("principal is not authorized for this handoff operation")
-	ErrSessionMissing = errors.New("managed session was not found")
+	ErrNotAuthorized   = errors.New("principal is not authorized for this handoff operation")
+	ErrSessionMissing  = errors.New("managed session was not found")
 )
 
 // Principal is produced only by the trusted authentication boundary. Request
