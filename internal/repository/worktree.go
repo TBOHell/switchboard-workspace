@@ -62,7 +62,7 @@ func (manager *WorktreeManager) PrepareTaskWorktree(ctx context.Context, registr
 	if manager == nil || manager.authorizer == nil {
 		return TaskWorktree{}, errors.New("worktree manager is unavailable")
 	}
-	root, _, err := validateRegistration(registration)
+	root, _, err := validateRegistration(ctx, registration)
 	if err != nil {
 		return TaskWorktree{}, err
 	}
@@ -114,7 +114,10 @@ func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session 
 	if manager == nil || manager.authorizer == nil {
 		return agentops.AuthorizationDecision{}, errors.New("worktree manager is unavailable")
 	}
-	root, _, err := validateRegistration(registration)
+	if registration.ProjectID != session.ProjectID {
+		return agentops.AuthorizationDecision{}, errors.New("registered repository does not belong to the trusted session project")
+	}
+	root, _, err := validateRegistration(ctx, registration)
 	if err != nil {
 		return agentops.AuthorizationDecision{}, err
 	}
@@ -137,7 +140,6 @@ func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session 
 		Operation:           agentops.PermissionGitWorktreeCreate,
 		ConfigurationDigest: prepared.ConfigurationDigest,
 	}
-	var operationErr error
 	decision, err := manager.authorizer.Execute(ctx, session, request, func(actionCtx context.Context) error {
 		if _, err := os.Lstat(prepared.Path); err == nil {
 			return fmt.Errorf("worktree target already exists: %s", prepared.Path)
@@ -151,23 +153,20 @@ func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session 
 		if snapshot.Conflicted || snapshot.ActiveOperation != "" {
 			return errors.New("cannot create task worktree while the repository has a conflict or active Git operation")
 		}
-		output, err := runWorktreeGit(actionCtx, root, "worktree", "add", "--no-recurse-submodules", "-b", prepared.Branch, prepared.Path, prepared.BaseCommit)
+		output, err := runWorktreeGit(actionCtx, root, "worktree", "add", "-b", prepared.Branch, prepared.Path, prepared.BaseCommit)
 		if err != nil {
-			return fmt.Errorf("create task worktree: %w: %s", err, strings.TrimSpace(string(output)))
+			return fmt.Errorf("create task worktree at %q (a failed Git checkout may leave partial worktree state): %w: %s", prepared.Path, err, strings.TrimSpace(string(output)))
 		}
 		created, err := Inspect(actionCtx, prepared.Path)
 		if err != nil {
-			return fmt.Errorf("worktree created but initial inspection failed: %w", err)
+			return fmt.Errorf("worktree at %q was created but initial inspection failed; inspect before cleanup: %w", prepared.Path, err)
 		}
 		if !created.HasCommit || created.Head != prepared.BaseCommit || created.Branch != prepared.Branch {
-			return errors.New("worktree created but does not match the approved base commit and branch")
+			return fmt.Errorf("worktree at %q was created but does not match the approved base commit and branch; inspect before cleanup", prepared.Path)
 		}
 		return nil
 	})
-	if err != nil {
-		operationErr = err
-	}
-	return decision, operationErr
+	return decision, err
 }
 
 // RemoveTaskWorktree removes only a clean, registered task worktree. It never
@@ -176,7 +175,10 @@ func (manager *WorktreeManager) RemoveTaskWorktree(ctx context.Context, session 
 	if manager == nil || manager.authorizer == nil {
 		return agentops.AuthorizationDecision{}, errors.New("worktree manager is unavailable")
 	}
-	root, _, err := validateRegistration(registration)
+	if registration.ProjectID != session.ProjectID {
+		return agentops.AuthorizationDecision{}, errors.New("registered repository does not belong to the trusted session project")
+	}
+	root, _, err := validateRegistration(ctx, registration)
 	if err != nil {
 		return agentops.AuthorizationDecision{}, err
 	}
@@ -277,7 +279,10 @@ func listWorktrees(ctx context.Context, root string) (map[string]worktreeRecord,
 	return records, nil
 }
 
-func validateRegistration(registration RepositoryRegistration) (string, string, error) {
+func validateRegistration(ctx context.Context, registration RepositoryRegistration) (string, string, error) {
+	if ctx == nil {
+		return "", "", errors.New("context is required")
+	}
 	if !canonicalIdentifier(registration.ProjectID) || !canonicalIdentifier(registration.RepositoryID) ||
 		registration.Path == "" || registration.WorktreeRoot == "" {
 		return "", "", errors.New("repository registration requires project, repository, path and approved worktree root")
@@ -286,7 +291,7 @@ func validateRegistration(registration RepositoryRegistration) (string, string, 
 	if err != nil {
 		return "", "", fmt.Errorf("repository registration path: %w", err)
 	}
-	snapshot, err := Inspect(context.Background(), root)
+	snapshot, err := Inspect(ctx, root)
 	if err != nil {
 		return "", "", err
 	}
@@ -325,11 +330,6 @@ func normalizeWorktreePath(worktreeRoot, candidate, repoRoot string) (string, er
 	}
 	if !pathWithin(root, path) || path == root || pathWithin(repoRoot, path) {
 		return "", errors.New("worktree path must be inside the approved workspace root and outside the source repository")
-	}
-	if _, err := os.Lstat(path); err == nil {
-		return "", errors.New("worktree target already exists")
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
 	}
 	return path, nil
 }

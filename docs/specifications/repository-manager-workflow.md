@@ -43,3 +43,8 @@ The user may continue using ordinary Git tools outside Switchboard. Switchboard 
 
 ## 7. Acceptance
 A local branch remains untouched by fetch-on-entry; behind state is correctly timestamped; local-only and remote-only commit summaries are accurate when history permits; shallow history limitations are disclosed; offline state is disclosed; dirty work is preserved; task worktree is isolated; local commit/push/merge permissions are independent; external Git operations are detected safely.
+
+
+## Task worktree authorization
+
+Starting a write task requires an exact configuration-bound `git.worktree.create` grant for the registered repository. The approval digest binds canonical worktree path, branch and resolved full base commit. Removing the workspace requires a separate `git.worktree.remove` grant with the same configuration digest. The Repository Manager refuses dirty/conflicted worktree removal, does not force removal, and never deletes the branch as part of worktree removal.
