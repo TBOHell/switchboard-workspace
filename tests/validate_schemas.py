@@ -26,6 +26,10 @@ PAIRS = {
     "gateway-request": "gateway-request.schema.json",
     "agent-delegation": "agent-delegation.schema.json",
     "audit-event": "audit-event.schema.json",
+    "knowledge-api-request": "knowledge-api-request.schema.json",
+    "knowledge-api-response": "knowledge-api-response.schema.json",
+    "permission-approval": "permission-approval.schema.json",
+    "processor-manifest": "processor-manifest.schema.json",
 }
 
 

@@ -1,0 +1,10 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-kreq",
+  "status": "success",
+  "result": {
+    "hits": []
+  },
+  "freshness_state": "current",
+  "provenance_refs": []
+}

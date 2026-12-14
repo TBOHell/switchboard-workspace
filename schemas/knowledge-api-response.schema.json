@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/knowledge-api-response-0.1.schema.json",
+  "title":"Switchboard Knowledge API Response",
+  "description":"Draft response envelope; operation-specific result payloads are versioned separately.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","request_id","status"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "request_id":{"type":"string"},
+    "operation_id":{"type":"string"},
+    "status":{"enum":["success","accepted","denied","conflict","invalid","not_found","unavailable","busy","stale","partial","failed","interrupted"]},
+    "result":{"type":"object"},
+    "error":{"$ref":"https://switchboard.local/schemas/api-error-0.1.schema.json"},
+    "freshness_state":{"enum":["current","stale","missing","inaccessible","unavailable","not_applicable"]},
+    "provenance_refs":{"type":"array","items":{"type":"string"}},
+    "audit_event_ref":{"type":"string"},
+    "next_cursor":{"type":"string"}
+  }
+}

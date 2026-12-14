@@ -1,0 +1,19 @@
+{
+  "schema_version": "0.1",
+  "processor_id": "fixture-pdf-text",
+  "version": "0.1",
+  "publisher": "fixture",
+  "supported_media_types": [
+    "application/pdf"
+  ],
+  "output_schemas": [
+    "extracted-text/0.1"
+  ],
+  "execution_profile": "sandbox_required",
+  "network": "deny",
+  "filesystem_mode": "read_only_source",
+  "deterministic": true,
+  "limitations": [
+    "Synthetic fixture only."
+  ]
+}

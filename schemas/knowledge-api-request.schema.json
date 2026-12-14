@@ -1,0 +1,22 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/knowledge-api-request-0.1.schema.json",
+  "title":"Switchboard Knowledge API Request",
+  "description":"Draft request envelope. Actor/session identity is bound by trusted Core IPC and must not be accepted solely from caller fields.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","request_id","project_id","operation","arguments"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "request_id":{"type":"string"},
+    "idempotency_key":{"type":"string"},
+    "project_id":{"type":"string"},
+    "actor_ref":{"type":"string"},
+    "session_ref":{"type":"string"},
+    "operation":{"enum":["source.register","source.inspect","source.excerpt","search.query","record.get","record.propose","record.verify","decision.propose","decision.accept","source.mark_stale","source.lifecycle","provenance.trace"]},
+    "target_ref":{"type":"string"},
+    "expected_version":{"type":"string"},
+    "arguments":{"type":"object"},
+    "context_manifest_ref":{"type":"string"}
+  }
+}

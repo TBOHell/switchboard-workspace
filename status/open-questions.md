@@ -3,11 +3,11 @@
 This file tracks unresolved choices only. Accepted direction is summarized in `status/decision-register.md`; technical detail is in linked specifications. “Drafted” means documented for review, not approved.
 
 ## Phase A owner review
-1. **Project manifest serialization and filename** — semantics drafted; decide JSON/TOML/YAML and canonical location, companion human-readable files, compatibility policy.
-2. **Knowledge API contract** — operations drafted; finalize request/response payload schemas, transport, authentication/authorization context and versioning.
+1. **Project manifest serialization and filename** — semantics and JSON Schema candidate drafted; decide JSON/TOML/YAML and canonical location, companion human-readable files, compatibility policy.
+2. **Knowledge API contract** — request/response envelopes drafted; finalize operation-specific payloads, local transport, authentication/authorization context and versioning.
 3. **Agent adapter protocol** — lifecycle/events drafted; finalize wire encoding, streaming, backpressure, cancellation, artifact transfer and compatibility rules.
-4. **Permission policy syntax** — dimensions/evaluation drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
-5. **Research Package schema** — semantic fields drafted; finalize machine schema, source identity/deduplication rules and package versioning.
+4. **Permission policy syntax** — dimensions/evaluation and approval schema drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
+5. **Research Package schema** — semantic fields and JSON Schema drafted; finalize source identity/deduplication rules and package versioning.
 6. **Agent Director manifest/publication** — manifest and workflow drafted; choose distribution mechanism(s), access model, revocation limits and publication approval flow.
 7. **Staging lifecycle** — state machine and approval binding drafted; finalize artifact storage, validators, partial acceptance, rejection retention and apply recovery.
 8. **Conversation data lifecycle** — detailed proposal drafted; owner must approve capture gaps, retention classes, deletion effects, backup expiry and unsupported-claim handling before M6.
@@ -15,7 +15,8 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 10. **Backup policy** — recovery classes drafted; select destinations, cadence, retention, encryption/key ownership, RPO/RTO and required coverage before destructive workflows.
 11. **Asset boundary and revision model** — model drafted; decide multi-file project boundaries, stable-save app rules, large binary snapshot retention and asset deletion behavior.
 12. **Repository Manager command/API surface** — semantics drafted; finalize command names, exact Git operation allowlist, worktree path policy and per-operation approvals.
-13. **Audit retention** — event model drafted; choose retention/rotation and integrity-evidence requirements.
+13. **Audit retention** — event model/schema drafted; choose retention/rotation and integrity-evidence requirements.
+14. **Processor/tool compatibility** — processor and Tool Chest contracts drafted; finalize package trust/signature, update verification, rollback and compatibility rules.
 
 ## Evidence-dependent technical choices
 - **SQLite driver:** benchmark maintained Go candidates on target workloads (FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution).
@@ -23,10 +24,10 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 - **Sandbox backend:** G1 tests rootless Podman and Bubblewrap on target hardware; VM backend only if required by risk/compatibility.
 - **Native app isolation:** measure each installed application/version and launch packaging method.
 - **Hardware profile:** index, FTS5, scan, conversion, multi-agent and local-model workloads.
-- **GUI toolkit:** defer to M7 interaction/platform evaluation.
-- **Large binary retention:** preserve revision metadata; decide snapshots after storage/backup measurements.
-- **Local model:** include only if capability/performance is practical and does not compromise Local Core.
-- **Git credential broker:** choose host integration without exposing reusable credentials to agents.
+- **GUI toolkit:** defer to M7.
+- **Large binary retention:** preserve revision metadata; decide snapshots after size/backup measurements.
+- **Local model:** include only if capability/performance is practical.
+- **Git credential broker:** choose host integration without reusable credentials in agent environments.
 - **External research:** choose browser/search adapters only after data-egress and Gateway contracts are defined.
 
 ## Owner approvals still required

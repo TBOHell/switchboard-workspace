@@ -1,0 +1,26 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/permission-approval-0.1.schema.json",
+  "title":"Switchboard Operation Approval",
+  "description":"Proposed approval record bound to an exact consequential operation.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","approval_id","reviewer_id","actor_id","operation","target_ref","parameter_digest","expires_at","state"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "approval_id":{"type":"string"},
+    "reviewer_id":{"type":"string"},
+    "actor_id":{"type":"string"},
+    "session_id":{"type":"string"},
+    "project_id":{"type":"string"},
+    "operation":{"type":"string"},
+    "target_ref":{"type":"string"},
+    "parameter_digest":{"type":"string"},
+    "base_version":{"type":"string"},
+    "destination":{"type":"string"},
+    "created_at":{"type":"string","format":"date-time"},
+    "expires_at":{"type":"string","format":"date-time"},
+    "use_policy":{"enum":["single_use","reusable_until_expiry"]},
+    "state":{"enum":["pending","approved","rejected","consumed","expired","revoked"]}
+  }
+}

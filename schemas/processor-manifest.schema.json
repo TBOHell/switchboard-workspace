@@ -1,0 +1,28 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/processor-manifest-0.1.schema.json",
+  "title":"Knowledge Engine Processor Manifest",
+  "description":"Proposed processor registration. Capability declarations require conformance evidence and Sandbox Manager enforcement.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","processor_id","version","publisher","supported_media_types","output_schemas","execution_profile"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "processor_id":{"type":"string"},
+    "version":{"type":"string"},
+    "publisher":{"type":"string"},
+    "package_ref":{"type":"string"},
+    "supported_media_types":{"type":"array","items":{"type":"string"}},
+    "supported_format_versions":{"type":"array","items":{"type":"string"}},
+    "output_schemas":{"type":"array","items":{"type":"string"}},
+    "max_input_bytes":{"type":"integer","minimum":1},
+    "max_runtime_seconds":{"type":"integer","minimum":1},
+    "max_memory_bytes":{"type":"integer","minimum":1},
+    "execution_profile":{"enum":["in_process_trusted","sandbox_required","sandbox_strong"]},
+    "network":{"const":"deny"},
+    "filesystem_mode":{"enum":["read_only_source","temporary_copy"]},
+    "deterministic":{"type":"boolean"},
+    "limitations":{"type":"array","items":{"type":"string"}},
+    "conformance_evidence_ref":{"type":"string"}
+  }
+}

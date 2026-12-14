@@ -1,0 +1,9 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-kreq",
+  "project_id": "fixture-project",
+  "operation": "search.query",
+  "arguments": {
+    "query": "synthetic"
+  }
+}
