@@ -37,6 +37,9 @@ These are documentation/schema/traceability checks. They do not establish that O
 ## Current owner review
 See `docs/implementation/phase-a-owner-review.md`, `status/open-questions.md` and proposed ADRs 0018–0024. The main owner choices are project-manifest format/location, SQLite durability, conversation lifecycle, backup policy, sandbox evaluation order and remote-provider assurance wording.
 
+## Additional relational-model correction
+The proposed operation journal now scopes idempotency keys by actor, project and operation rather than requiring global uniqueness. Approval records include the actor/session/project, exact operation/target/parameters/base version/destination, expiry, use policy and consumed/revoked state needed to bind approvals to consequential actions.
+
 ## Evidence still required
 SQLite driver/durability benchmark on target hardware; G1 sandbox/network bypass tests; native-application isolation matrix; package-signature/trust-root decision; final relational DDL/migration strategy; audit retention; staging apply/recovery; Agent Director destinations; and application-specific multi-file save profiles.
 

@@ -11,10 +11,10 @@ Separate stable source identity from immutable source versions. A source can hav
 
 ### Schema and operations
 - `schema_migrations(migration_id PK, checksum, applied_at)`
-- `operation_journal(operation_id PK, idempotency_key UNIQUE, actor_id, project_id, operation, target_type, target_id, expected_version, state, started_at, updated_at, result_ref, error_code)`
+- `operation_journal(operation_id PK, idempotency_key, actor_id, project_id, operation, target_type, target_id, expected_version, state, started_at, updated_at, result_ref, error_code, UNIQUE(actor_id, project_id, operation, idempotency_key))`
 - `outbox_events(event_id PK, operation_id FK, event_type, payload_ref, created_at, delivered_at)`
 
-The operation journal is for recoverable cross-resource operations, not a substitute for an append-only audit log.
+The operation journal is for recoverable cross-resource operations, not a substitute for an append-only audit log. Idempotency keys are scoped by actor, project and operation; a global unique key would incorrectly collide unrelated requests.
 
 ### Projects and authority
 - `projects(project_id PK, name, purpose, state, manifest_version, manifest_locator, manifest_digest, created_at, updated_at)`
@@ -66,7 +66,7 @@ A Verified transition must link to a verification method and evidence. A Decided
 - `agent_session_events(session_id FK, sequence, event_id UNIQUE, adapter_id, event_type, payload_ref, content_digest, persisted_at, acknowledged_at, PRIMARY KEY(session_id, sequence))
 - `sandbox_runs(sandbox_id PK, backend, backend_version, profile, enforcement_manifest_ref, state, started_at, ended_at)`
 - `permission_decisions(authorization_id PK, actor_id, session_id, dimension, target, operation, decision, enforcement_state, policy_version, expires_at, created_at)`
-- `approval_records(approval_id PK, reviewer_id, subject_type, subject_id, subject_version, target, operation, parameter_digest, expires_at, state, created_at)`
+- `approval_records(approval_id PK, reviewer_id, actor_id, session_id, project_id, subject_type, subject_id, subject_version, target, operation, parameter_digest, base_version, destination, expires_at, use_policy, state, created_at, consumed_at, revoked_at)`
 - `agent_artifacts(artifact_id PK, session_id FK, artifact_type, content_ref, content_digest, source_context_ref, created_at)`
 - `tool_packages(tool_id, version, package_digest, publisher_ref, signature_ref, verification_state, manifest_ref, installed_at, approved_by, PRIMARY KEY(tool_id, version))`
 
