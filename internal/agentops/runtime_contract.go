@@ -120,7 +120,6 @@ func (guard *EventSequenceGuard) Accept(event RuntimeEvent) error {
 	return nil
 }
 
-
 func (guard *EventSequenceGuard) ValidateResult(result RuntimeResult) error {
 	if guard == nil {
 		return errors.New("nil runtime event sequence guard")
