@@ -4,13 +4,15 @@ This matrix connects product requirements to their detailed contract and the mil
 
 | Requirement IDs | Contract/specification | Verification milestone |
 |---|---|---|
-| FR-001–005 | Project manifest semantics; project authority | M0/M1 |
+| FR-001–005 | Project manifest semantics; project authority; project records | M0/M1 |
 | FR-010–015 | Repository Manager; operation contract | M1 |
-| FR-020–025 | Asset Registry; asset revision model; Workshop | M2/M4 |
+| FR-020–025 | Asset Registry; asset revision model; Workshop; Live observation | M2/M4 |
 | FR-030–035 | Knowledge Engine; Knowledge API; SQLite storage | M3 |
+| FR-036 | Processor contract; Sandbox Manager; G1 feasibility | M3/G1 |
 | FR-040–047 | Agent Operations; project entry/context; adapter contract; session state machine; Sandbox Manager | M1/M6/G1 |
+| FR-048 | Agent delegation and coordination | M6 |
 | FR-050–055 | Researcher; research workflow; Agent Director publication | M3/M6 |
-| FR-060–062 | Network Gateway; permission evaluation; threat model | G1/G2/G3 |
+| FR-060–062 | Network Gateway; Gateway request contract; permission evaluation; threat model | G1/G2/G3 |
 | FR-063 | Observability event model; backup/recovery | M0 onward |
 | FR-064 | Product definition; Local Core/Gateway boundary | M0 onward |
 | FR-065 | Conversation lifecycle and data lifecycle | M6 |

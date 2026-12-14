@@ -32,6 +32,7 @@
 - FR-033: Repetition from one origin is not independent evidence.
 - FR-034: Agents use Knowledge API, not direct database access.
 - FR-035: Rebuildable indexes regenerate from source records; non-rebuildable material is backed up.
+- FR-036: Untrusted processors execute in a bounded environment with declared format/resource limits.
 
 ## Agents
 - FR-040: Roles and adapters are separate.
@@ -42,6 +43,7 @@
 - FR-045: Handoffs capture work, evidence, context versions, repository state, sandbox details and next action.
 - FR-046: Provider identity grants no additional authority.
 - FR-047: Agent Director-only external readers are labelled Switchboard-aware/unmanaged.
+- FR-048: Delegated agents inherit no more authority than their parent and use isolated workspaces.
 
 ## Researcher and Agent Director
 - FR-050: Researcher investigates questions and submits sourced Research Packages.

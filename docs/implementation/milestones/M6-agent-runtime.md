@@ -13,7 +13,7 @@
 - Agent Director generation, curated versioned publication and return submission.
 - Visible configurable conversation capture and owner-approved lifecycle.
 - Stop conditions, budgets, cancellation, staging, cleanup and interrupted-session recovery.
-- Multi-agent concurrency with separate workspaces and explicit coordination.
+- Multi-agent delegation with permission ceilings, separate workspaces, bounded budgets and structured handoffs.
 
 ## Acceptance
 - Two adapters run same role/task under equivalent policy.
@@ -23,4 +23,5 @@
 - External-aware agents are labelled unmanaged.
 - Session handoff and exit cleanup are verified.
 - Interrupted sessions do not auto-resume or repeat side effects.
+- Child agents cannot exceed parent permissions or share a mutable worktree.
 - Conversation lifecycle and deletion drills pass approved policy.

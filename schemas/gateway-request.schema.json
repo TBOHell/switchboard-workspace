@@ -1,0 +1,28 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/gateway-request-0.1.schema.json",
+  "title":"Switchboard Gateway Request",
+  "description":"Proposed request envelope. Caller identity must be bound by trusted local channel, not trusted from these fields alone.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","request_id","component_id","operation","destination_id","purpose","data_class","requested_at"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "request_id":{"type":"string"},
+    "component_id":{"type":"string"},
+    "component_version":{"type":"string"},
+    "actor_id":{"type":"string"},
+    "session_id":{"type":"string"},
+    "project_id":{"type":"string"},
+    "operation":{"enum":["git.fetch","git.push","research.search","research.retrieve","tool.request","update.check","other"]},
+    "destination_id":{"type":"string"},
+    "protocol":{"type":"string"},
+    "port":{"type":"integer","minimum":1,"maximum":65535},
+    "purpose":{"type":"string"},
+    "data_class":{"type":"array","items":{"type":"string"}},
+    "payload_manifest":{"type":"array","items":{"type":"object","required":["kind","digest"],"properties":{"kind":{"type":"string"},"digest":{"type":"string"},"size_bytes":{"type":"integer","minimum":0}},"additionalProperties":false}},
+    "requested_at":{"type":"string","format":"date-time"},
+    "authorization_ref":{"type":"string"},
+    "expires_at":{"type":"string","format":"date-time"}
+  }
+}

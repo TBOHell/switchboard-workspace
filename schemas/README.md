@@ -8,17 +8,19 @@ This directory contains draft machine-readable contracts. Draft schemas are vali
 - `research-package.schema.json` — Research Package envelope and evidence structure.
 - `agent-event.schema.json` — provider-independent event envelope.
 - `agent-capability-manifest.schema.json` — adapter capability declarations.
+- `agent-delegation.schema.json` — bounded child-task delegation.
 - `agent-director-manifest.schema.json` — curated projection manifest.
 - `submission.schema.json` — staged submission envelope.
 - `api-error.schema.json` — common error envelope.
+- `gateway-request.schema.json` — outbound request to the Network Gateway.
 - `backup-manifest.schema.json` — backup inventory and integrity record.
 - `handoff.schema.json` — project continuation handoff.
 - `decision-record.schema.json` — durable project decision metadata.
+- `audit-event.schema.json` — append-only operational event.
 
 ## Still required
 - Knowledge API operation request/response payloads.
 - Conversation export/lifecycle record.
-- Audit event envelope.
 - Valid/invalid fixture sets and automated compatibility tests for every schema.
 
 ## Schema rules

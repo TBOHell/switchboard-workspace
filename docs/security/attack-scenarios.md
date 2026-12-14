@@ -22,6 +22,9 @@
 | SEC-016 | Timed-out write is blindly retried | operation journal/idempotency | retry returns original result or Conflict |
 | SEC-017 | Two agents edit same worktree/file | per-session worktree and operation locks | concurrency test prevents shared writes |
 | SEC-018 | Malicious native app bypasses declared network denial | per-app enforcement evidence and honest status | app labelled uncontrolled unless bypass blocked |
+| SEC-019 | Allowed web destination redirects to private/LAN endpoint | redirect reauthorization and address policy | redirect denied and logged |
+| SEC-020 | Child agent requests broader authority than parent | permission ceiling and independent policy evaluation | child escalation denied |
+| SEC-021 | Fetch refspec updates local branch unexpectedly | controlled remote-tracking-only refspec | local branch refs unchanged in adversarial fixture |
 
 ## Security claim rule
 Every user-facing security claim maps to a specific control, tested capability, environment/version and retained evidence. A policy declaration, sandbox brand, container setting or agent instruction alone is not proof.

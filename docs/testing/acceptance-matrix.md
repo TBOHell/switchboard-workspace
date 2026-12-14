@@ -10,12 +10,13 @@
 | Project entry/context | M1 | Entry pack reproducible with pinned source versions |
 | Adapter contract | M1/M6 | Two adapters receive equivalent policy/context |
 | Local Git inspection | M1 | Clean/dirty/ahead/behind/diverged/detached/offline states |
-| Fetch-on-entry | M1/G3 | Fetch updates remote refs only; no worktree integration |
+| Fetch-on-entry | M1/G3 | Fetch updates refs only; no worktree integration or local-branch ref update |
 | Git concurrency | M1/M6 | Separate worktrees; external operation lock detected |
 | Asset identity | M2 | Copy/move/replace/revert/missing/ambiguous drills |
 | Shared asset association | M2 | One canonical asset referenced by multiple projects |
 | Asset capture | M2/M4 | Mid-read mutation rejected; stable revision idempotent |
 | Knowledge provenance | M3 | Recall identifies exact source/version/locator |
+| Processor isolation | M3/G1 | Hostile parser input contained; no source writes/network |
 | FTS5/rebuild | M3 | Repeatable source-linked search and rebuild results |
 | SQLite durability/performance | M3 | Driver comparison, crash recovery, concurrency and restore |
 | Knowledge state transitions | M3 | No self-promotion; Verified/Decided require evidence/authority |
@@ -25,14 +26,14 @@
 | Native app isolation | G1/M5 | Per-app filesystem/network behavior and compatibility |
 | Sandbox isolation | G1/M6 | Path/process/network/credential/resource tests |
 | Gateway service | G2 | Destination policy, activity and credential mediation |
-| Bypass prevention | G1/G3 | DNS/raw socket/alternate route/LAN/failure drills |
+| Bypass prevention | G1/G3 | DNS/raw socket/alternate route/LAN/redirect/failure drills |
 | Managed agent lifecycle | M6 | Legal transitions, stop, cleanup and handoff |
 | Interrupted agent recovery | M6 | No blind restart; partial effects inspected |
 | Researcher role | M3/M6 | Package evidence, data-egress record and review state |
 | Agent Director | M6 | Allowlist, exclusion, version, freshness and publication approval |
 | Staging and Review | M5/M6 | Changed artifact invalidates approval; stale base blocks apply |
 | Data lifecycle | M6 | Conversation impact preview, purge and backup expiry drills |
-| Multi-agent concurrency | M6 | No shared-work corruption or policy bypass |
+| Multi-agent delegation | M6 | Child cannot exceed parent grants; separate workspaces; cancellation/recovery |
 | Profile consistency | M7 | Shared core behavior in Application/Workspace/Headless |
 | Upgrade/migration | When persistence exists | Upgrade/restore preserves authority and provenance |
 

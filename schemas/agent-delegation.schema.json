@@ -1,0 +1,27 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/agent-delegation-0.1.schema.json",
+  "title":"Switchboard Agent Delegation",
+  "description":"Proposed bounded child-task delegation record.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","delegation_id","parent_session_id","parent_task_id","child_task_id","project_id","role_id","input_manifest","allowed_outputs","permission_ceiling","resource_budget","stop_conditions"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "delegation_id":{"type":"string"},
+    "parent_session_id":{"type":"string"},
+    "parent_task_id":{"type":"string"},
+    "child_task_id":{"type":"string"},
+    "project_id":{"type":"string"},
+    "role_id":{"type":"string"},
+    "adapter_constraints":{"type":"array","items":{"type":"string"}},
+    "input_manifest":{"type":"array","items":{"type":"object","required":["source_id","version"],"properties":{"source_id":{"type":"string"},"version":{"type":"string"},"digest":{"type":"string"},"access_mode":{"enum":["read","write_copy"]}},"additionalProperties":false}},
+    "allowed_outputs":{"type":"array","items":{"type":"string"}},
+    "permission_ceiling":{"type":"array","items":{"type":"string"}},
+    "resource_budget":{"type":"object","properties":{"wall_time_seconds":{"type":"integer","minimum":1},"cpu_seconds":{"type":"integer","minimum":1},"memory_bytes":{"type":"integer","minimum":1},"storage_bytes":{"type":"integer","minimum":1},"max_concurrency":{"type":"integer","minimum":1}},"additionalProperties":false},
+    "stop_conditions":{"type":"array","items":{"type":"string"}},
+    "depends_on":{"type":"array","items":{"type":"string"}},
+    "created_at":{"type":"string","format":"date-time"},
+    "expires_at":{"type":"string","format":"date-time"}
+  }
+}
