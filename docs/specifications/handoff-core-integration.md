@@ -1,6 +1,6 @@
 # Core handoff orchestration boundary — proposed contract
 
-**Status:** Proposed implementation contract. Not adopted. This document does not approve a transport, authentication mechanism, persistence backend, or public API.
+**Status:** Approved architecture boundary. This document does not approve a transport, authentication mechanism, persistence backend, or public API.
 
 ## Purpose
 
@@ -45,9 +45,10 @@ The orchestration service should depend on narrow interfaces rather than concret
 - **AuthenticatedPrincipalSource:** returns the principal established by the trusted IPC/authentication layer. It must not accept an actor ID copied from an agent request as proof of identity.
 - **ManagedSessionRepository:** resolves canonical session state by session ID and verifies project/task ownership.
 - **RecipientDirectory:** resolves a requested recipient selector to a canonical recipient identity and rejects unknown or ineligible recipients.
-- **ContinueEntryPackFactory:** builds a new Continue Entry Pack from current project instructions, source versions, accepted decisions, relevant handoffs and repository observations. It must explicitly bind the handoff being continued.
+- **ContinueEntryPackFactory:** builds a new Continue Entry Pack from current project instructions, source versions, accepted decisions, relevant handoffs and repository observations. It must explicitly bind the handoff being continued and provide retry-stable output for the same handoff until continuation registration is reconciled.
 - **HandoffLifecycleStore:** persists or stores lifecycle records behind the existing Agent Operations interface. The in-memory implementation remains development-only until a persistence contract is approved.
 - **StagedSubmissionVerifier:** uses the existing Staging adapter to verify the immutable submission's project, task, actor, ID and exact candidate digest.
+- **ContinuationSessionIDSource:** returns the same new session ID for retries of one handoff.
 - **Clock:** provides Core-controlled UTC timestamps for deterministic tests and to prevent caller-supplied timestamp backdating.
 
 These are logical ports, not a mandate to create separate processes or services.
@@ -135,10 +136,14 @@ These remain governed by their existing open decisions and specifications.
 - Same-operation retries are idempotent; contradictory retries conflict.
 - Cancellation, timeout, unavailable dependencies and Core restart are handled without claiming an unverified mutation outcome.
 
-## Owner review required before implementation
+## Approval and implementation boundary
 
-1. Confirm that the Core should own identity/session/recipient resolution while Agent Operations remains provider-neutral.
-2. Confirm that the first implementation is an in-process Core service with injected ports, independent of the still-unapproved IPC transport.
-3. Keep durable storage blocked until ADR-0020 and the related schema/audit contracts are resolved.
+The owner approved the Core orchestration boundary and the in-process service with injected ports. Implementation must continue to preserve these constraints:
 
-Until these points are accepted, this document is a proposal only.
+1. Core owns trusted identity, canonical session/recipient/reviewer resolution and continuation context assembly.
+2. Agent Operations remains provider-neutral and owns lifecycle transitions.
+3. Staging verifies immutable submissions; review approval never applies changes.
+4. Durable storage remains blocked until ADR-0020 and the related schema/audit contracts are resolved.
+5. IPC transport and authentication composition remain separate decisions.
+
+The Core implementation must use idempotent continuation session registration. The session ID and continuation Entry Pack must be stable across retries for one handoff so an interrupted request can reconcile without creating a competing session.
