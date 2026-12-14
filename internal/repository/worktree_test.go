@@ -268,12 +268,9 @@ func TestPrepareTaskWorktreeRejectsWorldWritableWorkspaceRoot(t *testing.T) {
 	if err := os.Chmod(registration.WorktreeRoot, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	manager, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
-	if err == nil {
-		_, err = manager.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
-	}
-	if err == nil {
-		t.Fatal("world-writable workspace root must be rejected")
+	registry := NewInMemoryRepositoryRegistry()
+	if err := registry.Register(context.Background(), registration); err == nil {
+		t.Fatal("world-writable workspace root must be rejected during trusted registration")
 	}
 }
 
@@ -364,7 +361,7 @@ func TestRepositoryRegistryPreventsCallerPathSubstitution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	originalHead := git(t, originalRepo, "rev-parse", "HEAD")
+	originalHead := strings.TrimSpace(git(t, originalRepo, "rev-parse", "HEAD"))
 	if !pathWithin(registration.WorktreeRoot, target.Path) || pathWithin(otherRepo, target.Path) || target.BaseCommit != originalHead {
 		t.Fatalf("worktree preparation did not use the stored repository/workspace registration: %#v", target)
 	}
