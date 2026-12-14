@@ -107,3 +107,28 @@ func TestCreateRejectsSymlinkSource(t *testing.T) {
 		t.Fatal("expected symlink source to be rejected")
 	}
 }
+
+func TestEnsureSafeParentRejectsSymlinkAndWritableParent(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "parent-link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := ensureSafeParent(filepath.Join(link, "backup.tar.gz")); err == nil {
+		t.Fatal("expected symlink parent to be rejected")
+	}
+	writable := filepath.Join(root, "writable")
+	if err := os.Mkdir(writable, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(writable, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensureSafeParent(filepath.Join(writable, "backup.tar.gz")); err == nil {
+		t.Fatal("expected group/world-writable parent to be rejected")
+	}
+}

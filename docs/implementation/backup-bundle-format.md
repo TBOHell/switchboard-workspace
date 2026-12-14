@@ -27,15 +27,15 @@ The digest verifies content integrity; it is not asset identity or provenance.
 - Inputs are an explicit list; every source must be a regular non-symlink file.
 - Linux `O_NOFOLLOW` is used when opening sources to reduce symlink substitution risk.
 - Destination is create-only; existing paths are rejected.
-- Bundle is written with mode 0600, synced, closed and followed by a parent-directory sync.
+- Destination parent must be a real directory owned by the current user and not group/world-writable. Bundle is written with mode 0600, synced, closed and followed by a parent-directory sync.
 - Failed creation removes the incomplete destination when possible.
 
 ## Restore behavior
 - Manifest must be first and supported.
 - Every payload entry must match the manifest path, size and SHA-256.
 - Missing, duplicate, unexpected, non-regular or unsafe entries fail the restore.
-- Payload is written into a private staging directory beneath the recovery destination's parent.
-- Only after complete validation is the staging directory renamed to a new recovery destination.
+- Recovery parent must be a real directory owned by the current user and not group/world-writable. Payload is written into a private staging directory beneath it.
+- Files and the staging directory tree are synced before the staging directory is renamed to a new recovery destination.
 - An existing destination is never merged with or overwritten.
 - A failed validation leaves no recovery destination; the private staging directory is removed.
 

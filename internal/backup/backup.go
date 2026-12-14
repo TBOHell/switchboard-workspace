@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -90,7 +91,7 @@ func Create(destination string, inputs []Input) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(abs), 0o700); err != nil {
+	if _, err := ensureSafeParent(abs); err != nil {
 		return err
 	}
 	f, err := os.OpenFile(abs, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
@@ -207,8 +208,8 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 	if len(entries) == 0 {
 		return Manifest{}, errors.New("backup contains no files")
 	}
-	parent := filepath.Dir(abs)
-	if err := os.MkdirAll(parent, 0o700); err != nil {
+	parent, err := ensureSafeParent(abs)
+	if err != nil {
 		return Manifest{}, err
 	}
 	stage, err := os.MkdirTemp(parent, ".switchboard-restore-*")
@@ -274,6 +275,9 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 	if len(seen) != len(entries) {
 		return Manifest{}, errors.New("backup is missing one or more manifest files")
 	}
+	if err := syncDirectories(stage); err != nil {
+		return Manifest{}, fmt.Errorf("sync restored directory tree: %w", err)
+	}
 	if _, err := io.Copy(io.Discard, gz); err != nil {
 		return Manifest{}, fmt.Errorf("verify backup compression stream: %w", err)
 	}
@@ -338,4 +342,54 @@ func cleanArchivePath(name string) (string, error) {
 		return "", errors.New("archive path escapes recovery directory")
 	}
 	return clean, nil
+}
+
+func ensureSafeParent(destination string) (string, error) {
+	parent := filepath.Dir(destination)
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		return "", err
+	}
+	info, err := os.Lstat(parent)
+	if err != nil {
+		return "", err
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return "", errors.New("backup parent must be a real directory")
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != uint32(os.Getuid()) {
+		return "", errors.New("backup parent must be owned by the current user")
+	}
+	if info.Mode().Perm()&0o022 != 0 {
+		return "", errors.New("backup parent must not be group- or world-writable")
+	}
+	return parent, nil
+}
+
+func syncDirectories(root string) error {
+	var dirs []string
+	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			dirs = append(dirs, path)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	sort.Slice(dirs, func(i, j int) bool { return len(dirs[i]) > len(dirs[j]) })
+	for _, path := range dirs {
+		dir, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		err = dir.Sync()
+		dir.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
