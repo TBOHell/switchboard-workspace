@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -97,7 +96,7 @@ func TestReadSubmissionRejectsInvalidIDAndStagingRoot(t *testing.T) {
 	if err := os.Symlink(staging, link); err != nil {
 		t.Skip(err)
 	}
-	if _, err := openPrivateStageRoot(link); err == nil {
+	if _, _, err := openPrivateStageRoot(link); err == nil {
 		t.Fatal("expected symlink staging root rejection")
 	}
 }
