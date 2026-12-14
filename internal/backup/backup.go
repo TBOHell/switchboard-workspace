@@ -162,7 +162,7 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Manifest{}, err
 	}
-	f, err := os.Open(bundlePath)
+	f, err := openRegularNoFollow(bundlePath)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -307,7 +307,7 @@ func readSource(path string) ([]byte, error) {
 	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("backup source is not a regular file: %s", path)
 	}
-	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -317,8 +317,8 @@ func readSource(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !opened.Mode().IsRegular() {
-		return nil, fmt.Errorf("backup source changed to a non-regular file: %s", path)
+	if !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
+		return nil, fmt.Errorf("backup source changed while opening: %s", path)
 	}
 	if opened.Size() > maxFileBytes {
 		return nil, fmt.Errorf("backup source exceeds per-file limit: %s", path)
@@ -392,4 +392,22 @@ func syncDirectories(root string) error {
 		}
 	}
 	return nil
+}
+
+func openRegularNoFollow(path string) (*os.File, error) {
+	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), path)
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		f.Close()
+		return nil, errors.New("backup bundle must be a regular file, not a symlink or special file")
+	}
+	return f, nil
 }

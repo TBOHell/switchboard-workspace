@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"syscall"
 	"time"
 )
 
@@ -130,5 +131,31 @@ func TestEnsureSafeParentRejectsSymlinkAndWritableParent(t *testing.T) {
 	}
 	if _, err := ensureSafeParent(filepath.Join(writable, "backup.tar.gz")); err == nil {
 		t.Fatal("expected group/world-writable parent to be rejected")
+	}
+}
+
+func TestRestoreRejectsSymlinkAndSpecialBundlePaths(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	if err := os.WriteFile(source, []byte("record"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(root, "bundle.tar.gz")
+	if err := Create(bundle, []Input{{SourcePath: source, ArchivePath: "record"}}); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "bundle-link")
+	if err := os.Symlink(bundle, link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Restore(link, filepath.Join(root, "recovery-link")); err == nil {
+		t.Fatal("expected symlink bundle to be rejected")
+	}
+	fifo := filepath.Join(root, "bundle-fifo")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Restore(fifo, filepath.Join(root, "recovery-fifo")); err == nil {
+		t.Fatal("expected special bundle path to be rejected")
 	}
 }
