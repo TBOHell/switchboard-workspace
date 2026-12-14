@@ -2,21 +2,21 @@
 
 ## Current state
 Working branch: `spec/phase-a-foundation`  
-Latest committed specification snapshot: `f3198248262cf2f204f221a048b8cfcfe0c64f98`.
+Latest committed specification snapshot: `ca3d4dd858a94d8bf413371b318915a6ce7e27d0`.
 
 Phase A only. No Switchboard product implementation has begun. `main` has not been merged or changed during this work.
 
 ## Work completed
-Expanded architecture into contracts for Local Core runtime/home/API security; project records and Design Brain-style entry/context; Git operations and user/agent workflows; asset identity/revision/location; SQLite storage, driver evaluation and relational model; Knowledge Engine processors/retrieval; Researcher and Research Packages; managed agent lifecycle/delegation; permissions and approvals; staging/review; conversation lifecycle; Agent Director publication; backups; audit; Tool Chest/package trust; Gateway; Live Files; G1 feasibility; attack scenarios; requirements traceability and golden fixtures. Added a detailed M0-M7/G1-G3 task breakdown.
+Expanded architecture into contracts for Local Core runtime/home/API security; project records and Design Brain-style entry/context; Git operations and user/agent workflows; asset identity/revision/location; SQLite storage, driver evaluation and relational model; Knowledge Engine processors/retrieval; Researcher and Research Packages; managed agent lifecycle/delegation; permissions and approvals; staging/review; conversation lifecycle; Agent Director publication; backups; audit; Tool Chest/package trust; Gateway; Live Files; G1 feasibility; attack scenarios; requirements traceability and golden fixtures. Added a detailed M0-M7/G1-G3 task breakdown and permission selector proposal.
 
 Recorded 17 accepted ADRs and 7 proposed ADRs. The proposed set covers JSON manifest, SQLite driver/durability, conversation retention, local-first backup, sandbox backend and remote-provider isolation boundary.
 
-Added 18 draft JSON Schemas and 43 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The latest schema-validation run passed.
+Added 18 draft JSON Schemas and 46 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The latest schema-validation run passed.
 
 ## Validation evidence
-GitHub Actions run `49345826145` completed successfully for commit `f3198248262cf2f204f221a048b8cfcfe0c64f98`. The job ran `python tests/validate_schemas.py` and reported: **“Validated 18 draft schemas, 21 valid fixtures and 22 invalid fixtures.”** It used JSON Schema Draft 2020-12 with format checking.
+GitHub Actions run `49346288455` completed successfully for commit `ca3d4dd858a94d8bf413371b318915a6ce7e27d0`. The job ran `python tests/validate_schemas.py` and reported: **“Validated 18 draft schemas, 22 valid fixtures and 24 invalid fixtures.”** It used JSON Schema Draft 2020-12 with format checking.
 
-The additional fixtures verify that remote inference is not labelled locally sandboxed, failed Knowledge API responses include structured errors, mutating Knowledge API operations require idempotency keys, and Researcher claims require source-version evidence.
+The additional fixtures verify that remote inference is not labelled locally sandboxed, failed Knowledge API responses include structured errors, mutating Knowledge API operations require idempotency keys, Researcher claims require source-version evidence, network permission rules require purpose/data classes, and approval records require expiry/use policy.
 
 ## Important corrections made
 - Managed sessions create a new local sandbox boundary per session; continuation does not silently resume an old sandbox.
