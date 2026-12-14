@@ -20,4 +20,4 @@ Managed write sessions need isolated Git workspaces without granting agents broa
 
 ## Consequences and limits
 
-The initial implementation uses the replaceable permission authorizer and in-process Git operations. Grant persistence, task-worktree descriptor persistence, global repository locking across processes, audit storage and host sandbox enforcement remain separate work. Git hooks and configured checkout smudge/process filters are disabled for worktree creation; repositories requiring those filters may fail closed and need a separately reviewed workflow.
+The initial implementation uses the replaceable permission authorizer and in-process Git operations. Grant persistence, task-worktree descriptor persistence, global repository locking across processes, audit storage and host sandbox enforcement remain separate work. Git hooks are disabled for worktree creation. Any repository with configured checkout smudge/process filters is rejected before worktree mutation; this conservative preflight avoids executing repository-configured filter programs and avoids leaving partial worktrees. Such repositories need a separately reviewed checkout workflow.

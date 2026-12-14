@@ -188,3 +188,6 @@ Initial `internal/repository` implementation:
 
 
 **M1.6 integrated verification:** GitHub Actions run [49418698569](https://github.com/TBOHell/switchboard-workspace/actions/runs/49418698569) passed the complete Go package test suite and integrated M0 checks, including the new worktree create/remove authorization and repository fixtures. The hosted offline-isolation step was skipped because the runner cannot create an unprivileged network namespace.
+
+
+**M1.6 integrated verification:** GitHub Actions run [49419674941](https://github.com/TBOHell/switchboard-workspace/actions/runs/49419674941) passed the complete Go package test suite and integrated M0 checks, including repository worktree tests. The tests include exact configuration binding, cross-project rejection, source-worktree preservation, clean-only removal, branch retention, current-user ownership/non-writable roots, hook suppression and checkout-filter preflight denial before filesystem mutation. Hosted offline isolation was skipped because the runner cannot create an unprivileged network namespace.
