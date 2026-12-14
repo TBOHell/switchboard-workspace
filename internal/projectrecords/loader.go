@@ -217,17 +217,17 @@ func (l *Loader) Load(ctx context.Context, declaration SourceDeclaration) (Loade
 		return LoadedRecord{}, fmt.Errorf("%w: expected version %s, current version %s", ErrStaleSource, declaration.ExpectedVersion, version)
 	}
 	return LoadedRecord{
-		ID: declaration.ID,
-		Kind: declaration.Kind,
-		RootID: declaration.RootID,
+		ID:           declaration.ID,
+		Kind:         declaration.Kind,
+		RootID:       declaration.RootID,
 		RelativePath: declaration.RelativePath,
-		Locator: declaration.RootID + "/" + declaration.RelativePath,
-		Version: version,
-		Digest: digest,
-		Size: int64(len(content)),
-		ModifiedAt: after.ModTime().UTC(),
-		LoadedAt: time.Now().UTC(),
-		Content: content,
+		Locator:      declaration.RootID + "/" + declaration.RelativePath,
+		Version:      version,
+		Digest:       digest,
+		Size:         int64(len(content)),
+		ModifiedAt:   after.ModTime().UTC(),
+		LoadedAt:     time.Now().UTC(),
+		Content:      content,
 	}, nil
 }
 

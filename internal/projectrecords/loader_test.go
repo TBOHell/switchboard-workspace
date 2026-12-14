@@ -5,8 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"syscall"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -20,13 +20,13 @@ func TestLoadReadsOnlyDeclaredNestedRecord(t *testing.T) {
 	if err := os.WriteFile(recordPath, want, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loader, err := NewLoader([]Root{{ID:"project-records",Path:root}}, 0)
+	loader, err := NewLoader([]Root{{ID: "project-records", Path: root}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer loader.Close()
 	loaded, err := loader.Load(context.Background(), SourceDeclaration{
-		ID:"instructions-main",Kind:"instruction",RootID:"project-records",RelativePath:"records/instructions/AGENTS.md",
+		ID: "instructions-main", Kind: "instruction", RootID: "project-records", RelativePath: "records/instructions/AGENTS.md",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -41,13 +41,13 @@ func TestLoadReadsOnlyDeclaredNestedRecord(t *testing.T) {
 
 func TestLoadRejectsTraversalAndNonCanonicalPaths(t *testing.T) {
 	root := privateDir(t, filepath.Join(t.TempDir(), "project"))
-	loader, err := NewLoader([]Root{{ID:"project",Path:root}}, 0)
+	loader, err := NewLoader([]Root{{ID: "project", Path: root}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer loader.Close()
 	for _, path := range []string{"../outside.md", "records/../../outside.md", "/etc/passwd", "./records/card.md", "records//card.md", "records\\card.md"} {
-		if _, err := loader.Load(context.Background(), SourceDeclaration{ID:"source",Kind:"start_card",RootID:"project",RelativePath:path}); !errors.Is(err, ErrUnsafePath) {
+		if _, err := loader.Load(context.Background(), SourceDeclaration{ID: "source", Kind: "start_card", RootID: "project", RelativePath: path}); !errors.Is(err, ErrUnsafePath) {
 			t.Errorf("path %q error = %v, want ErrUnsafePath", path, err)
 		}
 	}
@@ -65,15 +65,15 @@ func TestLoadRejectsSymlinksAndSpecialFiles(t *testing.T) {
 	if err := syscall.Mkfifo(filepath.Join(root, "record.fifo"), 0o600); err != nil {
 		t.Skip(err)
 	}
-	loader, err := NewLoader([]Root{{ID:"project",Path:root}}, 0)
+	loader, err := NewLoader([]Root{{ID: "project", Path: root}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer loader.Close()
-	if _, err := loader.Load(context.Background(), SourceDeclaration{ID:"symlink",Kind:"instruction",RootID:"project",RelativePath:"linked-dir/secret.md"}); err == nil {
+	if _, err := loader.Load(context.Background(), SourceDeclaration{ID: "symlink", Kind: "instruction", RootID: "project", RelativePath: "linked-dir/secret.md"}); err == nil {
 		t.Fatal("expected symlink path rejection")
 	}
-	if _, err := loader.Load(context.Background(), SourceDeclaration{ID:"fifo",Kind:"instruction",RootID:"project",RelativePath:"record.fifo"}); !errors.Is(err, ErrUnsafePath) {
+	if _, err := loader.Load(context.Background(), SourceDeclaration{ID: "fifo", Kind: "instruction", RootID: "project", RelativePath: "record.fifo"}); !errors.Is(err, ErrUnsafePath) {
 		t.Fatalf("FIFO error = %v, want ErrUnsafePath", err)
 	}
 }
@@ -84,23 +84,23 @@ func TestLoadRejectsStaleExpectedVersionAndOversizedRecord(t *testing.T) {
 	if err := os.WriteFile(path, []byte("current"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loader, err := NewLoader([]Root{{ID:"project",Path:root}}, 4)
+	loader, err := NewLoader([]Root{{ID: "project", Path: root}}, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer loader.Close()
-	if _, err := loader.Load(context.Background(), SourceDeclaration{ID:"card",Kind:"start_card",RootID:"project",RelativePath:"card.md"}); err == nil {
+	if _, err := loader.Load(context.Background(), SourceDeclaration{ID: "card", Kind: "start_card", RootID: "project", RelativePath: "card.md"}); err == nil {
 		t.Fatal("expected record over configured size limit to be rejected")
 	}
 	loader.Close()
-	loader, err = NewLoader([]Root{{ID:"project",Path:root}}, 16)
+	loader, err = NewLoader([]Root{{ID: "project", Path: root}}, 16)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer loader.Close()
 	if _, err := loader.Load(context.Background(), SourceDeclaration{
-		ID:"card",Kind:"start_card",RootID:"project",RelativePath:"card.md",
-		ExpectedVersion:"sha256:"+strings.Repeat("0",64),
+		ID: "card", Kind: "start_card", RootID: "project", RelativePath: "card.md",
+		ExpectedVersion: "sha256:" + strings.Repeat("0", 64),
 	}); !errors.Is(err, ErrStaleSource) {
 		t.Fatalf("stale version error = %v, want ErrStaleSource", err)
 	}
@@ -113,7 +113,7 @@ func TestNewLoaderRejectsSymlinkOrWritableRoot(t *testing.T) {
 	if err := os.Symlink(realRoot, link); err != nil {
 		t.Skip(err)
 	}
-	if _, err := NewLoader([]Root{{ID:"link",Path:link}}, 0); err == nil {
+	if _, err := NewLoader([]Root{{ID: "link", Path: link}}, 0); err == nil {
 		t.Fatal("expected symlink root rejection")
 	}
 	writable := filepath.Join(parent, "writable")
@@ -123,7 +123,7 @@ func TestNewLoaderRejectsSymlinkOrWritableRoot(t *testing.T) {
 	if err := os.Chmod(writable, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewLoader([]Root{{ID:"writable",Path:writable}}, 0); err == nil {
+	if _, err := NewLoader([]Root{{ID: "writable", Path: writable}}, 0); err == nil {
 		t.Fatal("expected group/world-writable root rejection")
 	}
 }
@@ -145,19 +145,19 @@ func TestLoaderCloseAndCancellationAreHonored(t *testing.T) {
 	if err := os.WriteFile(recordPath, []byte("content"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loader, err := NewLoader([]Root{{ID:"project",Path:root}}, 0)
+	loader, err := NewLoader([]Root{{ID: "project", Path: root}}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := loader.Load(ctx, SourceDeclaration{ID:"source",Kind:"instruction",RootID:"project",RelativePath:"record.md"}); !errors.Is(err, context.Canceled) {
+	if _, err := loader.Load(ctx, SourceDeclaration{ID: "source", Kind: "instruction", RootID: "project", RelativePath: "record.md"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled load error = %v, want context.Canceled", err)
 	}
 	if err := loader.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loader.Load(context.Background(), SourceDeclaration{ID:"source",Kind:"instruction",RootID:"project",RelativePath:"record.md"}); err == nil {
+	if _, err := loader.Load(context.Background(), SourceDeclaration{ID: "source", Kind: "instruction", RootID: "project", RelativePath: "record.md"}); err == nil {
 		t.Fatal("expected load from closed loader to fail")
 	}
 }

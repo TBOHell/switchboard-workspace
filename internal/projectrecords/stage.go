@@ -24,32 +24,32 @@ const MaxSubmissionManifestBytes = 64 << 10
 var ErrNoChange = errors.New("candidate content is identical to the current source")
 
 type StageRequest struct {
-	ProjectID  string
-	TaskID     string
-	ActorID    string
-	Source     SourceDeclaration
-	Candidate  []byte
-	CreatedAt  time.Time
+	ProjectID string
+	TaskID    string
+	ActorID   string
+	Source    SourceDeclaration
+	Candidate []byte
+	CreatedAt time.Time
 }
 
 type SubmissionManifest struct {
-	SchemaVersion   string    `json:"schema_version"`
-	SubmissionID    string    `json:"submission_id"`
-	ProjectID       string    `json:"project_id"`
-	TaskID          string    `json:"task_id"`
-	ActorID         string    `json:"actor_id"`
-	SourceID        string    `json:"source_id"`
-	SourceKind      string    `json:"source_kind"`
-	RootID          string    `json:"root_id"`
-	RelativePath    string    `json:"relative_path"`
-	BaseVersion     string    `json:"base_version"`
-	BaseDigest      string    `json:"base_digest"`
-	CandidateVersion string   `json:"candidate_version"`
-	CandidateDigest string    `json:"candidate_digest"`
-	CandidateSize   int64     `json:"candidate_size"`
-	CandidateFile   string    `json:"candidate_file"`
-	State           string    `json:"state"`
-	CreatedAt       time.Time `json:"created_at"`
+	SchemaVersion    string    `json:"schema_version"`
+	SubmissionID     string    `json:"submission_id"`
+	ProjectID        string    `json:"project_id"`
+	TaskID           string    `json:"task_id"`
+	ActorID          string    `json:"actor_id"`
+	SourceID         string    `json:"source_id"`
+	SourceKind       string    `json:"source_kind"`
+	RootID           string    `json:"root_id"`
+	RelativePath     string    `json:"relative_path"`
+	BaseVersion      string    `json:"base_version"`
+	BaseDigest       string    `json:"base_digest"`
+	CandidateVersion string    `json:"candidate_version"`
+	CandidateDigest  string    `json:"candidate_digest"`
+	CandidateSize    int64     `json:"candidate_size"`
+	CandidateFile    string    `json:"candidate_file"`
+	State            string    `json:"state"`
+	CreatedAt        time.Time `json:"created_at"`
 }
 
 type StagedSubmission struct {
@@ -103,23 +103,23 @@ func StageUpdate(ctx context.Context, loader *Loader, stagingRoot string, reques
 	defer submissionDir.Close()
 
 	manifest := SubmissionManifest{
-		SchemaVersion: SubmissionSchemaVersion,
-		SubmissionID: id,
-		ProjectID: request.ProjectID,
-		TaskID: request.TaskID,
-		ActorID: request.ActorID,
-		SourceID: current.ID,
-		SourceKind: current.Kind,
-		RootID: current.RootID,
-		RelativePath: current.RelativePath,
-		BaseVersion: current.Version,
-		BaseDigest: current.Digest,
+		SchemaVersion:    SubmissionSchemaVersion,
+		SubmissionID:     id,
+		ProjectID:        request.ProjectID,
+		TaskID:           request.TaskID,
+		ActorID:          request.ActorID,
+		SourceID:         current.ID,
+		SourceKind:       current.Kind,
+		RootID:           current.RootID,
+		RelativePath:     current.RelativePath,
+		BaseVersion:      current.Version,
+		BaseDigest:       current.Digest,
 		CandidateVersion: "sha256:" + candidateDigest,
-		CandidateDigest: candidateDigest,
-		CandidateSize: int64(len(request.Candidate)),
-		CandidateFile: "candidate.bin",
-		State: "staged",
-		CreatedAt: request.CreatedAt.UTC(),
+		CandidateDigest:  candidateDigest,
+		CandidateSize:    int64(len(request.Candidate)),
+		CandidateFile:    "candidate.bin",
+		State:            "staged",
+		CreatedAt:        request.CreatedAt.UTC(),
 	}
 	if err := validateSubmissionManifest(manifest); err != nil {
 		_ = os.RemoveAll(filepath.Join(rootPath, dirName))
@@ -147,7 +147,7 @@ func StageUpdate(ctx context.Context, loader *Loader, stagingRoot string, reques
 		return StagedSubmission{}, fmt.Errorf("sync staging root: %w", err)
 	}
 	return StagedSubmission{
-		Manifest: manifest,
+		Manifest:      manifest,
 		DirectoryPath: filepath.Join(rootPath, dirName),
 		CandidatePath: filepath.Join(rootPath, dirName, manifest.CandidateFile),
 	}, nil
@@ -204,7 +204,7 @@ func ReadSubmission(stagingRoot, submissionID string) (StagedSubmission, []byte,
 		return StagedSubmission{}, nil, errors.New("staged candidate size or digest mismatch")
 	}
 	return StagedSubmission{
-		Manifest: manifest,
+		Manifest:      manifest,
 		DirectoryPath: filepath.Join(rootPath, dirName),
 		CandidatePath: filepath.Join(rootPath, dirName, manifest.CandidateFile),
 	}, candidate, nil
