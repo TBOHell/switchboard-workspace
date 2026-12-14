@@ -21,23 +21,54 @@ def markdown_files():
     return sorted(found)
 
 
-def local_links(path: Path, text: str):
-    # Remove fenced code blocks and inline code so examples are not treated as links.
-    text = re.sub(r"\x60\x60\x60.*?\x60\x60\x60", "", text, flags=re.DOTALL)
-    text = re.sub(r"\x60[^\x60]*\x60", "", text)
-    for match in re.finditer(r"!?[[^]]*](([^)]+))", text):
-        target = match.group(1).strip()
-        parts = urlsplit(target)
-        if parts.scheme or parts.netloc or not parts.path:
+def strip_code(text: str) -> str:
+    result = []
+    fence_char = None
+    fence_len = 0
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("`" * 3) or stripped.startswith("~" * 3):
+            marker_char = stripped[0]
+            marker_len = len(stripped) - len(stripped.lstrip(marker_char))
+            if fence_char is None:
+                fence_char, fence_len = marker_char, marker_len
+            elif marker_char == fence_char and marker_len >= fence_len:
+                fence_char, fence_len = None, 0
             continue
-        decoded = unquote(parts.path)
-        candidate = (ROOT / decoded.lstrip("/")) if decoded.startswith("/") else (path.parent / decoded)
-        yield target, candidate.resolve()
+        if fence_char is None:
+            result.append("".join(line.split("`")[::2]))
+    return "\n".join(result)
+
+
+def local_links(path: Path, text: str):
+    cleaned = strip_code(text)
+    for line in cleaned.splitlines():
+        start = 0
+        while True:
+            marker = line.find("](", start)
+            if marker < 0:
+                break
+            end = line.find(")", marker + 2)
+            if end < 0:
+                break
+            target = line[marker + 2:end].strip()
+            start = end + 1
+            parts = urlsplit(target)
+            if parts.scheme or parts.netloc or not parts.path:
+                continue
+            decoded = unquote(parts.path)
+            candidate = (ROOT / decoded.lstrip("/")) if decoded.startswith("/") else (path.parent / decoded)
+            resolved = candidate.resolve()
+            if not resolved.is_relative_to(ROOT):
+                yield target, resolved, "escapes repository root"
+            else:
+                yield target, resolved, None
 
 
 def expand_requirement_ids(text: str):
     result = set()
-    for match in re.finditer(r"(FR|NFR)-(\d{3})(?:\s*[–-]\s*(\d{3}))?", text):
+    pattern = re.compile(r"(FR|NFR)-([0-9]{3})(?:[ \t]*[–-][ \t]*([0-9]{3}))?")
+    for match in pattern.finditer(text):
         prefix, first, last = match.groups()
         start = int(first)
         end = int(last) if last else start
@@ -57,13 +88,14 @@ def main() -> int:
         except OSError as error:
             failures.append(f"{path.relative_to(ROOT)}: cannot read: {error}")
             continue
-        for raw_target, resolved in local_links(path, text):
+        for raw_target, resolved, error in local_links(path, text):
             link_count += 1
-            if not resolved.exists():
-                relative = resolved.relative_to(ROOT) if resolved.is_relative_to(ROOT) else resolved
+            if error:
+                failures.append(f"{path.relative_to(ROOT)}: unsafe local link {raw_target!r}: {error}")
+            elif not resolved.exists():
                 failures.append(
                     f"{path.relative_to(ROOT)}: broken local link {raw_target!r} "
-                    f"(resolved to {relative})"
+                    f"(resolved to {resolved.relative_to(ROOT)})"
                 )
 
     requirements_path = ROOT / "docs" / "vision" / "requirements.md"
@@ -71,10 +103,11 @@ def main() -> int:
     try:
         requirements_text = requirements_path.read_text(encoding="utf-8")
         traceability_text = traceability_path.read_text(encoding="utf-8")
-        declared = {
-            match.group(1)
-            for match in re.finditer(r"^-\s+((?:FR|NFR)-\d{3}):", requirements_text, re.MULTILINE)
-        }
+        declared = set()
+        for line in requirements_text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("- FR-") or stripped.startswith("- NFR-"):
+                declared.add(stripped.split(":", 1)[0][2:])
         mapped = expand_requirement_ids(traceability_text)
         missing = sorted(declared - mapped)
         if missing:
