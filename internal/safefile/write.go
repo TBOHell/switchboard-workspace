@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // Write replaces path with data using a temporary sibling, file sync, rename,
@@ -31,6 +32,20 @@ func writeWithHooks(path string, data []byte, mode os.FileMode, hooks writeHooks
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create parent: %w", err)
+	}
+	dirInfo, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if dirInfo.Mode()&os.ModeSymlink != 0 || !dirInfo.IsDir() {
+		return errors.New("safe-write parent must be a real directory")
+	}
+	stat, ok := dirInfo.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != uint32(os.Getuid()) {
+		return errors.New("safe-write parent must be owned by the current user")
+	}
+	if dirInfo.Mode().Perm()&0o077 != 0 {
+		return errors.New("safe-write parent must be private (mode 0700)")
 	}
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return errors.New("refusing to replace symlink target")

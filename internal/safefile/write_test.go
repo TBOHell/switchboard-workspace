@@ -8,7 +8,7 @@ import (
 )
 
 func TestWriteReplacesCompleteRecord(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "record.json")
+	path := filepath.Join(privateTempDir(t), "record.json")
 	if err := os.WriteFile(path, []byte(`{"old":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestWriteReplacesCompleteRecord(t *testing.T) {
 }
 
 func TestWriteRejectsSymlink(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTempDir(t)
 	target := filepath.Join(dir, "target")
 	link := filepath.Join(dir, "link")
 	if err := os.WriteFile(target, []byte("keep"), 0o600); err != nil {
@@ -77,4 +77,35 @@ func TestWriteFailureAfterRenameLeavesCompleteNewRecord(t *testing.T) {
 	if err != nil || string(got) != "new-complete-record" {
 		t.Fatalf("replacement is not complete: %q, %v", got, err)
 	}
+}
+
+func TestWriteRejectsUnsafeParents(t *testing.T) {
+	root := t.TempDir()
+	permissive := filepath.Join(root, "permissive")
+	if err := os.Mkdir(permissive, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(filepath.Join(permissive, "record.json"), []byte("data"), 0o600); err == nil {
+		t.Fatal("expected permissive parent to be rejected")
+	}
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "parent-link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	if err := Write(filepath.Join(link, "record.json"), []byte("data"), 0o600); err == nil {
+		t.Fatal("expected symlink parent to be rejected")
+	}
+}
+
+func privateTempDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "private")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }

@@ -11,7 +11,7 @@ Implemented:
 - Go module and `sb check` command.
 - Switchboard home resolution from `SWITCHBOARD_HOME`, `XDG_STATE_HOME`, or the user state directory.
 - Private initial directory layout with symlink-root rejection, current-user ownership checks, and refusal to reuse the user's home, shared system temp roots or an existing permissive root without owner correction.
-- Same-directory atomic record replacement with file and parent-directory sync.
+- Same-directory atomic record replacement with file and parent-directory sync, plus current-user ownership, real-directory and private-mode validation for the parent.
 - Append-only JSONL idempotency journal with Linux `flock`, no-follow opens, owner/private-parent checks, strict SHA-256 digest validation, explicit pending-to-completed state transitions, complete-line validation and durable append.
 - Journal tests for idempotency, request conflicts, concurrent duplicate requests within one process and across eight OS processes, invalid digests, malformed records, incomplete final append rejection, private-parent enforcement and symlinked parent/lock/journal path refusal.
 - Linux single-instance Core lock using non-blocking `flock`, no-follow lock-file opens, owner checks and private runtime-directory validation.
@@ -29,7 +29,7 @@ Local checks performed:
 - GitHub Actions has not produced a successful run for the latest branch head. CI is not green/verified.
 - GitHub Actions run 49387876336 passed on commit `35316ab6cb033d3b606f0daa357657f65ee2ea88`, including the integrated M0 verifier. A follow-up journal change now syncs the parent directory when creating journal/lock files; that newest commit still needs its own Actions result.
 - Formatting lint is currently informational rather than a blocking gate because several existing Go files still need a clean gofmt pass. This cleanup remains open; the successful Actions run proves behavior/tests for its commit, not formatting compliance.
-- Safe-write fault-injection tests prove a pre-rename failure preserves the old complete record and a post-rename failure leaves the new complete record visible (durability is still uncertain until parent-directory sync succeeds).
+- Safe-write fault-injection tests prove a pre-rename failure preserves the old complete record and a post-rename failure leaves the new complete record visible (durability is still uncertain until parent-directory sync succeeds); unsafe, symlinked and permissive parent directories are rejected.
 - Backup tests cover create/restore, existing destination refusal, traversal and absolute path rejection, checksum mismatch, cleanup after failed restore, symlink source/bundle refusal, special-file bundle refusal, and refusal of symlinked or group/world-writable destination parents.
 - These are unit tests only. No target-machine crash/power-loss drill, process-level stress test, offline network trace, IPC adversarial test, backup restore drill on target storage or host sandbox validation has been performed.
 
