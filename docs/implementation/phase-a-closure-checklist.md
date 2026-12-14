@@ -6,6 +6,7 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] Product definition and requirements with traceability.
 - [ ] Logical architecture, process topology, component boundaries and deployment profiles.
 - [ ] Project authority, home layout and project manifest schema.
+- [ ] Project records, start-card freshness, routes, decisions and handoff contracts.
 - [ ] Complete subsystem specifications and cross-component workflows.
 - [ ] Repository Manager operation contract and Git safety tests.
 - [ ] Library/Asset Registry identity, revision, location and deletion contract.
@@ -19,8 +20,8 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] Conversation capture, retention, export, deletion and backup lifecycle approved by owner.
 - [ ] Backup manifest, policy, recovery classes and restore procedure.
 - [ ] Observability event schema, audit privacy and retention policy.
-- [ ] Security threat model, sandbox/Gateway bypass matrix and target-machine G1 plan.
-- [ ] Test strategy, acceptance matrix, requirement traceability and synthetic fixtures.
+- [ ] Security threat model, attack scenarios, sandbox/Gateway bypass matrix and target-machine G1 plan.
+- [ ] Test strategy, acceptance matrix, requirements traceability and synthetic fixture catalogue.
 - [ ] M0-M7 and G1-G3 specifications with dependencies, task breakdown and “Done when” criteria.
 - [ ] Accepted ADRs, proposed decisions and open question register.
 - [ ] Cross-document consistency review.
@@ -30,7 +31,7 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 1. No contradictory authority, Git, asset, agent, sandbox or network descriptions.
 2. Every API has request/response, error, authorization and versioning rules.
 3. Every persistent record has source/authority, retention and migration rules.
-4. Every security claim maps to an enforcement test.
+4. Every security claim maps to a specific enforcement test.
 5. Every milestone has scope, exclusions, dependencies, tasks and test evidence.
 6. Open decisions identify the milestone they block and safe default.
 7. Draft JSON schemas parse, validate fixtures and agree with semantic contracts.

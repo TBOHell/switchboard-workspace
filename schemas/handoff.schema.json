@@ -1,0 +1,29 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/handoff-0.1.schema.json",
+  "title":"Switchboard Project Handoff",
+  "description":"Proposed structured handoff metadata for continuing project work.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","handoff_id","project_id","task_id","created_at","actor","objective","completed","source_versions","repository_state","evidence","open_questions","next_action"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "handoff_id":{"type":"string"},
+    "project_id":{"type":"string"},
+    "task_id":{"type":"string"},
+    "created_at":{"type":"string","format":"date-time"},
+    "actor":{"type":"object","required":["kind","id"],"properties":{"kind":{"enum":["human","managed_agent","external_agent","system"]},"id":{"type":"string"},"role_id":{"type":"string"},"adapter_id":{"type":"string"},"adapter_version":{"type":"string"},"session_id":{"type":"string"}},"additionalProperties":false},
+    "objective":{"type":"string"},
+    "completed":{"type":"array","items":{"type":"string"}},
+    "changed_artifacts":{"type":"array","items":{"type":"object","required":["reference","change_type"],"properties":{"reference":{"type":"string"},"change_type":{"enum":["created","modified","deleted","proposed"]},"digest":{"type":"string"},"review_state":{"type":"string"}},"additionalProperties":false}},
+    "source_versions":{"type":"array","items":{"type":"object","required":["source_id","version"],"properties":{"source_id":{"type":"string"},"version":{"type":"string"},"digest":{"type":"string"}},"additionalProperties":false}},
+    "repository_state":{"type":"array","items":{"type":"object","required":["repository_id","head_commit","worktree_state"],"properties":{"repository_id":{"type":"string"},"branch":{"type":"string"},"head_commit":{"type":"string"},"base_commit":{"type":"string"},"worktree_state":{"type":"string"},"fetch_time":{"type":"string","format":"date-time"}},"additionalProperties":false}},
+    "sandbox":{"type":"object","properties":{"sandbox_id":{"type":"string"},"backend":{"type":"string"},"profile":{"type":"string"},"enforcement_ref":{"type":"string"}},"additionalProperties":false},
+    "permissions_used":{"type":"array","items":{"type":"string"}},
+    "tests":{"type":"array","items":{"type":"object","required":["test_id","result"],"properties":{"test_id":{"type":"string"},"result":{"enum":["pass","fail","blocked","not_tested","not_applicable"]},"evidence_ref":{"type":"string"},"notes":{"type":"string"}},"additionalProperties":false}},
+    "evidence":{"type":"array","items":{"type":"string"}},
+    "risks":{"type":"array","items":{"type":"string"}},
+    "open_questions":{"type":"array","items":{"type":"string"}},
+    "next_action":{"type":"string"}
+  }
+}

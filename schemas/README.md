@@ -12,12 +12,14 @@ This directory contains draft machine-readable contracts. Draft schemas are vali
 - `submission.schema.json` — staged submission envelope.
 - `api-error.schema.json` — common error envelope.
 - `backup-manifest.schema.json` — backup inventory and integrity record.
+- `handoff.schema.json` — project continuation handoff.
+- `decision-record.schema.json` — durable project decision metadata.
 
 ## Still required
 - Knowledge API operation request/response payloads.
 - Conversation export/lifecycle record.
 - Audit event envelope.
-- Test fixtures and compatibility fixtures for every schema.
+- Valid/invalid fixture sets and automated compatibility tests for every schema.
 
 ## Schema rules
 Each schema declares JSON Schema dialect, identifier, version and compatibility policy. Use strict validation for authorization/security-relevant fields. Unknown optional extension data must be namespaced. Unknown permission or required fields fail closed. Include valid/invalid fixtures and compatibility tests before a schema is accepted.

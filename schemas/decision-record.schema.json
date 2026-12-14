@@ -1,0 +1,28 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://switchboard.local/schemas/decision-record-0.1.schema.json",
+  "title":"Switchboard Project Decision Record",
+  "description":"Proposed structured metadata for a durable project decision.",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","decision_id","project_id","title","status","decision","created_at","author","rationale","consequences"],
+  "properties":{
+    "schema_version":{"const":"0.1"},
+    "decision_id":{"type":"string"},
+    "project_id":{"type":"string"},
+    "title":{"type":"string"},
+    "status":{"enum":["proposed","accepted","rejected","deferred","superseded"]},
+    "decision":{"type":"string"},
+    "created_at":{"type":"string","format":"date-time"},
+    "updated_at":{"type":"string","format":"date-time"},
+    "author":{"type":"string"},
+    "approver":{"type":"string"},
+    "rationale":{"type":"string"},
+    "alternatives":{"type":"array","items":{"type":"object","required":["option","disposition"],"properties":{"option":{"type":"string"},"disposition":{"type":"string"},"reason":{"type":"string"}},"additionalProperties":false}},
+    "consequences":{"type":"array","items":{"type":"string"}},
+    "source_refs":{"type":"array","items":{"type":"string"}},
+    "supersedes":{"type":"array","items":{"type":"string"}},
+    "superseded_by":{"type":"string"},
+    "approval_ref":{"type":"string"}
+  }
+}

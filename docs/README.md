@@ -17,6 +17,7 @@
 ## Specifications
 - [Switchboard home layout](specifications/switchboard-home-layout.md)
 - [Local API security](specifications/local-api-security.md)
+- [Project records and decision history](specifications/project-records.md)
 - [Project entry and context assembly](specifications/project-entry-context.md)
 - [Repository Manager](specifications/repository-manager.md)
 - [Repository Manager operation contract](specifications/repository-manager-contract.md)
@@ -64,9 +65,11 @@
 
 ## Security and testing
 - [Threat model](security/threat-model.md)
+- [Attack scenarios](security/attack-scenarios.md)
 - [Permissions](security/permissions-model.md)
 - [Data protection](security/data-protection.md)
 - [Testing strategy](testing/strategy.md)
+- [Golden fixture catalogue](testing/golden-fixture-catalog.md)
 - [Acceptance matrix](testing/acceptance-matrix.md)
 - [Requirements traceability](testing/requirements-traceability.md)
 
