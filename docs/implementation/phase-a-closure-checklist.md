@@ -18,11 +18,13 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] Agent Director projection manifest, publication and submission protocol.
 - [ ] Staging artifact lifecycle, validators, apply handlers and recovery contract.
 - [ ] Conversation capture, retention, export, deletion and backup lifecycle approved by owner.
+- [ ] Data lifecycle/retention matrix and deletion drills.
 - [ ] Backup manifest, policy, recovery classes and restore procedure.
 - [ ] Observability event schema, audit privacy and retention policy.
 - [ ] Security threat model, attack scenarios, sandbox/Gateway bypass matrix and target-machine G1 plan.
-- [ ] Test strategy, acceptance matrix, requirement traceability, synthetic fixture catalogue and data-lifecycle deletion drills.
+- [ ] Test strategy, acceptance matrix, requirement traceability and synthetic fixture catalogue.
 - [ ] Automated schema validation and valid/invalid fixture results.
+- [ ] Automated Markdown link and requirement traceability checks.
 - [ ] M0-M7 and G1-G3 specifications with dependencies, task breakdown and “Done when” criteria.
 - [ ] All accepted ADRs reconciled; all proposed ADRs explicitly accepted, rejected or left open with owner.
 - [ ] Cross-document consistency review.
@@ -36,9 +38,10 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 5. Every milestone has scope, exclusions, dependencies, tasks and test evidence.
 6. Open decisions identify the milestone they block and safe default.
 7. Draft JSON schemas pass Draft 2020-12 validation and valid/invalid fixtures with format checking.
-8. Recovery procedures cover interrupted operations and do not silently overwrite authoritative material.
-9. Human-operation tests verify that status, approvals, freshness and enforcement are understandable.
-10. Remote provider inference is never described as locally sandboxed; local connector/egress controls are stated separately.
+8. Automated Markdown link and requirement traceability checks pass.
+9. Recovery procedures cover interrupted operations and do not silently overwrite authoritative material.
+10. Human-operation tests verify that status, approvals, freshness and enforcement are understandable.
+11. Remote provider inference is never described as locally sandboxed; local connector/egress controls are stated separately.
 
 ## Phase B authorization
 Phase B begins only after explicit owner approval. A completed Phase A package is a specification, not permission to implement by itself.

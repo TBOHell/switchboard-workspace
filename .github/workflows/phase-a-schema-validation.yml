@@ -1,4 +1,4 @@
-name: Phase A schema validation
+name: Phase A specification validation
 
 on:
   push:
@@ -20,7 +20,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install validator
+      - name: Install schema validator
         run: python -m pip install --disable-pip-version-check "jsonschema[format]==4.24.0"
       - name: Validate schemas and fixtures
         run: python tests/validate_schemas.py
+      - name: Validate documentation links and traceability
+        run: python tests/validate_docs.py

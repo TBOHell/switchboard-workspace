@@ -6,7 +6,7 @@ Prove behavior, recoverability, security boundaries and human-operability. A con
 ## Test groups
 
 ### 1. Core correctness
-Pure unit tests, contract tests, golden fixtures, state-machine transition tests, parser/schema validation, migration tests, deterministic rebuild checks and idempotency tests.
+Pure unit tests, contract tests, golden fixtures, state-machine transition tests, parser/schema validation, migration tests, deterministic rebuild checks, idempotency tests, Markdown link validation and requirements traceability validation.
 
 ### 2. Reliability and recovery
 Fault injection at every durable transition; process termination; power-loss simulation where practical; database lock/contention; disk full; permission denied; malformed/corrupt input; partial writes; interrupted Git/asset operations; backup restore; migration interruption; cleanup failure.
@@ -18,7 +18,7 @@ Sandbox escape/path traversal/symlink races; filesystem boundary; process/IPC ex
 Two distinct adapters against same role/task fixture; equivalent permission/context; lifecycle transitions; cancellation and timeout; interrupted recovery; handoff completeness; session isolation; concurrent agent worktrees; adapter capability misreporting; untrusted output. Use the [adapter conformance suite](adapter-conformance.md).
 
 ### 5. Data governance
-Source-to-claim provenance; independence groups; stale invalidation; Extracted/Proposed/Verified/Decided transitions; conversation deletion impact; backup expiry; Agent Director exclusion/publication; staging approval binding; retention and restore.
+Source-to-claim provenance; independence groups; stale invalidation; Extracted/Proposed/Verified/Decided transitions; conversation deletion impact; backup expiry; Agent Director exclusion/publication; staging approval binding; retention and restore. Use the [data lifecycle deletion drills](data-lifecycle-drills.md).
 
 ### 6. Human operation
 Task-based usability tests: enter project, understand Git state, distinguish fetch from merge, approve exact change, inspect provenance, resolve ambiguous asset match, understand sandbox status, recover failed operation, review external publication and identify what remains unverified. Test status vocabulary against the [status model](../specifications/status-model.md).
@@ -45,3 +45,5 @@ Do not report Blocked/Not tested as Pass.
 - Offline claims require network physically/logically disconnected test, not just DNS failure.
 - Restore claims require actual restore into a clean recovery area.
 - Native app isolation is recorded per application/build using the [native application matrix](native-app-matrix-template.md).
+- Machine-readable contracts pass schema validation with positive and negative fixtures.
+- Documentation links and requirement-to-test traceability pass automated validation.
