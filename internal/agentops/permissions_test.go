@@ -1,0 +1,139 @@
+package agentops
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestResolvePermissionDeniesByDefaultAndMatchesExactGrant(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
+	request := AuthorizationRequest{
+		SessionID: "session-1", ProjectID: "project-1",
+		Resource: PermissionResource{Kind: "file", ID: "projects/p1/README.md"},
+		Operation: PermissionFileWrite, At: now,
+	}
+	decision, err := ResolvePermission(session, nil, request)
+	if err != nil || decision.Allowed || decision.Reason != "no_matching_grant" {
+		t.Fatalf("empty grant set must deny: %#v %v", decision, err)
+	}
+	grant := PermissionGrant{
+		GrantID: "approval-1", SessionID: "session-1", ProjectID: "project-1",
+		Resource: request.Resource, Operation: PermissionFileWrite,
+		ApprovedAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
+	}
+	decision, err = ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || !decision.Allowed || decision.GrantID != "approval-1" {
+		t.Fatalf("exact grant was not accepted: %#v %v", decision, err)
+	}
+}
+
+func TestResolvePermissionRequiresExactSessionProjectResourceAndOperation(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
+	grant := PermissionGrant{
+		GrantID: "approval-1", SessionID: "session-1", ProjectID: "project-1",
+		Resource: PermissionResource{Kind: "file", ID: "docs/a.md"},
+		Operation: PermissionFileRead, ApprovedAt: now.Add(-time.Minute),
+	}
+	tests := []struct {
+		name string
+		request AuthorizationRequest
+	}{
+		{"other session", AuthorizationRequest{SessionID: "session-2", ProjectID: "project-1", Resource: grant.Resource, Operation: PermissionFileRead, At: now}},
+		{"other project", AuthorizationRequest{SessionID: "session-1", ProjectID: "project-2", Resource: grant.Resource, Operation: PermissionFileRead, At: now}},
+		{"other resource", AuthorizationRequest{SessionID: "session-1", ProjectID: "project-1", Resource: PermissionResource{Kind: "file", ID: "docs/b.md"}, Operation: PermissionFileRead, At: now}},
+		{"other operation", AuthorizationRequest{SessionID: "session-1", ProjectID: "project-1", Resource: grant.Resource, Operation: PermissionFileWrite, At: now}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			decision, err := ResolvePermission(session, []PermissionGrant{grant}, test.request)
+			if err != nil || decision.Allowed {
+				t.Fatalf("scope mismatch must deny: %#v %v", decision, err)
+			}
+		})
+	}
+}
+
+func TestResolvePermissionRejectsExpiredFutureAndMalformedGrants(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionPrepared}
+	request := AuthorizationRequest{
+		SessionID: "session-1", ProjectID: "project-1",
+		Resource: PermissionResource{Kind: "git_repository", ID: "repo-1"},
+		Operation: PermissionGitPush, At: now,
+	}
+	base := PermissionGrant{
+		GrantID: "approval-1", SessionID: "session-1", ProjectID: "project-1",
+		Resource: request.Resource, Operation: request.Operation,
+		ApprovedAt: now.Add(-time.Hour), ExpiresAt: now,
+	}
+	decision, err := ResolvePermission(session, []PermissionGrant{base}, request)
+	if err != nil || decision.Allowed {
+		t.Fatalf("grant expiring at evaluation time must deny: %#v %v", decision, err)
+	}
+	future := base
+	future.ExpiresAt = time.Time{}
+	future.ApprovedAt = now.Add(time.Minute)
+	decision, err = ResolvePermission(session, []PermissionGrant{future}, request)
+	if err != nil || decision.Allowed {
+		t.Fatalf("future grant must deny: %#v %v", decision, err)
+	}
+	malformed := base
+	malformed.GrantID = "bad"
+	malformed.ExpiresAt = malformed.ApprovedAt
+	if _, err := ResolvePermission(session, []PermissionGrant{malformed}, request); err == nil {
+		t.Fatal("invalid expiry interval must be rejected")
+	}
+	duplicate := base
+	duplicate.GrantID = base.GrantID
+	if _, err := ResolvePermission(session, []PermissionGrant{base, duplicate}, request); err == nil {
+		t.Fatal("duplicate grant IDs must be rejected")
+	}
+}
+
+func TestResolvePermissionDeniesTerminalSessionsAndRejectsWildcards(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionCompleted}
+	request := AuthorizationRequest{
+		SessionID: "session-1", ProjectID: "project-1",
+		Resource: PermissionResource{Kind: "file", ID: "docs/a.md"},
+		Operation: PermissionFileRead, At: now,
+	}
+	grant := PermissionGrant{
+		GrantID: "approval-1", SessionID: "session-1", ProjectID: "project-1",
+		Resource: request.Resource, Operation: request.Operation, ApprovedAt: now.Add(-time.Minute),
+	}
+	decision, err := ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || decision.Allowed || decision.Reason != "session_not_active" {
+		t.Fatalf("terminal session must deny: %#v %v", decision, err)
+	}
+	request.Resource.ID = "*"
+	if _, err := ResolvePermission(SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}, nil, request); err == nil {
+		t.Fatal("wildcard resource must be rejected")
+	}
+	request.Resource.ID = "docs/a.md"
+	request.Operation = PermissionOperation("git.*")
+	if _, err := ResolvePermission(SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}, nil, request); err == nil {
+		t.Fatal("wildcard operation must be rejected")
+	}
+}
+
+func TestPermissionDecisionDoesNotDependOnRoleOrAdapter(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
+	request := AuthorizationRequest{
+		SessionID: "session-1", ProjectID: "project-1",
+		Resource: PermissionResource{Kind: "network_destination", ID: "api.example.test"},
+		Operation: PermissionNetworkRequest, At: now,
+	}
+	grant := PermissionGrant{
+		GrantID: "approval-network", SessionID: "session-1", ProjectID: "project-1",
+		Resource: request.Resource, Operation: request.Operation, ApprovedAt: now.Add(-time.Minute),
+	}
+	decision, err := ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || !decision.Allowed || strings.Contains(decision.Reason, "role") || strings.Contains(decision.Reason, "adapter") {
+		t.Fatalf("authorization should be independent of role/adapter: %#v %v", decision, err)
+	}
+}

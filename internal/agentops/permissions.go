@@ -1,0 +1,166 @@
+package agentops
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// PermissionOperation is a concrete action. Broad capability levels are not operations.
+type PermissionOperation string
+
+const (
+	PermissionFileRead       PermissionOperation = "file.read"
+	PermissionFileWrite      PermissionOperation = "file.write"
+	PermissionAssetRead      PermissionOperation = "asset.read"
+	PermissionAssetWrite     PermissionOperation = "asset.write"
+	PermissionKnowledgeRead  PermissionOperation = "knowledge.read"
+	PermissionKnowledgeWrite PermissionOperation = "knowledge.write"
+	PermissionToolInvoke     PermissionOperation = "tool.invoke"
+	PermissionNetworkRequest PermissionOperation = "network.request"
+	PermissionGitInspect     PermissionOperation = "git.inspect"
+	PermissionGitFetch       PermissionOperation = "git.fetch"
+	PermissionGitBranch      PermissionOperation = "git.branch.create"
+	PermissionGitCommit      PermissionOperation = "git.commit"
+	PermissionGitPush        PermissionOperation = "git.push"
+)
+
+type PermissionResource struct {
+	Kind string
+	ID   string
+}
+
+// PermissionGrant is an explicit approval for one operation on one exact resource
+// within one managed session and project. It is not inferred from role or adapter.
+type PermissionGrant struct {
+	GrantID    string
+	SessionID  string
+	ProjectID  string
+	Resource   PermissionResource
+	Operation  PermissionOperation
+	ApprovedAt time.Time
+	ExpiresAt  time.Time
+}
+
+type AuthorizationRequest struct {
+	SessionID string
+	ProjectID string
+	Resource  PermissionResource
+	Operation PermissionOperation
+	At        time.Time
+}
+
+type AuthorizationDecision struct {
+	Allowed      bool
+	Reason       string
+	GrantID      string
+	SessionID    string
+	ProjectID    string
+	Resource     PermissionResource
+	Operation    PermissionOperation
+	EvaluatedAt  time.Time
+}
+
+// ResolvePermission evaluates an exact, session-scoped grant set. An empty grant
+// set denies every operation. This pure resolver does not persist approvals or
+// enforce the decision at an OS, tool, repository or network boundary.
+func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, request AuthorizationRequest) (AuthorizationDecision, error) {
+	decision := AuthorizationDecision{
+		SessionID: request.SessionID, ProjectID: request.ProjectID,
+		Resource: request.Resource, Operation: request.Operation,
+		EvaluatedAt: request.At.UTC(),
+	}
+	deny := func(reason string) (AuthorizationDecision, error) {
+		decision.Allowed = false
+		decision.Reason = reason
+		return decision, nil
+	}
+	if session.SessionID == "" || session.ProjectID == "" ||
+		request.SessionID == "" || request.ProjectID == "" ||
+		request.SessionID != session.SessionID || request.ProjectID != session.ProjectID {
+		return deny("session_or_project_mismatch")
+	}
+	if !permissionSessionActive(session.State) {
+		return deny("session_not_active")
+	}
+	if request.At.IsZero() {
+		return AuthorizationDecision{}, errors.New("authorization evaluation timestamp is required")
+	}
+	if err := validatePermissionResource(request.Resource); err != nil {
+		return AuthorizationDecision{}, err
+	}
+	if !validPermissionOperation(request.Operation) {
+		return AuthorizationDecision{}, fmt.Errorf("unsupported permission operation %q", request.Operation)
+	}
+
+	seen := make(map[string]bool, len(grants))
+	for _, grant := range grants {
+		if strings.TrimSpace(grant.GrantID) == "" || grant.GrantID != strings.TrimSpace(grant.GrantID) ||
+			seen[grant.GrantID] {
+			return AuthorizationDecision{}, errors.New("permission grants require unique canonical grant IDs")
+		}
+		seen[grant.GrantID] = true
+		if grant.SessionID == "" || grant.ProjectID == "" || grant.ApprovedAt.IsZero() ||
+			!validPermissionOperation(grant.Operation) {
+			return AuthorizationDecision{}, fmt.Errorf("permission grant %q is incomplete", grant.GrantID)
+		}
+		if err := validatePermissionResource(grant.Resource); err != nil {
+			return AuthorizationDecision{}, fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
+		}
+		if !grant.ExpiresAt.IsZero() && !grant.ExpiresAt.After(grant.ApprovedAt) {
+			return AuthorizationDecision{}, fmt.Errorf("permission grant %q expires before or when it is approved", grant.GrantID)
+		}
+		if grant.SessionID != request.SessionID || grant.ProjectID != request.ProjectID ||
+			grant.Resource != request.Resource || grant.Operation != request.Operation {
+			continue
+		}
+		if request.At.Before(grant.ApprovedAt) {
+			continue
+		}
+		if !grant.ExpiresAt.IsZero() && !request.At.Before(grant.ExpiresAt) {
+			continue
+		}
+		decision.Allowed = true
+		decision.Reason = "exact_session_scoped_grant"
+		decision.GrantID = grant.GrantID
+		return decision, nil
+	}
+	return deny("no_matching_grant")
+}
+
+func permissionSessionActive(state SessionState) bool {
+	switch state {
+	case SessionRequested, SessionResolved, SessionPrepared, SessionRunning, SessionWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+func validatePermissionResource(resource PermissionResource) error {
+	if resource.Kind == "" || resource.ID == "" ||
+		strings.TrimSpace(resource.Kind) != resource.Kind ||
+		strings.TrimSpace(resource.ID) != resource.ID ||
+		resource.Kind == "*" || resource.ID == "*" {
+		return errors.New("permission resource requires an exact, canonical kind and ID; wildcards are not supported")
+	}
+	switch resource.Kind {
+	case "file", "asset", "knowledge_record", "tool", "network_destination", "git_repository", "project":
+		return nil
+	default:
+		return fmt.Errorf("unsupported permission resource kind %q", resource.Kind)
+	}
+}
+
+func validPermissionOperation(operation PermissionOperation) bool {
+	switch operation {
+	case PermissionFileRead, PermissionFileWrite, PermissionAssetRead, PermissionAssetWrite,
+		PermissionKnowledgeRead, PermissionKnowledgeWrite, PermissionToolInvoke,
+		PermissionNetworkRequest, PermissionGitInspect, PermissionGitFetch,
+		PermissionGitBranch, PermissionGitCommit, PermissionGitPush:
+		return true
+	default:
+		return false
+	}
+}

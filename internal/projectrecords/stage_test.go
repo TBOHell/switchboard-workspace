@@ -29,7 +29,7 @@ func TestStageUpdateCreatesSeparateVerifiedSubmission(t *testing.T) {
 	}
 	staging := privateDir(t, filepath.Join(t.TempDir(), "switchboard", "staging"))
 	request := StageRequest{
-		ProjectID: "project-1", TaskID: "task-1", ActorID: "human-1",
+		ProjectID: "project-1", TaskID: "task-1", ActorID: "human-1", AuthorityVersion: "git:commit-123",
 		Source:    SourceDeclaration{ID: source.ID, Kind: source.Kind, RootID: source.RootID, RelativePath: source.RelativePath, ExpectedVersion: source.Version, ExpectedDigest: source.Digest},
 		Candidate: []byte("proposed route\n"),
 		CreatedAt: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC),

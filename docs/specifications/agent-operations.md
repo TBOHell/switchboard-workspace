@@ -65,3 +65,10 @@ Staged updates bind a proposed candidate to an exact base content version/digest
 ## Project context provider
 
 The initial `internal/projectcontext` resolver loads one explicit source set through `LoadDeclared`, preserves declared instruction order, binds typed records, and validates handoff project/record identity. It emits a `ProjectSnapshot` for Entry Pack construction, but its declaration remains in-memory input rather than the canonical Project Manifest. A provider-supplied authority revision is distinct from the content digest read from the file; the resolver does not independently validate Git or asset authority state.
+
+
+## Session-scoped permission resolution
+
+The initial `internal/agentops` resolver uses default-deny authorization. A grant must exactly match a managed session, project, resource kind and resource ID, and operation. Wildcards are rejected. File, asset, knowledge, tool, network and Git operations are distinct; Git inspect, fetch, branch creation, commit and push are separately named. Terminal sessions are denied. Role, adapter and requested capability metadata do not participate in authorization.
+
+This is a pure domain decision function, not a security boundary by itself. Durable approvals, approver authentication, audit storage, expiry defaults, revocation, Gateway integration and enforcement at the relevant subsystem boundaries remain open.

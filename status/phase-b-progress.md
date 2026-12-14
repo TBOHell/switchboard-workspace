@@ -118,3 +118,18 @@ Initial internal domain types added in `internal/agentops/runtime_contract.go`:
 - Checkpoint event cursor must match the last accepted event sequence.
 
 **Verification status:** adapter/session envelope and tests are committed; integrated CI is pending. Transport serialization, Unix IPC, provider process launch, capability request schema, permission grants, checkpoint persistence and sandbox enforcement remain unimplemented.
+
+
+## M1.4 — Session-scoped permission resolver
+
+Owner approval recorded 2026-12-14 for a default-deny model: grants are scoped to a specific managed session, project/resource target and operation. Writes, Git mutations and network access require explicit operation-level authorization. Roles, adapters and requested capability levels do not grant authority.
+
+Initial pure resolver added in `internal/agentops/permissions.go`:
+- Empty grant sets deny; exact session/project/resource/operation match is required.
+- Wildcard resource IDs and operation patterns are rejected.
+- Session terminal states deny authorization; future and expired grants do not match.
+- Duplicate or malformed grants fail closed.
+- File, asset, knowledge, tool, network and Git operations are separate; Git inspect/fetch/branch/commit/push are distinct operations.
+- The decision returns allow/deny, reason, matched grant ID and evaluated scope/time.
+
+**Boundary:** this resolver does not persist approvals, authenticate approvers, create an audit log, launch or sandbox agents, or enforce decisions. Expiry defaults, revocation, approval reuse, precise operation/resource taxonomy, Gateway coupling and enforcement integrations remain provisional/open. See [M1.4 implementation notes](../docs/implementation/milestones/M1.4-permission-resolver.md) and [Agent Operations specification](../docs/specifications/agent-operations.md).

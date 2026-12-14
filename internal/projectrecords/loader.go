@@ -345,7 +345,7 @@ func validateExpectedVersion(version, digest string) error {
 
 func validRecordKind(kind string) bool {
 	switch kind {
-	case "instruction", "start_card", "decision", "open_question", "route", "handoff", "checkpoint":
+	case "instruction", "start_card", "decision", "open_question", "route", "handoff", "checkpoint", "task_context":
 		return true
 	default:
 		return false
