@@ -5,7 +5,7 @@ Switchboard is a local-first environment for working with projects, files, knowl
 This repository is the single active home for the complete Switchboard project: product definition, architecture, specifications, decisions, tests, documentation, and implementation.
 
 ## Current phase
-**Phase A — Complete specification.** Phase B implementation begins only after the specification has been reviewed and approved.
+**Phase A — Consolidated specification draft in owner review.** Phase B implementation begins only after the specification has been reviewed and approved.
 
 ## Start here
 - [Product definition](docs/vision/product-definition.md)
@@ -19,6 +19,7 @@ This repository is the single active home for the complete Switchboard project: 
 - [Decision register](status/decision-register.md)
 - [Proposed decisions](decisions/proposed/README.md)
 - [Current Phase A progress](status/phase-a-progress.md)
+- [Phase A owner review and decisions](docs/implementation/phase-a-owner-review.md)
 
 ## Working rules
 - This is the only active Switchboard repository.

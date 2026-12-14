@@ -1,62 +1,1177 @@
 {
-  "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "$id":"https://switchboard.local/schemas/knowledge-api-response-0.1.schema.json",
-  "title":"Switchboard Knowledge API Response",
-  "description":"Draft operation-aware response envelope. A result is returned only for successful/accepted operations; errors use the structured error object.",
-  "type":"object",
-  "additionalProperties":false,
-  "required":["schema_version","request_id","operation","status"],
-  "properties":{
-    "schema_version":{"const":"0.1"},
-    "request_id":{"type":"string"},
-    "operation_id":{"type":"string"},
-    "operation":{"enum":["source.register","source.inspect","source.excerpt","search.query","record.get","record.propose","record.verify","decision.propose","decision.accept","source.mark_stale","source.lifecycle","provenance.trace"]},
-    "status":{"enum":["success","accepted","denied","conflict","invalid","not_found","unavailable","busy","stale","partial","failed","interrupted"]},
-    "result":{"type":"object"},
-    "error":{"$ref":"#/$defs/error"},
-    "freshness_state":{"enum":["current","stale","missing","inaccessible","unavailable","not_applicable"]},
-    "provenance_refs":{"type":"array","items":{"type":"string"}},
-    "audit_event_ref":{"type":"string"},
-    "next_cursor":{"type":"string"}
-  },
-  "allOf":[
-    {"if":{"properties":{"operation":{"const":"source.register"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/sourceRegisterResult"}}}},
-    {"if":{"properties":{"operation":{"const":"source.inspect"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/sourceInspectResult"}}}},
-    {"if":{"properties":{"operation":{"const":"source.excerpt"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/sourceExcerptResult"}}}},
-    {"if":{"properties":{"operation":{"const":"search.query"},"status":{"enum":["success","accepted","partial"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/searchResult"}}}},
-    {"if":{"properties":{"operation":{"const":"record.get"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/recordGetResult"}}}},
-    {"if":{"properties":{"operation":{"const":"record.propose"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/proposalResult"}}}},
-    {"if":{"properties":{"operation":{"const":"record.verify"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/verificationResult"}}}},
-    {"if":{"properties":{"operation":{"const":"decision.propose"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/proposalResult"}}}},
-    {"if":{"properties":{"operation":{"const":"decision.accept"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/decisionResult"}}}},
-    {"if":{"properties":{"operation":{"const":"source.mark_stale"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/staleResult"}}}},
-    {"if":{"properties":{"operation":{"const":"source.lifecycle"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/lifecycleResult"}}}},
-    {"if":{"properties":{"operation":{"const":"provenance.trace"},"status":{"enum":["success","accepted"]}},"required":["operation","status"]},"then":{"required":["result"],"properties":{"result":{"$ref":"#/$defs/provenanceResult"}}}},
-    {"if":{"properties":{"status":{"enum":["denied","conflict","invalid","not_found","unavailable","busy","stale","failed","interrupted"]}},"required":["status"]},"then":{"required":["error"]}}
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://switchboard.local/schemas/knowledge-api-response-0.1.schema.json",
+  "title": "Switchboard Knowledge API Response",
+  "description": "Draft operation-aware response envelope. A result is returned only for successful/accepted operations; errors use the structured error object.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "operation",
+    "status"
   ],
-  "$defs":{
-    "error":{"type":"object","additionalProperties":false,"required":["schema_version","request_id","error_code","error_class","message","retryable"],"properties":{
-      "schema_version":{"const":"0.1"},
-      "request_id":{"type":"string"},
-      "operation_id":{"type":["string","null"]},
-      "error_code":{"type":"string"},
-      "error_class":{"enum":["denied","conflict","invalid","not_found","unavailable","busy","stale","partial","failed","interrupted"]},
-      "message":{"type":"string"},
-      "retryable":{"type":"boolean"},
-      "target_ref":{"type":["string","null"]},
-      "correlation_id":{"type":["string","null"]},
-      "remediation_hint":{"type":["string","null"]}
-    }},
-    "sourceRegisterResult":{"type":"object","additionalProperties":false,"required":["source_id","source_version_id","created"],"properties":{"source_id":{"type":"string"},"source_version_id":{"type":"string"},"created":{"type":"boolean"},"existing_source":{"type":"boolean"}}},
-    "sourceInspectResult":{"type":"object","additionalProperties":false,"required":["source_id","versions","lifecycle_state"],"properties":{"source_id":{"type":"string"},"versions":{"type":"array","items":{"type":"object","required":["source_version_id","version_key","freshness_state"],"properties":{"source_version_id":{"type":"string"},"version_key":{"type":"string"},"content_digest":{"type":"string"},"freshness_state":{"enum":["current","stale","missing","inaccessible","unavailable","unknown"]}},"additionalProperties":false}},"lifecycle_state":{"type":"string"}}},
-    "sourceExcerptResult":{"type":"object","additionalProperties":false,"required":["source_id","source_version_id","locator","text","truncated"],"properties":{"source_id":{"type":"string"},"source_version_id":{"type":"string"},"locator":{"type":"string"},"text":{"type":"string"},"truncated":{"type":"boolean"}}},
-    "searchResult":{"type":"object","additionalProperties":false,"required":["hits","total"],"properties":{"hits":{"type":"array","items":{"type":"object","required":["item_id","item_kind","state","text","evidence","freshness_state"],"properties":{"item_id":{"type":"string"},"item_kind":{"type":"string"},"state":{"enum":["Extracted","Proposed","Verified","Decided"]},"text":{"type":"string"},"confidence":{"type":["number","null"],"minimum":0,"maximum":1},"evidence":{"type":"array","items":{"type":"object","required":["source_id","source_version_id","locator"],"properties":{"source_id":{"type":"string"},"source_version_id":{"type":"string"},"locator":{"type":"string"}},"additionalProperties":false}},"freshness_state":{"enum":["current","stale","missing","inaccessible","unavailable","unknown"]},"score":{"type":"number"}},"additionalProperties":false}},"total":{"type":"integer","minimum":0}}},
-    "recordGetResult":{"type":"object","additionalProperties":false,"required":["item"],"properties":{"item":{"type":"object"},"evidence":{"type":"array","items":{"type":"object"}}}},
-    "proposalResult":{"type":"object","additionalProperties":false,"required":["item_id","state","created"],"properties":{"item_id":{"type":"string"},"state":{"const":"Proposed"},"created":{"type":"boolean"}}},
-    "verificationResult":{"type":"object","additionalProperties":false,"required":["item_id","state","verification_ref"],"properties":{"item_id":{"type":"string"},"state":{"const":"Verified"},"verification_ref":{"type":"string"}}},
-    "decisionResult":{"type":"object","additionalProperties":false,"required":["decision_id","item_id","state","decision_record_ref"],"properties":{"decision_id":{"type":"string"},"item_id":{"type":"string"},"state":{"const":"Decided"},"decision_record_ref":{"type":"string"}}},
-    "staleResult":{"type":"object","additionalProperties":false,"required":["source_id","source_version_id","freshness_state"],"properties":{"source_id":{"type":"string"},"source_version_id":{"type":"string"},"freshness_state":{"const":"stale"}}},
-    "lifecycleResult":{"type":"object","additionalProperties":false,"required":["source_id","event_id","lifecycle_state"],"properties":{"source_id":{"type":"string"},"event_id":{"type":"string"},"lifecycle_state":{"type":"string"}}},
-    "provenanceResult":{"type":"object","additionalProperties":false,"required":["target_ref","nodes","edges"],"properties":{"target_ref":{"type":"string"},"nodes":{"type":"array","items":{"type":"object"}},"edges":{"type":"array","items":{"type":"object"}}}}
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "operation_id": {
+      "type": "string"
+    },
+    "operation": {
+      "enum": [
+        "source.register",
+        "source.inspect",
+        "source.excerpt",
+        "search.query",
+        "record.get",
+        "record.propose",
+        "record.verify",
+        "decision.propose",
+        "decision.accept",
+        "source.mark_stale",
+        "source.lifecycle",
+        "provenance.trace"
+      ]
+    },
+    "status": {
+      "enum": [
+        "success",
+        "accepted",
+        "denied",
+        "conflict",
+        "invalid",
+        "not_found",
+        "unavailable",
+        "busy",
+        "stale",
+        "partial",
+        "failed",
+        "interrupted"
+      ]
+    },
+    "result": {
+      "type": "object"
+    },
+    "error": {
+      "$ref": "#/$defs/error"
+    },
+    "freshness_state": {
+      "enum": [
+        "current",
+        "stale",
+        "missing",
+        "inaccessible",
+        "unavailable",
+        "not_applicable"
+      ]
+    },
+    "provenance_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "audit_event_ref": {
+      "type": "string"
+    },
+    "next_cursor": {
+      "type": "string"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "source.register"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/sourceRegisterResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "source.inspect"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/sourceInspectResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "source.excerpt"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/sourceExcerptResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "search.query"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted",
+              "partial"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/searchResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "record.get"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/recordGetResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "record.propose"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/proposalResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "record.verify"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/verificationResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "decision.propose"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/proposalResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "decision.accept"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/decisionResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "source.mark_stale"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/staleResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "source.lifecycle"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/lifecycleResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "provenance.trace"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "accepted"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/provenanceResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "denied",
+              "conflict",
+              "invalid",
+              "not_found",
+              "unavailable",
+              "busy",
+              "stale",
+              "failed",
+              "interrupted"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "error"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "partial"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "result",
+          "warnings"
+        ],
+        "properties": {
+          "warnings": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "request_id",
+        "error_code",
+        "error_class",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "operation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error_class": {
+          "enum": [
+            "denied",
+            "conflict",
+            "invalid",
+            "not_found",
+            "unavailable",
+            "busy",
+            "stale",
+            "partial",
+            "failed",
+            "interrupted"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "target_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "correlation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "remediation_hint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "sourceRegisterResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_version_id",
+        "created"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "source_version_id": {
+          "type": "string"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "existing_source": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sourceInspectResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "versions",
+        "lifecycle_state"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source_version_id",
+              "version_key",
+              "freshness_state"
+            ],
+            "properties": {
+              "source_version_id": {
+                "type": "string"
+              },
+              "version_key": {
+                "type": "string"
+              },
+              "content_digest": {
+                "type": "string"
+              },
+              "freshness_state": {
+                "enum": [
+                  "current",
+                  "stale",
+                  "missing",
+                  "inaccessible",
+                  "unavailable",
+                  "unknown"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "lifecycle_state": {
+          "type": "string"
+        }
+      }
+    },
+    "sourceExcerptResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_version_id",
+        "locator",
+        "text",
+        "truncated"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "source_version_id": {
+          "type": "string"
+        },
+        "locator": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "searchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hits",
+        "total"
+      ],
+      "properties": {
+        "hits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item_id",
+              "item_kind",
+              "state",
+              "text",
+              "evidence",
+              "freshness_state"
+            ],
+            "properties": {
+              "item_id": {
+                "type": "string"
+              },
+              "item_kind": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "Extracted",
+                  "Proposed",
+                  "Verified",
+                  "Decided"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "source_id",
+                    "source_version_id",
+                    "locator"
+                  ],
+                  "properties": {
+                    "source_id": {
+                      "type": "string"
+                    },
+                    "source_version_id": {
+                      "type": "string"
+                    },
+                    "locator": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "freshness_state": {
+                "enum": [
+                  "current",
+                  "stale",
+                  "missing",
+                  "inaccessible",
+                  "unavailable",
+                  "unknown"
+                ]
+              },
+              "score": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "recordGetResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item",
+        "evidence"
+      ],
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/knowledgeItem"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidenceItem"
+          }
+        },
+        "freshness_state": {
+          "enum": [
+            "current",
+            "stale",
+            "missing",
+            "inaccessible",
+            "unavailable",
+            "unknown"
+          ]
+        },
+        "state_history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from_state",
+              "to_state",
+              "occurred_at",
+              "actor_ref"
+            ],
+            "properties": {
+              "from_state": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to_state": {
+                "type": "string"
+              },
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "actor_ref": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "evidence_ref": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "proposalResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "state",
+        "created"
+      ],
+      "properties": {
+        "item_id": {
+          "type": "string"
+        },
+        "state": {
+          "const": "Proposed"
+        },
+        "created": {
+          "type": "boolean"
+        }
+      }
+    },
+    "verificationResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "state",
+        "verification_ref"
+      ],
+      "properties": {
+        "item_id": {
+          "type": "string"
+        },
+        "state": {
+          "const": "Verified"
+        },
+        "verification_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "decisionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision_id",
+        "item_id",
+        "state",
+        "decision_record_ref"
+      ],
+      "properties": {
+        "decision_id": {
+          "type": "string"
+        },
+        "item_id": {
+          "type": "string"
+        },
+        "state": {
+          "const": "Decided"
+        },
+        "decision_record_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "staleResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_version_id",
+        "freshness_state"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "source_version_id": {
+          "type": "string"
+        },
+        "freshness_state": {
+          "const": "stale"
+        }
+      }
+    },
+    "lifecycleResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "event_id",
+        "lifecycle_state"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "event_id": {
+          "type": "string"
+        },
+        "lifecycle_state": {
+          "type": "string"
+        }
+      }
+    },
+    "provenanceResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_ref",
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "target_ref": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/provenanceNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/provenanceEdge"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "knowledgeItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "item_kind",
+        "state",
+        "statement",
+        "created_at",
+        "created_by"
+      ],
+      "properties": {
+        "item_id": {
+          "type": "string"
+        },
+        "item_kind": {
+          "enum": [
+            "claim",
+            "interpretation",
+            "relationship",
+            "extraction",
+            "decision_proposal"
+          ]
+        },
+        "state": {
+          "enum": [
+            "Extracted",
+            "Proposed",
+            "Verified",
+            "Decided"
+          ]
+        },
+        "statement": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "confidence_method": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "supersedes_item_id": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "evidenceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_version_id",
+        "locator",
+        "evidence_role",
+        "independence_group"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "source_version_id": {
+          "type": "string"
+        },
+        "locator": {
+          "type": "string"
+        },
+        "evidence_role": {
+          "enum": [
+            "supporting",
+            "counter",
+            "context"
+          ]
+        },
+        "independence_group": {
+          "type": "string"
+        },
+        "extraction_run_id": {
+          "type": "string"
+        },
+        "excerpt_ref": {
+          "type": "string"
+        },
+        "content_digest": {
+          "type": "string"
+        },
+        "source_freshness": {
+          "enum": [
+            "current",
+            "stale",
+            "missing",
+            "inaccessible",
+            "unavailable",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "provenanceNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_ref",
+        "node_kind",
+        "label"
+      ],
+      "properties": {
+        "node_ref": {
+          "type": "string"
+        },
+        "node_kind": {
+          "enum": [
+            "source",
+            "source_version",
+            "extraction_run",
+            "knowledge_item",
+            "decision",
+            "conversation_message",
+            "agent_artifact",
+            "submission",
+            "processor"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "freshness_state": {
+          "type": "string"
+        },
+        "content_digest": {
+          "type": "string"
+        },
+        "locator": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "provenanceEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_ref",
+        "to_ref",
+        "relationship"
+      ],
+      "properties": {
+        "from_ref": {
+          "type": "string"
+        },
+        "to_ref": {
+          "type": "string"
+        },
+        "relationship": {
+          "enum": [
+            "derived_from",
+            "supports",
+            "counters",
+            "produced_by",
+            "supersedes",
+            "decided_from",
+            "includes",
+            "reviewed_by",
+            "published_as"
+          ]
+        },
+        "locator": {
+          "type": "string"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
   }
 }

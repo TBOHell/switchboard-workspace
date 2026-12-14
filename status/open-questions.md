@@ -1,39 +1,39 @@
 # Open questions and evidence gates
 
-This file tracks unresolved choices only. Accepted direction is summarized in `status/decision-register.md`; technical detail is in linked specifications. “Drafted” means documented for review, not approved.
+This file tracks unresolved owner choices and evidence-dependent work only. Accepted direction is in the decision register. Detailed recommendations are in linked specifications and proposed ADRs. A draft contract is not an approved implementation contract.
 
-## Phase A owner review
-1. **Project manifest serialization and filename** — JSON recommendation is proposed in ADR-0018; decide canonical serialization, filename/location, companion human-readable files and compatibility policy.
-2. **Knowledge API contract** — request/response envelopes and operation-specific argument/result schemas drafted; finalize remaining result shapes (especially generic record/provenance payloads), local transport, authentication/authorization context and versioning.
-3. **Agent adapter protocol** — event-specific payload schemas drafted; finalize wire encoding, streaming/backpressure, cancellation latency, artifact transfer/replay and compatibility rules.
-4. **Permission policy syntax** — dimensions/evaluation and approval schema drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
-5. **Research Package schema** — source-version-level evidence locators are required; finalize source identity/deduplication rules and package versioning.
-6. **Agent Director manifest/publication** — manifest and workflow drafted; choose distribution mechanism(s), access model, revocation limits and publication approval flow.
-7. **Staging lifecycle** — state machine and approval binding drafted; finalize artifact storage, validators, partial acceptance, rejection retention and apply recovery.
-8. **Conversation data lifecycle** — ADR-0021 proposes managed-session capture and deletion behavior; owner must approve capture gaps, retention classes, deletion effects, backup expiry and unsupported-claim handling before M6.
-9. **Relational schema** — logical table map drafted; finalize ID encoding, timestamp representation, normalized schema, content store and migration policy before M3.
-10. **Backup policy** — ADR-0022 proposes local-first coverage; select destinations, cadence, retention, encryption/key ownership, RPO/RTO and required coverage before destructive workflows.
-11. **Asset boundary and revision model** — model drafted; decide multi-file project boundaries, stable-save app rules, large binary snapshot retention and asset deletion behavior.
-12. **Repository Manager command/API surface** — semantics drafted; finalize command names, exact Git operation allowlist, worktree path policy and per-operation approvals.
-13. **Audit retention** — event model/schema drafted; choose retention/rotation and integrity-evidence requirements.
-14. **Processor/tool compatibility** — processor and Tool Chest contracts drafted; finalize package trust/signature, update verification, rollback and compatibility rules.
-15. **Sandbox backend** — ADR-0023 proposes evaluating rootless Podman first and Bubblewrap second; select only after G1 target-machine evidence.
-16. **SQLite driver/durability** — ADR-0019/0020 propose the benchmark shortlist and WAL/FULL baseline; final choice requires target hardware/filesystem tests.
-17. **Remote agent isolation language** — ADR-0024 clarifies that local adapters/tools can be sandboxed but remote inference cannot be enclosed by a local container; approve wording and assurance labels before managed cloud adapters.
+## Owner decisions
+
+1. **Project manifest — ADR-0018.** Approve strict JSON and the candidate registry path at projects/<project-id>/project.json, or revise the format/location. Human instructions and project records remain at declared source locations.
+2. **SQLite durability — ADR-0020.** Approve WAL + one coordinated writer + bounded readers + FULL synchronous durability as the initial authoritative-data baseline, subject to target testing.
+3. **Conversation lifecycle — ADR-0021.** Approve visible managed-session capture by default, explicit import for external conversations, and the proposed deletion-impact/lineage/backup-expiry behavior.
+4. **Backup policy — ADR-0022.** Choose destination(s), cadence, retention, encryption/key ownership, coverage, recovery point objective and recovery time objective. Cloud backup remains disabled by default.
+5. **Sandbox evaluation — ADR-0023.** Approve evaluation order (rootless Podman, then Bubblewrap); do not select a backend before G1 evidence.
+6. **Remote-provider boundary — ADR-0024.** Approve the assurance language: remote inference is outside local OS sandbox; local connector, workspace, tools, credentials and egress are locally mediated and reported separately.
+7. **Draft 0.1 interface baseline.** Review local Unix-socket/NDJSON transport, typed permission targets, event delivery/backpressure and the proposed CLI command map.
 
 ## Evidence-dependent technical choices
-- **SQLite driver/profile:** benchmark mattn/go-sqlite3 and modernc.org/sqlite first on target workloads; ncruces is a secondary portability candidate. Verify FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution.
-- **SQLite durability tuning:** measure WAL suitability, FULL/NORMAL trade-off, busy timeout, checkpoint policy and crash recovery on target storage.
-- **Sandbox backend:** G1 tests rootless Podman and Bubblewrap on target hardware; VM backend only if required by risk/compatibility.
-- **Native app isolation:** measure each installed application/version and launch packaging method.
-- **Hardware profile:** index, FTS5, scan, conversion, multi-agent and local-model workloads.
-- **GUI toolkit:** defer to M7.
-- **Large binary retention:** preserve revision metadata; decide snapshots after size/backup measurements.
-- **Local model:** include only if capability/performance is practical.
-- **Git credential broker:** choose host integration without reusable credentials in agent environments.
-- **External research:** choose browser/search adapters only after data-egress and Gateway contracts are defined.
 
-## Owner approvals still required
-Approve final interface schemas, conversation lifecycle, backup policy, multi-file asset boundaries, external publication destinations/recipients, project manifest serialization and any proposed relaxation of sandbox/network defaults.
+- **SQLite driver:** benchmark mattn/go-sqlite3 and modernc.org/sqlite on the actual target Linux machine. ncruces remains a fallback candidate only if a portability requirement arises. Driver selection requires FTS5, integrity, concurrency, crash/restore, build and performance evidence.
+- **SQLite tuning:** measure FULL/NORMAL trade-off, busy handling, WAL growth/checkpoints, filesystem locking and restore on target storage. Do not place WAL databases on network filesystems.
+- **Sandbox backend:** G1 tests rootless Podman and Bubblewrap on target OS/kernel/hardware. A VM alternative is considered only if risks remain uncontained.
+- **Native application isolation:** test each actual application version and launch packaging separately; record filesystem/process/network/credential/resource enforcement.
+- **Hardware profile:** benchmark source scanning, FTS5 indexing/query, package capture, conversion, concurrent agents and local model workloads.
+- **Large-binary history:** decide which source revisions are snapshotted/backed up after storage and restore-cost measurements.
+- **GUI toolkit:** defer to M7; compare Linux integration, accessibility, native launch/file dialogs, packaging and maintenance.
 
-Do not block M0/M1 specification on GUI toolkit or local model preference.
+## Contract details to close before Phase B
+
+- **Research Package compatibility:** finalize package versioning, source identity/deduplication and import compatibility.
+- **Agent Director targets:** choose distribution mechanism, audience/access control, retention and revocation expectations. Remote publication and remote submissions use Gateway after G2/G3.
+- **Staging:** finalize validators and apply-handler contracts for each artifact type, partial acceptance, rejected-artifact retention and interrupted apply recovery.
+- **Relational schema:** convert the proposed table map into migration-ready DDL; decide ID encoding, timestamp representation, content-store layout, constraints and migration recovery.
+- **Repository Manager:** finalize exact CLI/API names, worktree paths, credential brokerage and operation-specific approvals.
+- **Permission policy:** finalize inheritance edge cases, approval UX, selector scopes for shared/multi-file assets, single-use/reusable approval limits and revocation behavior.
+- **Tool package trust:** select signature envelope/trust-root management, key rotation/revocation and update verification. Digests are mandatory; signature validity does not mean code is safe.
+- **Audit:** select retention, rotation, integrity evidence and privacy/redaction requirements.
+- **Asset applications:** define package membership/save-completion profiles for actual CAD/design applications. A package cannot be complete without a stable member snapshot.
+- **Conversation retention:** choose periods and backup expiry only after reviewing the deletion impact model.
+
+## Phase A exit gate
+Do not begin product implementation until the proposed decisions are resolved or explicitly left open with safe constraints, the cross-document review and CI pass on the reviewed commit, target test plans are assigned, and the owner explicitly authorizes Phase B.

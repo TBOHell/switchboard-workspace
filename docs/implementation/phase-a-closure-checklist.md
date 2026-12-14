@@ -5,14 +5,14 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 ## Required artifacts
 - [ ] Product definition and requirements with traceability.
 - [ ] Logical architecture, process topology, component boundaries and deployment profiles.
-- [ ] Project authority, home layout and project manifest schema.
+- [ ] Project authority, home layout and project manifest schema (JSON/path still requires owner approval).
 - [ ] Project records, start-card freshness, routes, decisions and handoff contracts.
 - [ ] Complete subsystem specifications and cross-component workflows.
 - [ ] Repository Manager operation contract and Git safety tests.
-- [ ] Library/Asset Registry identity, revision, location and deletion contract.
+- [ ] Library/Asset Registry identity, revision, location, multi-file package and deletion contract.
 - [ ] Knowledge Engine processor, retrieval, SQLite and relational data contracts.
-- [ ] Project entry/context and agent session lifecycle contracts.
-- [ ] Agent adapter protocol, capability manifest and conformance fixtures.
+- [ ] Project entry/context, local API wire protocol and agent session lifecycle contracts.
+- [ ] Agent adapter protocol, capability manifest, wire transport and conformance fixtures.
 - [ ] Permission policy schema, precedence, approval binding and enforcement semantics.
 - [ ] Research Package schema with exact source-version evidence locators and Researcher workflow.
 - [ ] Agent Director projection manifest, publication and submission protocol.
@@ -29,6 +29,8 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] All accepted ADRs reconciled; all proposed ADRs explicitly accepted, rejected or left open with owner.
 - [ ] Cross-document consistency review.
 - [ ] Explicit owner approval to begin Phase B.
+
+See the [Phase A owner review sheet](phase-a-owner-review.md) for the specific remaining decisions and evidence gates.
 
 ## Review gates
 1. No contradictory authority, Git, asset, agent, sandbox or network descriptions.

@@ -1,0 +1,20 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-partial-search",
+  "operation": "search.query",
+  "status": "partial",
+  "result": {
+    "hits": [],
+    "total": 0
+  },
+  "warnings": [
+    {
+      "code": "SOURCE_UNAVAILABLE",
+      "message": "One source could not be searched.",
+      "source_ref": "fixture-source-2",
+      "retryable": true
+    }
+  ],
+  "freshness_state": "partial",
+  "audit_event_ref": "fixture-audit-3"
+}

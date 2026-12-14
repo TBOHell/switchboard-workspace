@@ -47,6 +47,8 @@ Working-tree state is provisional and identified by worktree/path plus observed 
 ## 7. Multi-file assets
 Some design projects are directory/package assets with multiple dependent files. The manifest must declare the asset boundary and membership rules. A revision snapshot is complete only when the application-specific save boundary is satisfied. If consistency cannot be established, record an incomplete observation, not a completed revision.
 
+The member manifest schema candidate is in the asset-package-revision schema. See the [multi-file asset model](multi-file-asset-model.md) for package snapshot rules.
+
 ## 8. Retention and deletion
 Removing a project association does not delete an asset. Removing a location does not delete an asset. Asset deletion is a separate owner-authorized lifecycle operation with impact preview, dependent-knowledge handling, backup disclosure and tombstone/history policy. Original deletion is a separate explicit operation and never implied by catalog deletion.
 

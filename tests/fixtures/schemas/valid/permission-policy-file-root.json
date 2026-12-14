@@ -1,0 +1,29 @@
+{
+  "schema_version": "0.1",
+  "policy_id": "fixture-file-policy",
+  "version": 1,
+  "default": "deny",
+  "inheritance_mode": "restrictive_intersection",
+  "rules": [
+    {
+      "rule_id": "fixture-project-read",
+      "subject": {
+        "kind": "session",
+        "id": "fixture-session"
+      },
+      "dimension": "file",
+      "target": {
+        "kind": "path_root",
+        "root_id": "fixture-root",
+        "relative_path": "designs",
+        "scope": "subtree"
+      },
+      "operations": [
+        "read"
+      ],
+      "effect": "allow",
+      "requires_approval": false,
+      "enforcement_requirement": "required"
+    }
+  ]
+}

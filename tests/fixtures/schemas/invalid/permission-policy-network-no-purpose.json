@@ -12,7 +12,12 @@
         "id": "fixture-session"
       },
       "dimension": "network",
-      "target": "https://search.example:443",
+      "target": {
+        "kind": "network",
+        "scheme": "https",
+        "hostname": "search.example",
+        "port": 443
+      },
       "operations": [
         "GET"
       ],

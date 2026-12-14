@@ -5,6 +5,9 @@
 ## Threat
 A local untrusted process, compromised tool, managed agent, or another user/process may attempt to impersonate a client, reuse a session endpoint, enumerate projects, or invoke operations beyond its grants.
 
+## Recommended Linux-first transport
+Use Unix domain sockets with a private user-owned runtime directory. Application/CLI clients use the Core endpoint; sandboxes receive only a session-scoped broker endpoint. The wire format candidate is NDJSON over AF_UNIX stream sockets; see [Local API wire protocol](../interfaces/local-api-wire-protocol.md). TCP listeners are disabled by default.
+
 ## Required controls
 - Bind local API to a local-only IPC mechanism by default.
 - Restrict endpoint filesystem permissions and validate peer identity where OS supports it.

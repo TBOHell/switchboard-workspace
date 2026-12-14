@@ -20,4 +20,5 @@
 - Watcher restart/sleep/wake does not lose changes.
 - Mid-read mutation is rejected.
 - Multi-file packages are not marked complete without a stable snapshot boundary.
+- Member addition/removal/mutation during capture is detected and does not replace the prior complete revision.
 - Monitoring/understanding does not alter originals.

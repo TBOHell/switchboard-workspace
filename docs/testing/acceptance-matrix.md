@@ -14,7 +14,7 @@
 | Git concurrency | M1/M6 | Separate worktrees; external operation lock detected |
 | Asset identity | M2 | Copy/move/replace/revert/missing/ambiguous drills |
 | Shared asset association | M2 | One canonical asset referenced by multiple projects |
-| Asset capture | M2/M4 | Mid-read mutation rejected; stable revision idempotent |
+| Asset capture | M2/M4 | Mid-read mutation rejected; stable revision idempotent; package membership and required-member consistency checked |
 | Knowledge provenance | M3 | Recall identifies exact source/version/locator |
 | Processor isolation | M3/G1 | Hostile parser input contained; no source writes/network |
 | FTS5/rebuild | M3 | Repeatable source-linked search and rebuild results |

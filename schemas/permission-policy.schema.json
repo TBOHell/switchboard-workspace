@@ -1,21 +1,768 @@
 {
-  "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "$id":"https://switchboard.local/schemas/permission-policy-0.1.schema.json",
-  "title":"Switchboard Permission Policy",
-  "description":"Proposed policy schema. Missing grants deny; exact selector language remains under review.",
-  "type":"object",
-  "additionalProperties":false,
-  "required":["schema_version","policy_id","version","default","rules","inheritance_mode"],
-  "properties":{
-    "schema_version":{"const":"0.1"},
-    "policy_id":{"type":"string","minLength":1},
-    "version":{"type":"integer","minimum":1},
-    "default":{"const":"deny"},
-    "rules":{"type":"array","items":{"type":"object","required":["rule_id","subject","dimension","target","operations","effect"],"properties":{"rule_id":{"type":"string","minLength":1},"subject":{"type":"object","required":["kind","id"],"properties":{"kind":{"enum":["project","role","adapter","session","tool","human"]},"id":{"type":"string","minLength":1}},"additionalProperties":false},"dimension":{"enum":["file","tool","network","repository","resource","knowledge","publication"]},"target":{"type":"string","minLength":1},"operations":{"type":"array","items":{"type":"string"},"minItems":1},"effect":{"enum":["allow","deny"]},"purpose":{"type":"string"},"data_classes":{"type":"array","items":{"type":"string"},"minItems":1},"expires_at":{"type":["string","null"],"format":"date-time"},"requires_approval":{"type":"boolean"},"enforcement_requirement":{"enum":["required","best_effort","declared_only"]}},"additionalProperties":false}},
-    "inheritance_mode":{"const":"restrictive_intersection"}
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://switchboard.local/schemas/permission-policy-0.1.schema.json",
+  "title": "Switchboard Permission Policy",
+  "description": "Proposed policy schema. Missing grants deny; exact selector language remains under review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "policy_id",
+    "version",
+    "default",
+    "rules",
+    "inheritance_mode"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "policy_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "default": {
+      "const": "deny"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule_id",
+          "subject",
+          "dimension",
+          "target",
+          "operations",
+          "effect"
+        ],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subject": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "project",
+                  "role",
+                  "adapter",
+                  "session",
+                  "tool",
+                  "human"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "dimension": {
+            "enum": [
+              "file",
+              "tool",
+              "network",
+              "repository",
+              "resource",
+              "knowledge",
+              "publication"
+            ]
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "project_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "project"
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "repository_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "repository"
+                  },
+                  "repository_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "repository_id",
+                  "remote",
+                  "ref"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "git_ref"
+                  },
+                  "repository_id": {
+                    "type": "string"
+                  },
+                  "remote": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "asset_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "asset"
+                  },
+                  "asset_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "asset_id",
+                  "location_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "asset_location"
+                  },
+                  "asset_id": {
+                    "type": "string"
+                  },
+                  "location_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "root_id",
+                  "relative_path",
+                  "scope"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "path_root"
+                  },
+                  "root_id": {
+                    "type": "string"
+                  },
+                  "relative_path": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "enum": [
+                      "exact",
+                      "subtree"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "tool_id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "tool"
+                  },
+                  "tool_id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "tool_id",
+                  "version",
+                  "capability_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "capability"
+                  },
+                  "tool_id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "capability_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "scheme",
+                  "hostname",
+                  "port"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "network"
+                  },
+                  "scheme": {
+                    "enum": [
+                      "http",
+                      "https",
+                      "ssh",
+                      "git",
+                      "git+ssh"
+                    ]
+                  },
+                  "hostname": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9.-]+$"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "resource_kind",
+                  "limit",
+                  "unit"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "resource"
+                  },
+                  "resource_kind": {
+                    "enum": [
+                      "cpu_millis",
+                      "memory_bytes",
+                      "storage_bytes",
+                      "process_count",
+                      "wall_time_ms",
+                      "concurrency",
+                      "rate_per_minute"
+                    ]
+                  },
+                  "limit": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "project_id",
+                  "scope"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "knowledge"
+                  },
+                  "project_id": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "enum": [
+                      "project",
+                      "source",
+                      "item"
+                    ]
+                  },
+                  "source_id": {
+                    "type": "string"
+                  },
+                  "item_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "target_id",
+                  "audience"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "publication"
+                  },
+                  "target_id": {
+                    "type": "string"
+                  },
+                  "audience": {
+                    "enum": [
+                      "private",
+                      "team",
+                      "public"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "Typed target selector. The kind must match the permission dimension."
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "effect": {
+            "enum": [
+              "allow",
+              "deny"
+            ]
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "data_classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "requires_approval": {
+            "type": "boolean"
+          },
+          "enforcement_requirement": {
+            "enum": [
+              "required",
+              "best_effort",
+              "declared_only"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "inheritance_mode": {
+      "const": "restrictive_intersection"
+    }
   },
-  "allOf":[
-    {"if":{"properties":{"rules":{"contains":{"properties":{"dimension":{"const":"network"}},"required":["dimension"]}}}},"then":{"properties":{"rules":{"items":{"if":{"properties":{"dimension":{"const":"network"}},"required":["dimension"]},"then":{"required":["purpose","data_classes"]}}}}}},
-    {"if":{"properties":{"rules":{"contains":{"properties":{"dimension":{"const":"publication"}},"required":["dimension"]}}}},"then":{"properties":{"rules":{"items":{"if":{"properties":{"dimension":{"const":"publication"}},"required":["dimension"]},"then":{"required":["purpose","data_classes"]}}}}}}
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rules": {
+            "contains": {
+              "properties": {
+                "dimension": {
+                  "const": "network"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rules": {
+            "items": {
+              "if": {
+                "properties": {
+                  "dimension": {
+                    "const": "network"
+                  }
+                },
+                "required": [
+                  "dimension"
+                ]
+              },
+              "then": {
+                "required": [
+                  "purpose",
+                  "data_classes"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rules": {
+            "contains": {
+              "properties": {
+                "dimension": {
+                  "const": "publication"
+                }
+              },
+              "required": [
+                "dimension"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rules": {
+            "items": {
+              "if": {
+                "properties": {
+                  "dimension": {
+                    "const": "publication"
+                  }
+                },
+                "required": [
+                  "dimension"
+                ]
+              },
+              "then": {
+                "required": [
+                  "purpose",
+                  "data_classes"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimension": {
+            "const": "file"
+          }
+        },
+        "required": [
+          "dimension"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "asset"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "asset_location"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "path_root"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimension": {
+            "const": "tool"
+          }
+        },
+        "required": [
+          "dimension"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "tool"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "capability"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimension": {
+            "const": "repository"
+          }
+        },
+        "required": [
+          "dimension"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "repository"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "git_ref"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimension": {
+            "const": "network"
+          }
+        },
+        "required": [
+          "dimension"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "network"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimension": {
+            "const": "resource"
+          }
+        },
+        "required": [
+          "dimension"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "resource"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimension": {
+            "const": "knowledge"
+          }
+        },
+        "required": [
+          "dimension"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "knowledge"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "project"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimension": {
+            "const": "publication"
+          }
+        },
+        "required": [
+          "dimension"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "publication"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
   ]
 }

@@ -1,0 +1,38 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-provenance-trace",
+  "operation": "provenance.trace",
+  "status": "success",
+  "result": {
+    "target_ref": "fixture-item-1",
+    "nodes": [
+      {
+        "node_ref": "fixture-source-v1",
+        "node_kind": "source_version",
+        "label": "Synthetic source v1",
+        "version": "sha256:fixture",
+        "freshness_state": "current"
+      },
+      {
+        "node_ref": "fixture-item-1",
+        "node_kind": "knowledge_item",
+        "label": "Synthetic claim",
+        "state": "Proposed"
+      }
+    ],
+    "edges": [
+      {
+        "from_ref": "fixture-source-v1",
+        "to_ref": "fixture-item-1",
+        "relationship": "supports",
+        "locator": "document:paragraph-2"
+      }
+    ],
+    "truncated": false
+  },
+  "freshness_state": "current",
+  "provenance_refs": [
+    "fixture-source-v1"
+  ],
+  "audit_event_ref": "fixture-audit-2"
+}

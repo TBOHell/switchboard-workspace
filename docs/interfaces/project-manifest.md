@@ -1,58 +1,35 @@
 # Project manifest contract — draft 0.1
 
-**Status:** Proposed contract for owner review. Serialization and filename are not selected.
+**Status:** Proposed JSON manifest contract. Canonical filename/location and serialization require owner approval in ADR-0018.
 
 ## Purpose
-A project manifest declares project identity, authority, resources, policies and integration points in a machine-readable form. A human-readable project overview remains available.
+A project manifest is the machine-readable declaration of project identity, authority, resources and policy. It is stored in the Switchboard home project registry, not automatically in any one source repository. Project-owned instructions, decisions, questions, routes, handoffs and original assets remain at their declared authoritative locations.
+
+## Proposed location
+Candidate: `$SWITCHBOARD_HOME/projects/<project-id>/project.json`.
+
+This is the registry declaration for one logical project, which may reference multiple Git repositories and non-Git asset roots. It is not a project-data relocation instruction. A sanitized Agent Director projection may publish selected instructions/status to a Git repository, but that projection is not an editable copy of the authoritative manifest.
 
 ## Required semantic fields
-- Manifest schema version.
-- Stable project ID and display name.
-- Purpose/description and project state.
-- Instruction entrypoints and authority precedence.
-- Project records: start/current state, decisions, questions, routes and handoffs.
-- Repositories: stable ID, local path/URI, remote list, default integration remote/branch, branch protection and operation policy.
-- Asset roots: location, Referenced/Managed/Live mode, include/exclude rules and backup policy.
-- Project-to-asset references.
-- Knowledge policy: source classes, extraction/indexing settings, retention and access labels.
-- Agent roles: allowed roles, task scopes and default capability policy.
-- Network policy: components/destinations/purposes/operations allowed.
-- Staging and approval policy.
-- Backup and retention rules.
-- Agent Director eligibility and publication allowlist.
+- `schema_version`: manifest contract version.
+- `project`: stable project ID, display name, purpose and lifecycle state.
+- `instructions`: ordered instruction entrypoints with scope, precedence and digest where available.
+- `records`: each record class with authority kind, locator, version policy, write owner, read policy, backup class and conflict policy.
+- `repositories`: stable repository IDs, clone paths, named remotes, fetch policy, integration branch, protected branches and worktree policy.
+- `asset_roots`: registered roots, Referenced/Managed base mode, Live overlay, include/exclude and symlink policy.
+- `knowledge`: indexing, source classes, retention reference and stale handling.
+- `roles`: allowed agent roles and capability policy references.
+- `permissions`: deny-by-default policy reference and explicit exceptions.
+- `gateway`: exact destinations, purpose, operations, data classes and expiry.
+- `backup`: recovery policy reference and required data classes.
+- `publication`: Agent Director enablement, allowlist and approval policy.
+- `extensions`: namespaced optional metadata only; never ignore unknown authorization fields.
 
 ## Authority declarations
-Every declared source class identifies its authority kind, locator, versioning method, write owner, read policy and backup/restore expectation. A missing declaration must not be guessed from a folder name.
+Every declared source class identifies its authority kind, locator, versioning method, write owner, read policy and backup/restore expectation. A missing declaration must not be guessed from a folder name. Runtime observations (Git status, file presence, session status) are stored separately and do not rewrite the declaration.
 
-## Illustrative shape (not a committed syntax)
-```yaml
-schema_version: draft
-project:
-  id: stable-project-id
-  name: Example
-authority:
-  records: declared-record-location
-repositories:
-  - id: source
-    path: ./source
-    remotes:
-      - name: origin
-        url: configured-remotely
-    fetch_on_entry: true
-    integration_branch: main
-assets:
-  roots:
-    - path: ./assets
-      mode: referenced
-knowledge:
-  indexing: enabled
-agents:
-  allowed_roles: [Researcher, Developer]
-network:
-  default: deny
-```
-
-This example is conceptual only. Do not implement a parser or commit to YAML based on this draft.
+## Serialization
+The current candidate is strict UTF-8 JSON validated by `schemas/project-manifest.schema.json` (Draft 2020-12). No comments, duplicate keys, NaN or Infinity values. Human-authored operating context remains Markdown. Users should normally create/update the manifest through Switchboard UI/CLI; manual edit remains possible with validation and diff review.
 
 ## Validation
 - Reject duplicate IDs and malformed references.
@@ -61,7 +38,8 @@ This example is conceptual only. Do not implement a parser or commit to YAML bas
 - Resolve asset references to canonical Registry IDs.
 - Validate role names/capabilities against installed policy.
 - Detect unsupported schema versions.
-- Preserve unknown optional fields during forward-compatible reads where safe.
+- Preserve unknown optional extension fields only when namespaced and non-authorizing.
+- Fail closed on unknown fields that affect authority or permissions.
 
 ## Owner review
-Approve final serialization, filename, defaults, migration and backward-compatibility policy before M1 implementation.
+Approve or revise JSON, the candidate registry path, defaults, migration and backward-compatibility policy before M1 implementation.

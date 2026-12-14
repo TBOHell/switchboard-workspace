@@ -15,6 +15,8 @@ Declare only tested integration behavior.
 ## Responsibilities
 Open project assets, launch approved apps, track editing sessions, warn about conflicting editors when detectable, monitor Live locations, detect stable saves, coordinate queues, stage agent-produced assets and expose errors.
 
+For package boundaries and multi-file consistency, follow the [multi-file asset model](multi-file-asset-model.md).
+
 ## Live workflow
 1. User opens Live asset from Switchboard.
 2. Workshop launches native application.

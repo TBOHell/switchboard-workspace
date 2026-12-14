@@ -1,0 +1,27 @@
+{
+  "schema_version": "0.1",
+  "policy_id": "fixture-invalid-selector",
+  "version": 1,
+  "default": "deny",
+  "inheritance_mode": "restrictive_intersection",
+  "rules": [
+    {
+      "rule_id": "fixture-file-target",
+      "subject": {
+        "kind": "session",
+        "id": "fixture-session"
+      },
+      "dimension": "file",
+      "target": {
+        "kind": "network",
+        "scheme": "https",
+        "hostname": "example.test",
+        "port": 443
+      },
+      "operations": [
+        "read"
+      ],
+      "effect": "allow"
+    }
+  ]
+}

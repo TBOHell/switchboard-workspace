@@ -1,6 +1,6 @@
 # Switchboard home layout
 
-**Status:** Proposed logical layout; exact paths and portability rules remain open.
+**Status:** Proposed logical layout; exact filesystem paths and portability rules remain open.
 
 ## Purpose
 Define what belongs to Switchboard's own home and what remains in project-controlled locations.
@@ -8,6 +8,7 @@ Define what belongs to Switchboard's own home and what remains in project-contro
 ## Logical areas
 - **config/** — user/system settings and non-secret policy references.
 - **database/** — SQLite database and SQLite-managed sidecars.
+- **projects/** — one registry entry per logical project, including its machine-readable manifest and pointers to authoritative project records/repositories/assets.
 - **indexes/** — rebuildable FTS/embedding/search artifacts.
 - **derived/** — previews, thumbnails, extracted text and other versioned derivatives.
 - **registry/** — installed tool/adapter metadata and integration manifests.
@@ -20,7 +21,7 @@ Define what belongs to Switchboard's own home and what remains in project-contro
 Do not store originals here unless the user chooses Managed Library storage. Do not store credentials in ordinary config, logs, prompts or session folders.
 
 ## Project data
-Projects remain at declared locations. Git clones, design folders and existing assets are referenced or explicitly managed. The home records authority and links; it does not imply relocation.
+Projects remain at declared locations. Git clones, design folders and existing assets are referenced or explicitly managed. The home registry declares authority and links; it does not imply relocation. A logical project can span several repositories and non-Git roots without creating competing manifest authorities inside each repository.
 
 ## Portability
 A home relocation operation must stop Core, verify database closure, capture a manifest/checksums, move/copy configured areas, reopen and validate, then update location references. A copied home is not automatically a second writable authority; duplicate-home detection and restore/clone semantics require specification.

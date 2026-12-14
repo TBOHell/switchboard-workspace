@@ -25,6 +25,7 @@
 - [Repository Manager workflows](specifications/repository-manager-workflow.md)
 - [Library and Asset Registry](specifications/library-asset-registry.md)
 - [Asset identity/revision model](specifications/asset-revision-model.md)
+- [Multi-file asset/package model](specifications/multi-file-asset-model.md)
 - [Workshop and Live Files](specifications/workshop-live-files.md)
 - [Live file observation](specifications/live-file-observation.md)
 - [Knowledge Engine](specifications/knowledge-engine.md)
@@ -34,6 +35,7 @@
 - [SQLite implementation profile](specifications/sqlite-implementation-profile.md)
 - [Go SQLite driver evaluation](specifications/sqlite-driver-evaluation.md)
 - [Relational data model](specifications/relational-data-model.md)
+- [Logical data model](specifications/data-model.md)
 - [Researcher](specifications/researcher.md)
 - [Research workflow](specifications/research-workflow.md)
 - [Agent Operations](specifications/agent-operations.md)
@@ -52,11 +54,11 @@
 - [Staging and Review operation contract](specifications/staging-review-contract.md)
 - [Conversation lifecycle](specifications/conversation-lifecycle.md)
 - [Conversation data lifecycle](specifications/conversation-data-lifecycle.md)
+- [Data lifecycle and retention matrix](specifications/data-lifecycle-matrix.md)
 - [Backup and recovery](specifications/backup-recovery.md)
 - [Backup policy](specifications/backup-policy.md)
 - [Observability and audit](specifications/observability-audit.md)
 - [Observability event model](specifications/observability-event-model.md)
-- [Logical data model](specifications/data-model.md)
 
 ## Interfaces
 - [Project manifest semantics](interfaces/project-manifest-semantics.md)
@@ -64,6 +66,7 @@
 - [Project manifest format decision](interfaces/project-manifest-format-decision.md)
 - [Knowledge API](interfaces/knowledge-api.md)
 - [Knowledge API operation contract](interfaces/knowledge-api-contract.md)
+- [Local Core API wire protocol](interfaces/local-api-wire-protocol.md)
 - [API errors and idempotency](interfaces/api-error-model.md)
 - [Agent event protocol](interfaces/agent-protocol.md)
 - [Agent capability manifest](interfaces/agent-capability-manifest.md)
@@ -72,6 +75,7 @@
 - [Permission selector language](interfaces/permission-selector-language.md)
 - [Research Package schema](interfaces/research-package-schema.md)
 - [Agent Director manifest](interfaces/agent-director-manifest.md)
+- [CLI command surface](interfaces/cli-command-surface.md)
 
 ## Security and testing
 - [Threat model](security/threat-model.md)
@@ -93,5 +97,6 @@
 - [Roadmap](implementation/roadmap.md)
 - [Milestone task breakdown](implementation/milestone-task-breakdown.md)
 - [Phase A closure checklist](implementation/phase-a-closure-checklist.md)
+- [Phase A owner review](implementation/phase-a-owner-review.md)
 - [M0-M7 and G1-G3](implementation/milestones/)
 - [Specification workflow](implementation/specification-workflow.md)

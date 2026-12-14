@@ -1,0 +1,46 @@
+{
+  "schema_version": "0.1",
+  "asset_id": "fixture-asset-package",
+  "revision_id": "fixture-revision-package",
+  "snapshot_kind": "application_package",
+  "capture_state": "complete",
+  "root_locator": "file:///fixture/projects/assembly",
+  "captured_at": "2026-12-14T12:00:00Z",
+  "application_profile_id": "fixture-cad-profile",
+  "application_profile_version": "0.1",
+  "members": [
+    {
+      "member_id": "primary",
+      "relative_path": "assembly/main.cad",
+      "role": "primary",
+      "required": true,
+      "size_bytes": 1024,
+      "content_digest": "sha256:primary",
+      "member_state": "captured"
+    },
+    {
+      "member_id": "texture",
+      "relative_path": "textures/body.png",
+      "role": "dependency",
+      "required": true,
+      "size_bytes": 2048,
+      "content_digest": "sha256:texture",
+      "member_state": "missing"
+    }
+  ],
+  "consistency": {
+    "method": "quiet_period_and_recheck",
+    "confirmed": true,
+    "checked_member_count": 2,
+    "quiet_period_ms": 2000,
+    "recheck_count": 2
+  },
+  "external_dependencies": [
+    {
+      "dependency_ref": "asset:fixture-texture-library",
+      "relationship": "references",
+      "required": false,
+      "freshness_state": "current"
+    }
+  ]
+}

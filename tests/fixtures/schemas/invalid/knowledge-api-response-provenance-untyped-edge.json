@@ -1,0 +1,23 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-provenance-invalid",
+  "operation": "provenance.trace",
+  "status": "success",
+  "result": {
+    "target_ref": "fixture-item-1",
+    "nodes": [
+      {
+        "node_ref": "a",
+        "node_kind": "source",
+        "label": "A"
+      }
+    ],
+    "edges": [
+      {
+        "from_ref": "a",
+        "to_ref": "b",
+        "relationship": "made_up"
+      }
+    ]
+  }
+}

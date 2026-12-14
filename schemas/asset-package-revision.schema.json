@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://switchboard.local/schemas/asset-package-revision-0.1.schema.json",
+  "title": "Switchboard Asset Package Revision Manifest",
+  "description": "Draft manifest for a stable single-file or multi-file asset revision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "asset_id",
+    "revision_id",
+    "snapshot_kind",
+    "capture_state",
+    "root_locator",
+    "captured_at",
+    "members",
+    "consistency"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1"
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshot_kind": {
+      "enum": [
+        "single_file",
+        "directory_package",
+        "application_package",
+        "git_snapshot"
+      ]
+    },
+    "capture_state": {
+      "enum": [
+        "complete",
+        "incomplete",
+        "changed_during_capture",
+        "ambiguous"
+      ]
+    },
+    "root_locator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "application_profile_id": {
+      "type": "string"
+    },
+    "application_profile_version": {
+      "type": "string"
+    },
+    "manifest_digest": {
+      "type": "string"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "member_id",
+          "relative_path",
+          "role",
+          "required",
+          "size_bytes",
+          "content_digest",
+          "member_state"
+        ],
+        "properties": {
+          "member_id": {
+            "type": "string"
+          },
+          "relative_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "primary",
+              "dependency",
+              "sidecar",
+              "preview",
+              "metadata",
+              "other"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "content_digest": {
+            "type": "string",
+            "minLength": 1
+          },
+          "member_state": {
+            "enum": [
+              "captured",
+              "missing",
+              "inaccessible",
+              "changed",
+              "excluded",
+              "external_reference"
+            ]
+          },
+          "asset_id": {
+            "type": "string"
+          },
+          "revision_id": {
+            "type": "string"
+          },
+          "source_locator": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "required": {
+                  "const": true
+                }
+              },
+              "required": [
+                "required"
+              ]
+            },
+            "then": {
+              "properties": {
+                "member_state": {
+                  "const": "captured"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "consistency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "confirmed",
+        "checked_member_count"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "application_save_marker",
+            "atomic_rename",
+            "quiet_period_and_recheck",
+            "git_commit",
+            "explicit_user_confirmation",
+            "unconfirmed"
+          ]
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "checked_member_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "quiet_period_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recheck_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "external_dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dependency_ref",
+          "relationship"
+        ],
+        "properties": {
+          "dependency_ref": {
+            "type": "string"
+          },
+          "relationship": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "freshness_state": {
+            "enum": [
+              "current",
+              "stale",
+              "missing",
+              "inaccessible",
+              "unknown"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "capture_state": {
+            "const": "complete"
+          }
+        },
+        "required": [
+          "capture_state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "consistency": {
+            "properties": {
+              "confirmed": {
+                "const": true
+              }
+            }
+          },
+          "members": {
+            "minItems": 1,
+            "contains": {
+              "properties": {
+                "member_state": {
+                  "const": "captured"
+                }
+              },
+              "required": [
+                "member_state"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "capture_state": {
+            "enum": [
+              "incomplete",
+              "changed_during_capture",
+              "ambiguous"
+            ]
+          }
+        },
+        "required": [
+          "capture_state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "consistency": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "confirmed": {
+                "const": false
+              },
+              "reason": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

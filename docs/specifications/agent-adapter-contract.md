@@ -22,6 +22,9 @@ Stable adapter ID/version, provider/runtime identity, execution mode/location (l
 - Local adapters/models run inside the local sandbox boundary.
 - Remote inference runs outside local OS isolation; the local connector and data-egress boundary are controlled and labelled accordingly.
 
+## Wire protocol
+The initial Linux transport candidate is described in the [Local Core API wire protocol](../interfaces/local-api-wire-protocol.md): Unix domain sockets, NDJSON frames, a Core endpoint for trusted clients and session-scoped broker endpoints for managed adapters. Adapter events use the Agent Event schema and durable acknowledgements. The adapter never receives the unrestricted Core socket.
+
 ## Conformance
 Test identity/capability declaration, lifecycle, permission denials, sandbox integration when local, handoff/source attribution, timeout/partial output/cancellation, and equivalent policy across adapters.
 

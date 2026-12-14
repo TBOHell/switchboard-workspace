@@ -30,6 +30,7 @@ PAIRS = {
     "knowledge-api-response": "knowledge-api-response.schema.json",
     "permission-approval": "permission-approval.schema.json",
     "processor-manifest": "processor-manifest.schema.json",
+    "asset-package-revision": "asset-package-revision.schema.json",
 }
 
 

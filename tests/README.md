@@ -4,6 +4,7 @@ This directory contains synthetic tests, golden fixtures, fault-injection drills
 
 - [Schema fixture sets](fixtures/schemas/README.md) provide one or more valid and invalid examples for every draft JSON Schema.
 - `validate_schemas.py` validates schema structure and all fixture pairs using JSON Schema Draft 2020-12 with format checking.
+- Multi-file asset revision fixtures verify that required members are present and capture state is explicitly confirmed.
 - `validate_docs.py` checks local Markdown links and ensures every product requirement ID appears in the traceability matrix.
 - The Phase A specification-validation workflow runs both checks on specification branch pushes and pull requests.
 

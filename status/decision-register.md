@@ -1,9 +1,9 @@
 # Decision register
 
-**Status:** Current summary. Detailed reasoning is in `decisions/accepted/`; unresolved recommendations are in `decisions/proposed/`. Acceptance is a product/architecture decision, not proof of implementation.
+**Status:** Current summary. Detailed rationale is in decisions/accepted/; recommendations awaiting owner review are in decisions/proposed/. Acceptance is a product/architecture decision, not proof of implementation.
 
 ## Accepted
-- `TBOHell/switchboard-workspace` is the only active Switchboard repository; existing repos remain untouched.
+- TBOHell/switchboard-workspace is the only active Switchboard repository; existing repos remain untouched.
 - One authoritative Local Core/Knowledge Store per Switchboard home; multiple interfaces use the same authority.
 - Project authority is declared per information type; originals are not forced into one physical folder.
 - Local Core operates independently of Network Gateway.
@@ -28,13 +28,18 @@
 - Agent/tool/conversation state, provenance and acceptance must be observable and recoverable.
 
 ## Proposed technical baselines — not yet owner-approved
-- JSON as canonical project manifest; see proposed ADR-0018.
-- Benchmark mattn/go-sqlite3 and modernc.org/sqlite first; see proposed ADR-0019.
-- WAL with FULL synchronous durability for authoritative records; see proposed ADR-0020.
-- Managed-session conversation capture/deletion lifecycle; see proposed ADR-0021.
-- Local-first backup policy; see proposed ADR-0022.
-- Rootless Podman then Bubblewrap evaluation; see proposed ADR-0023.
-- Clarify remote-provider assurance labels: local connector/tools can be sandboxed; remote inference cannot be enclosed by local OS sandbox; see proposed ADR-0024.
+- Strict JSON project manifest in a Switchboard home project registry; candidate path projects/<project-id>/project.json; see ADR-0018.
+- Benchmark mattn/go-sqlite3 and modernc.org/sqlite first; see ADR-0019.
+- WAL with FULL synchronous durability for authoritative records; see ADR-0020.
+- Managed-session conversation capture/deletion lifecycle; see ADR-0021.
+- Local-first backup policy with user-selected destinations and no cloud default; see ADR-0022.
+- Rootless Podman then Bubblewrap evaluation; see ADR-0023.
+- Remote inference is external and not locally sandboxed; local connector/egress is separately controlled; see ADR-0024.
+- Local API draft: Unix domain sockets + NDJSON; separate session-scoped broker endpoint for managed adapters/tools.
+- Permission selectors are typed objects; deny-wins restrictive intersection; approval is separate from permission.
+- Multi-file assets are one logical asset with immutable member manifests and explicit completeness evidence.
+- Package digest is mandatory; signature verification and trust-root policy are proposed.
+- CLI command map uses shared Local Core operations; exact flags/aliases remain open.
 - One Local Core SQLite database initially, with one coordinated writer queue and bounded concurrent readers.
 - UUIDv7 text IDs and UTC Unix-microsecond integer timestamps are candidates, not accepted.
 - Project declaration and runtime observation are separate records.
@@ -43,7 +48,7 @@
 - Relational table map is a design proposal, not migration-ready DDL.
 
 ## Open/evidence-dependent
-Project manifest filename/location and owner approval; concrete Knowledge API result payloads and transport; adapter streaming/backpressure; permission selector syntax/UX; Research Package/projection compatibility; staging validators/apply recovery; conversation retention/deletion approval; relational schema/migrations; backup destination/retention/RPO/RTO; SQLite driver/tuning; sandbox backend; native app isolation; remote provider assurance wording; GUI toolkit; large binary retention; local model utility; Git credential broker; exact CLI/API surface.
+Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox backend evidence; remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation; GUI toolkit; local model practicality.
 
 ## Status meanings
 - **Accepted:** owner-approved direction; implementation may be pending.

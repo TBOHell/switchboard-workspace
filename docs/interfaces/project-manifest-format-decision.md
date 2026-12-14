@@ -1,9 +1,9 @@
 # Project manifest serialization comparison
 
-**Status:** Open owner decision. JSON Schema candidate exists; no serialization has been selected.
+**Status:** Open owner decision. JSON Schema candidate and proposed home-registry location exist; no serialization has been approved.
 
 ## Requirements
-The project manifest must be machine-readable, versioned, validated, diffable in Git, stable across platforms, safe to parse, understandable when inspected manually and able to represent nested repositories, asset roots, authorities, permissions, roles and policies.
+The project manifest must be machine-readable, versioned, validated, diffable, stable across platforms, safe to parse, understandable when inspected manually and able to represent nested repositories, asset roots, authorities, permissions, roles and policies.
 
 ## Comparison
 
@@ -14,9 +14,9 @@ The project manifest must be machine-readable, versioned, validated, diffable in
 | YAML | Compact; comments; common in DevOps; maps naturally to JSON data | Parser/loader complexity; implicit typing and surprising coercions; multiple YAML dialects; harder canonicalization |
 
 ## Recommendation
-Use **JSON as the canonical machine-readable manifest**, with a strict versioned JSON Schema. Keep human-authored instructions, start cards, decisions, routes and handoffs in Markdown. Users should normally edit project configuration through Switchboard UI/CLI rather than hand-editing JSON; advanced users can still inspect and edit the manifest directly.
+Use **strict versioned JSON** as the canonical machine-readable manifest, validated by JSON Schema Draft 2020-12. Keep human-authored instructions, start cards, decisions, routes, questions and handoffs in Markdown. Users should normally edit project configuration through Switchboard UI/CLI rather than hand-editing JSON; advanced users can inspect and edit it directly.
 
-If comments or hand-editability prove important, use a separate Markdown project guide rather than adding a second competing manifest. Do not maintain both TOML and JSON as independent authorities.
+Store one manifest per logical project in the Switchboard home project registry. Candidate path: `$SWITCHBOARD_HOME/projects/<project-id>/project.json`. This prevents a project spanning multiple repositories from having competing manifests in each clone. A sanitized Agent Director projection may publish selected context but is read-only and never becomes the registry authority.
 
-## Decision still required
-Owner must approve JSON as canonical, confirm filename/location and decide whether the manifest is edited directly or primarily through UI/CLI. Until then, the current JSON Schema remains a candidate only.
+## Decision requested
+Approve or revise (1) JSON as canonical serialization and (2) the home-registry location/filename. Until approval, the schema and path remain candidates only.

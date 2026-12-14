@@ -1,0 +1,10 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-partial-search-invalid",
+  "operation": "search.query",
+  "status": "partial",
+  "result": {
+    "hits": [],
+    "total": 0
+  }
+}

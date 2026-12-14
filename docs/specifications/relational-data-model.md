@@ -17,7 +17,7 @@ Separate stable source identity from immutable source versions. A source can hav
 The operation journal is for recoverable cross-resource operations, not a substitute for an append-only audit log.
 
 ### Projects and authority
-- `projects(project_id PK, name, purpose, state, manifest_version, created_at, updated_at)`
+- `projects(project_id PK, name, purpose, state, manifest_version, manifest_locator, manifest_digest, created_at, updated_at)`
 - `project_sources(project_source_id PK, project_id FK, source_class, authority_kind, locator, version_policy, access_policy, backup_class, state)`
 - `project_repositories(project_id FK, repository_id FK, policy_ref, PRIMARY KEY(project_id, repository_id))`
 - `project_assets(project_id FK, asset_id FK, association_role, created_at, PRIMARY KEY(project_id, asset_id, association_role))`
@@ -38,6 +38,8 @@ Credentials are not stored in these tables. URLs containing userinfo or tokens a
 - `asset_revision_locations(revision_id FK, location_id FK, observed_fingerprint, observed_at, PRIMARY KEY(revision_id, location_id))`
 - `asset_git_refs(revision_id PK FK, repository_id FK, commit_id, relative_path, submodule_id, lfs_oid)`
 - `asset_derivatives(derivative_id PK, revision_id FK, derivative_kind, processor_id, processor_version, content_ref, content_digest, state, created_at)`
+- `asset_package_manifests(revision_id PK FK, snapshot_kind, capture_state, root_locator, application_profile_id, manifest_digest, consistency_method, consistency_confirmed, checked_member_count, capture_reason)`
+- `asset_package_members(revision_id FK, member_id, relative_path, role, is_required, member_state, size_bytes, content_digest, child_asset_id, child_revision_id, PRIMARY KEY(revision_id, member_id), UNIQUE(revision_id, relative_path))`
 
 Do not enforce unique fingerprint across assets. A fingerprint may repeat for independent assets.
 
@@ -60,10 +62,13 @@ A Verified transition must link to a verification method and evidence. A Decided
 - `agent_roles(role_id PK, version, definition_ref, enabled)`
 - `agent_adapters(adapter_id PK, version, provider, runtime, capability_manifest_ref, conformance_state)`
 - `agent_sessions(session_id PK, project_id FK, task_id, role_id, adapter_id, state, sandbox_id, context_manifest_ref, started_at, ended_at, stop_reason)`
+- `session_capabilities(capability_id PK, session_id FK, token_digest, policy_version, scope_ref, expires_at, revoked_at)`
+- `agent_session_events(session_id FK, sequence, event_id UNIQUE, adapter_id, event_type, payload_ref, content_digest, persisted_at, acknowledged_at, PRIMARY KEY(session_id, sequence))
 - `sandbox_runs(sandbox_id PK, backend, backend_version, profile, enforcement_manifest_ref, state, started_at, ended_at)`
 - `permission_decisions(authorization_id PK, actor_id, session_id, dimension, target, operation, decision, enforcement_state, policy_version, expires_at, created_at)`
 - `approval_records(approval_id PK, reviewer_id, subject_type, subject_id, subject_version, target, operation, parameter_digest, expires_at, state, created_at)`
 - `agent_artifacts(artifact_id PK, session_id FK, artifact_type, content_ref, content_digest, source_context_ref, created_at)`
+- `tool_packages(tool_id, version, package_digest, publisher_ref, signature_ref, verification_state, manifest_ref, installed_at, approved_by, PRIMARY KEY(tool_id, version))`
 
 ### Staging, conversation and audit
 - `submissions(submission_id PK, project_id FK, session_id FK, submission_type, version, base_manifest_ref, state, created_at)`

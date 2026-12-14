@@ -24,6 +24,7 @@
 - FR-023: Workshop launches supported native apps and tracks sessions.
 - FR-024: Stable saves are detected before revision registration and understanding refresh.
 - FR-025: Original files are protected from silent rewrite/deletion.
+- FR-026: Multi-file design packages use explicit asset boundaries and immutable member manifests; incomplete or unstable captures are never presented as complete revisions.
 
 ## Knowledge Engine
 - FR-030: Catalog, index, preserve provenance and maintain relationships.
