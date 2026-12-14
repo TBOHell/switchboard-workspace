@@ -2,6 +2,8 @@
 
 **Status:** Proposed policy framework; default retention and destination remain open.
 
+The cross-product data-class ownership and deletion rules are in the [Data lifecycle and retention matrix](data-lifecycle-matrix.md). This document specializes backup/recovery behavior.
+
 ## 1. Recovery classes
 - **Class A — Authoritative user work:** project records, original managed assets, Git repository data as configured. Highest protection; backup policy required before destructive operations.
 - **Class B — Non-rebuildable operational knowledge:** proposals, Research Packages, reviews, decisions, approvals, conversation sources retained by policy, handoffs and audit records. Backup required according to declared retention.

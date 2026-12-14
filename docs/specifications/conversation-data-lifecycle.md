@@ -2,6 +2,8 @@
 
 **Status:** Proposed owner-review specification. No destructive lifecycle implementation until owner approval.
 
+The cross-product retention/deletion rules are summarized in the [Data lifecycle and retention matrix](data-lifecycle-matrix.md). This document specializes the conversation portion.
+
 ## 1. Data classes
 - Conversation envelope: project/session/adapter identity, timestamps, capture policy and retention class.
 - Message record: speaker, sequence, time, content parts, tool-call/result boundaries and provider metadata.
