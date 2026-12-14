@@ -101,14 +101,14 @@ func Resolve(ctx context.Context, loader *projectrecords.Loader, declaration Dec
 			version = metadata.AuthorityVersion
 		}
 		refs[record.ID] = agentops.SourceRef{
-			ID: record.ID,
-			Kind: record.Kind,
-			Locator: record.Locator,
-			Version: version,
-			Digest: record.Digest,
+			ID:        record.ID,
+			Kind:      record.Kind,
+			Locator:   record.Locator,
+			Version:   version,
+			Digest:    record.Digest,
 			UpdatedAt: record.ModifiedAt,
 			AppliesTo: append([]string(nil), metadata.AppliesTo...),
-			Status: metadata.Status,
+			Status:    metadata.Status,
 		}
 		contents[record.ID] = append([]byte(nil), record.Content...)
 	}
@@ -130,7 +130,7 @@ func Resolve(ctx context.Context, loader *projectrecords.Loader, declaration Dec
 	}
 
 	snapshot := agentops.ProjectSnapshot{
-		ProjectID: declaration.ProjectID,
+		ProjectID:    declaration.ProjectID,
 		Repositories: append([]agentops.RepositoryObservation(nil), declaration.Repositories...),
 	}
 	for _, binding := range declaration.Instructions {
@@ -151,8 +151,8 @@ func Resolve(ctx context.Context, loader *projectrecords.Loader, declaration Dec
 		return Resolved{}, err
 	}
 	snapshot.StartCard = &agentops.StartCard{
-		Source: startCard,
-		BuiltAt: declaration.StartCard.BuiltAt,
+		Source:    startCard,
+		BuiltAt:   declaration.StartCard.BuiltAt,
 		BuiltFrom: append([]agentops.VersionStamp(nil), declaration.StartCard.BuiltFrom...),
 	}
 	for _, binding := range declaration.Routes {
@@ -169,12 +169,12 @@ func Resolve(ctx context.Context, loader *projectrecords.Loader, declaration Dec
 			}
 		}
 		snapshot.Routes = append(snapshot.Routes, agentops.RouteDefinition{
-			Source: ref,
-			TaskType: binding.TaskType,
-			NextStep: binding.NextStep,
+			Source:            ref,
+			TaskType:          binding.TaskType,
+			NextStep:          binding.NextStep,
 			RequiredSourceIDs: append([]string(nil), binding.RequiredSourceIDs...),
-			RequiredEvidence: append([]string(nil), binding.RequiredEvidence...),
-			StopConditions: append([]string(nil), binding.StopConditions...),
+			RequiredEvidence:  append([]string(nil), binding.RequiredEvidence...),
+			StopConditions:    append([]string(nil), binding.StopConditions...),
 		})
 	}
 	for _, binding := range declaration.Handoffs {
@@ -190,8 +190,8 @@ func Resolve(ctx context.Context, loader *projectrecords.Loader, declaration Dec
 			return Resolved{}, fmt.Errorf("handoff %q project or identity does not match its source declaration", binding.SourceID)
 		}
 		snapshot.Handoffs = append(snapshot.Handoffs, agentops.HandoffReference{
-			Source: ref,
-			TaskID: handoff.TaskID,
+			Source:    ref,
+			TaskID:    handoff.TaskID,
 			CreatedAt: handoff.CreatedAt,
 		})
 	}
