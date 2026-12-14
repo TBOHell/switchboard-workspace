@@ -33,7 +33,7 @@
 | Researcher role | M3/M6 | Package evidence, data-egress record and review state |
 | Agent Director | M6 | Allowlist, exclusion, version, freshness and publication approval |
 | Staging and Review | M5/M6 | Changed artifact invalidates approval; stale base blocks apply |
-| Data lifecycle | M6 | Conversation impact preview, purge and backup expiry drills |
+| Data lifecycle | M6 | Conversation impact preview, purge and backup expiry drills; single/multi-source claims; decision citation; interrupted deletion |
 | Multi-agent delegation | M6 | Child cannot exceed parent grants; separate workspaces; cancellation/recovery |
 | Profile consistency | M7 | Shared core behavior in Application/Workspace/Headless |
 | Status comprehension | M7 | Users distinguish authority, freshness, state, permission and enforcement |

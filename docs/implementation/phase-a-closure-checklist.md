@@ -21,7 +21,7 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] Backup manifest, policy, recovery classes and restore procedure.
 - [ ] Observability event schema, audit privacy and retention policy.
 - [ ] Security threat model, attack scenarios, sandbox/Gateway bypass matrix and target-machine G1 plan.
-- [ ] Test strategy, acceptance matrix, requirement traceability and synthetic fixture catalogue.
+- [ ] Test strategy, acceptance matrix, requirement traceability, synthetic fixture catalogue and data-lifecycle deletion drills.
 - [ ] Automated schema validation and valid/invalid fixture results.
 - [ ] M0-M7 and G1-G3 specifications with dependencies, task breakdown and “Done when” criteria.
 - [ ] All accepted ADRs reconciled; all proposed ADRs explicitly accepted, rejected or left open with owner.
