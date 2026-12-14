@@ -37,11 +37,11 @@ Implemented:
 ## M1.1 — Read-only Repository Inspector
 
 Initial implementation added on \`impl/m1-agent-operations\`:
-- Resolves a working-tree root and reports HEAD, branch/detached state and upstream.
+- Resolves a working-tree root and reports HEAD, branch/detached state, upstream and remote names without exposing remote URLs.
 - Reports staged, unstaged, untracked, conflicted and changed-path state, including names with spaces/newlines.
 - Detects merge/rebase/cherry-pick/revert/bisect operation markers.
 - Reports ahead/behind/equal/diverged only against existing remote-tracking refs and labels the comparison as cached.
-- Does not fetch, contact remotes, mutate refs, modify working files or refresh the Git index.
+- Does not fetch, contact remotes, mutate refs, modify working files or refresh the Git index. It strips inherited Git path/config/credential/trace overrides and bounds captured Git output.
 - Uses local bare-remote fixtures to prove inspection does not fetch; tests cover clean/unborn/dirty/detached/conflicted/diverged states.
 
 **Local verification:** \`go test -race ./internal/repository\`, \`go test -race ./...\`, \`go vet ./...\`, \`scripts/verify.sh\`, and \`scripts/verify-offline.sh\` passed in the development environment. GitHub Actions verification for the M1 branch is pending.

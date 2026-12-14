@@ -10,7 +10,7 @@
 - Role/adapter separation and initial adapter contract types.
 - Independent permission dimensions and authorization records.
 - Local API client identity and session-scoped capability prototype.
-- Repository Manager local inspection: repository identity, branch, upstream, status, changed paths and active Git operation.
+- Repository Manager local inspection: repository identity, branch, upstream, remote names, status, changed paths and active Git operation.
 - Fetch-on-entry policy fields; actual remote fetch only through authorized Gateway route and controlled remote-tracking refspec.
 - Explicit behind/ahead/diverged/stale/unknown status with fetch timestamp.
 - Summaries of local-only/remote-only commits, changed paths and likely integration hotspots where history permits.
