@@ -10,22 +10,22 @@ import (
 type SessionState string
 
 const (
-	SessionRequested  SessionState = "requested"
-	SessionResolved   SessionState = "resolved"
-	SessionPrepared   SessionState = "prepared"
-	SessionRunning    SessionState = "running"
-	SessionWaiting    SessionState = "waiting"
-	SessionCompleted  SessionState = "completed"
-	SessionFailed     SessionState = "failed"
-	SessionCancelled  SessionState = "cancelled"
+	SessionRequested   SessionState = "requested"
+	SessionResolved    SessionState = "resolved"
+	SessionPrepared    SessionState = "prepared"
+	SessionRunning     SessionState = "running"
+	SessionWaiting     SessionState = "waiting"
+	SessionCompleted   SessionState = "completed"
+	SessionFailed      SessionState = "failed"
+	SessionCancelled   SessionState = "cancelled"
 	SessionInterrupted SessionState = "interrupted"
 )
 
 type SessionTransition struct {
-	From      SessionState `json:"from"`
-	To        SessionState `json:"to"`
-	At        time.Time    `json:"at"`
-	Reason    string       `json:"reason,omitempty"`
+	From   SessionState `json:"from"`
+	To     SessionState `json:"to"`
+	At     time.Time    `json:"at"`
+	Reason string       `json:"reason,omitempty"`
 }
 
 type SessionLifecycle struct {
@@ -44,12 +44,12 @@ func NewSessionLifecycle(sessionID, projectID, taskID, entryPackID string, at ti
 		return SessionLifecycle{}, errors.New("session, project, task, entry pack and timestamp are required")
 	}
 	return SessionLifecycle{
-		SessionID: sessionID,
-		ProjectID: projectID,
-		TaskID: taskID,
+		SessionID:   sessionID,
+		ProjectID:   projectID,
+		TaskID:      taskID,
 		EntryPackID: entryPackID,
-		State: SessionRequested,
-		UpdatedAt: at.UTC(),
+		State:       SessionRequested,
+		UpdatedAt:   at.UTC(),
 	}, nil
 }
 

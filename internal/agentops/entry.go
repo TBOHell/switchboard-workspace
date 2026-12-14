@@ -53,10 +53,10 @@ const (
 type ConformanceState string
 
 const (
-	ConformancePassed ConformanceState = "passed"
-	ConformanceLimited ConformanceState = "limited"
+	ConformancePassed   ConformanceState = "passed"
+	ConformanceLimited  ConformanceState = "limited"
 	ConformanceUntested ConformanceState = "untested"
-	ConformanceFailed ConformanceState = "failed"
+	ConformanceFailed   ConformanceState = "failed"
 )
 
 // RoleDefinition describes a work configuration, not a permission set.
@@ -68,16 +68,16 @@ type RoleDefinition struct {
 
 // AdapterDescriptor describes a provider/runtime integration independently of its role.
 type AdapterDescriptor struct {
-	ID                string            `json:"id"`
-	Version           string            `json:"version"`
-	Provider          string            `json:"provider"`
-	Runtime           string            `json:"runtime"`
-	ExecutionLocation ExecutionLocation `json:"execution_location"`
-	ModelBoundary     ModelBoundary     `json:"model_boundary"`
-	SupportedRoles       []string          `json:"supported_roles"`
+	ID                    string            `json:"id"`
+	Version               string            `json:"version"`
+	Provider              string            `json:"provider"`
+	Runtime               string            `json:"runtime"`
+	ExecutionLocation     ExecutionLocation `json:"execution_location"`
+	ModelBoundary         ModelBoundary     `json:"model_boundary"`
+	SupportedRoles        []string          `json:"supported_roles"`
 	SupportedCapabilities []CapabilityLevel `json:"supported_capabilities"`
-	Conformance          ConformanceState  `json:"conformance"`
-	Limitations       []string          `json:"limitations,omitempty"`
+	Conformance           ConformanceState  `json:"conformance"`
+	Limitations           []string          `json:"limitations,omitempty"`
 }
 
 // EntryRequest contains the user/task choice that initiates project entry.
@@ -85,13 +85,13 @@ type EntryRequest struct {
 	ProjectID             string          `json:"project_id"`
 	TaskID                string          `json:"task_id"`
 	TaskType              string          `json:"task_type"`
-	Objective              string          `json:"objective"`
-	RoleID                 string          `json:"role_id"`
-	AdapterID              string          `json:"adapter_id"`
-	Mode                   TaskMode        `json:"mode"`
-	RequestedCapability    CapabilityLevel `json:"requested_capability"`
-	ContinuationHandoffID  string          `json:"continuation_handoff_id,omitempty"`
-	RequestedAt            time.Time       `json:"requested_at"`
+	Objective             string          `json:"objective"`
+	RoleID                string          `json:"role_id"`
+	AdapterID             string          `json:"adapter_id"`
+	Mode                  TaskMode        `json:"mode"`
+	RequestedCapability   CapabilityLevel `json:"requested_capability"`
+	ContinuationHandoffID string          `json:"continuation_handoff_id,omitempty"`
+	RequestedAt           time.Time       `json:"requested_at"`
 }
 
 // SourceRef identifies a source without copying or taking ownership of its contents.
@@ -118,8 +118,8 @@ type VersionStamp struct {
 }
 
 type StartCard struct {
-	Source    SourceRef     `json:"source"`
-	BuiltAt   time.Time     `json:"built_at"`
+	Source    SourceRef      `json:"source"`
+	BuiltAt   time.Time      `json:"built_at"`
 	BuiltFrom []VersionStamp `json:"built_from"`
 }
 
@@ -133,10 +133,10 @@ type RouteDefinition struct {
 }
 
 type HandoffReference struct {
-	Source      SourceRef     `json:"source"`
-	TaskID      string        `json:"task_id"`
-	CreatedAt   time.Time     `json:"created_at"`
-	Supersedes  []VersionStamp `json:"supersedes,omitempty"`
+	Source     SourceRef      `json:"source"`
+	TaskID     string         `json:"task_id"`
+	CreatedAt  time.Time      `json:"created_at"`
+	Supersedes []VersionStamp `json:"supersedes,omitempty"`
 }
 
 type RepositoryObservation struct {
@@ -155,13 +155,13 @@ type RepositoryObservation struct {
 // ProjectSnapshot is the already-resolved, read-only view supplied by a project
 // registry/source provider. It deliberately does not prescribe manifest storage.
 type ProjectSnapshot struct {
-	ProjectID     string                   `json:"project_id"`
-	Instructions  []InstructionSource       `json:"instructions"`
-	StartCard     *StartCard                `json:"start_card"`
-	Routes        []RouteDefinition         `json:"routes"`
-	Handoffs      []HandoffReference        `json:"handoffs"`
-	Sources       []SourceRef               `json:"sources"`
-	Repositories  []RepositoryObservation   `json:"repositories"`
+	ProjectID    string                  `json:"project_id"`
+	Instructions []InstructionSource     `json:"instructions"`
+	StartCard    *StartCard              `json:"start_card"`
+	Routes       []RouteDefinition       `json:"routes"`
+	Handoffs     []HandoffReference      `json:"handoffs"`
+	Sources      []SourceRef             `json:"sources"`
+	Repositories []RepositoryObservation `json:"repositories"`
 }
 
 type ContextItem struct {
@@ -170,7 +170,7 @@ type ContextItem struct {
 }
 
 type StaleReference struct {
-	SourceID       string `json:"source_id"`
+	SourceID        string `json:"source_id"`
 	ExpectedVersion string `json:"expected_version"`
 	CurrentVersion  string `json:"current_version,omitempty"`
 	ExpectedDigest  string `json:"expected_digest,omitempty"`
@@ -205,17 +205,17 @@ type EntryPack struct {
 	NextStep            string                  `json:"next_step"`
 	StartCardBuiltAt    time.Time               `json:"start_card_built_at"`
 	StartCardBuiltFrom  []VersionStamp          `json:"start_card_built_from"`
-	Instructions        []ContextItem            `json:"instructions"`
-	StartCard           ContextItem              `json:"start_card"`
-	Handoffs            []ContextItem            `json:"handoffs"`
-	ContextSources      []ContextItem            `json:"context_sources"`
-	Repositories        []RepositoryObservation   `json:"repositories"`
-	StaleReferences     []StaleReference          `json:"stale_references"`
-	RequiredEvidence    []string                 `json:"required_evidence"`
-	StopConditions      []string                 `json:"stop_conditions"`
-	ContinuationHandoff string                   `json:"continuation_handoff,omitempty"`
-	PermissionNote      string                   `json:"permission_note"`
-	SandboxNote         string                   `json:"sandbox_note"`
+	Instructions        []ContextItem           `json:"instructions"`
+	StartCard           ContextItem             `json:"start_card"`
+	Handoffs            []ContextItem           `json:"handoffs"`
+	ContextSources      []ContextItem           `json:"context_sources"`
+	Repositories        []RepositoryObservation `json:"repositories"`
+	StaleReferences     []StaleReference        `json:"stale_references"`
+	RequiredEvidence    []string                `json:"required_evidence"`
+	StopConditions      []string                `json:"stop_conditions"`
+	ContinuationHandoff string                  `json:"continuation_handoff,omitempty"`
+	PermissionNote      string                  `json:"permission_note"`
+	SandboxNote         string                  `json:"sandbox_note"`
 }
 
 func BuildEntryPack(project ProjectSnapshot, request EntryRequest, role RoleDefinition, adapter AdapterDescriptor) (EntryPack, error) {
@@ -358,35 +358,35 @@ func BuildEntryPack(project ProjectSnapshot, request EntryRequest, role RoleDefi
 	}
 
 	pack := EntryPack{
-		SchemaVersion: EntryPackSchemaVersion,
-		CreatedAt: request.RequestedAt.UTC(),
-		ProjectID: project.ProjectID,
-		TaskID: request.TaskID,
-		TaskType: request.TaskType,
-		Objective: strings.TrimSpace(request.Objective),
-		Mode: request.Mode,
-		RoleID: role.ID,
-		RoleVersion: role.Version,
-		AdapterID: adapter.ID,
-		AdapterVersion: adapter.Version,
-		AdapterConformance: adapter.Conformance,
-		AdapterLimitations: uniqueStrings(adapter.Limitations),
+		SchemaVersion:       EntryPackSchemaVersion,
+		CreatedAt:           request.RequestedAt.UTC(),
+		ProjectID:           project.ProjectID,
+		TaskID:              request.TaskID,
+		TaskType:            request.TaskType,
+		Objective:           strings.TrimSpace(request.Objective),
+		Mode:                request.Mode,
+		RoleID:              role.ID,
+		RoleVersion:         role.Version,
+		AdapterID:           adapter.ID,
+		AdapterVersion:      adapter.Version,
+		AdapterConformance:  adapter.Conformance,
+		AdapterLimitations:  uniqueStrings(adapter.Limitations),
 		AdapterCapabilities: orderedCapabilities(adapter.SupportedCapabilities),
-		Provider: adapter.Provider,
-		Runtime: adapter.Runtime,
-		ExecutionLocation: adapter.ExecutionLocation,
-		ModelBoundary: adapter.ModelBoundary,
+		Provider:            adapter.Provider,
+		Runtime:             adapter.Runtime,
+		ExecutionLocation:   adapter.ExecutionLocation,
+		ModelBoundary:       adapter.ModelBoundary,
 		RequestedCapability: request.RequestedCapability,
-		Route: selectedRoute.Source,
-		NextStep: selectedRoute.NextStep,
-		StartCardBuiltAt: project.StartCard.BuiltAt.UTC(),
-		StartCardBuiltFrom: orderedVersionStamps(project.StartCard.BuiltFrom),
-		Repositories: orderedRepositories(project.Repositories),
-		RequiredEvidence: uniqueStrings(selectedRoute.RequiredEvidence),
-		StopConditions: uniqueStrings(selectedRoute.StopConditions),
+		Route:               selectedRoute.Source,
+		NextStep:            selectedRoute.NextStep,
+		StartCardBuiltAt:    project.StartCard.BuiltAt.UTC(),
+		StartCardBuiltFrom:  orderedVersionStamps(project.StartCard.BuiltFrom),
+		Repositories:        orderedRepositories(project.Repositories),
+		RequiredEvidence:    uniqueStrings(selectedRoute.RequiredEvidence),
+		StopConditions:      uniqueStrings(selectedRoute.StopConditions),
 		ContinuationHandoff: request.ContinuationHandoffID,
-		PermissionNote: "Capability level is descriptive. Exact file, tool, repository, network and knowledge grants must be resolved and enforced independently; this pack grants no permission.",
-		SandboxNote: sandboxNote(adapter),
+		PermissionNote:      "Capability level is descriptive. Exact file, tool, repository, network and knowledge grants must be resolved and enforced independently; this pack grants no permission.",
+		SandboxNote:         sandboxNote(adapter),
 	}
 	for _, instruction := range project.Instructions {
 		pack.Instructions = append(pack.Instructions, ContextItem{Source: instruction.Source, Reasons: []string{"project instruction hierarchy, in declared order"}})

@@ -25,19 +25,19 @@ type HandoffActor struct {
 }
 
 type HandoffArtifact struct {
-	Reference  string `json:"reference"`
-	ChangeType string `json:"change_type"`
-	Digest     string `json:"digest,omitempty"`
+	Reference   string `json:"reference"`
+	ChangeType  string `json:"change_type"`
+	Digest      string `json:"digest,omitempty"`
 	ReviewState string `json:"review_state,omitempty"`
 }
 
 type HandoffRepositoryState struct {
-	RepositoryID string `json:"repository_id"`
-	Branch       string `json:"branch,omitempty"`
-	HeadCommit   string `json:"head_commit"`
-	BaseCommit   string `json:"base_commit,omitempty"`
-	WorktreeState string `json:"worktree_state"`
-	FetchTime    *time.Time `json:"fetch_time,omitempty"`
+	RepositoryID  string     `json:"repository_id"`
+	Branch        string     `json:"branch,omitempty"`
+	HeadCommit    string     `json:"head_commit"`
+	BaseCommit    string     `json:"base_commit,omitempty"`
+	WorktreeState string     `json:"worktree_state"`
+	FetchTime     *time.Time `json:"fetch_time,omitempty"`
 }
 
 type HandoffTest struct {
@@ -56,24 +56,24 @@ type HandoffSandbox struct {
 
 // Handoff is a continuation snapshot, not an authority source or permission grant.
 type Handoff struct {
-	SchemaVersion  string                   `json:"schema_version"`
-	HandoffID      string                   `json:"handoff_id"`
-	ProjectID      string                   `json:"project_id"`
-	TaskID         string                   `json:"task_id"`
-	CreatedAt      time.Time                `json:"created_at"`
-	Actor          HandoffActor             `json:"actor"`
-	Objective      string                   `json:"objective"`
-	Completed      []string                 `json:"completed"`
-	ChangedArtifacts []HandoffArtifact       `json:"changed_artifacts,omitempty"`
-	SourceVersions []VersionStamp           `json:"source_versions"`
-	RepositoryState []HandoffRepositoryState `json:"repository_state"`
-	Sandbox        *HandoffSandbox           `json:"sandbox,omitempty"`
-	PermissionsUsed []string                 `json:"permissions_used,omitempty"`
-	Tests          []HandoffTest             `json:"tests,omitempty"`
-	Evidence       []string                  `json:"evidence"`
-	Risks          []string                  `json:"risks,omitempty"`
-	OpenQuestions  []string                  `json:"open_questions"`
-	NextAction     string                   `json:"next_action"`
+	SchemaVersion    string                   `json:"schema_version"`
+	HandoffID        string                   `json:"handoff_id"`
+	ProjectID        string                   `json:"project_id"`
+	TaskID           string                   `json:"task_id"`
+	CreatedAt        time.Time                `json:"created_at"`
+	Actor            HandoffActor             `json:"actor"`
+	Objective        string                   `json:"objective"`
+	Completed        []string                 `json:"completed"`
+	ChangedArtifacts []HandoffArtifact        `json:"changed_artifacts,omitempty"`
+	SourceVersions   []VersionStamp           `json:"source_versions"`
+	RepositoryState  []HandoffRepositoryState `json:"repository_state"`
+	Sandbox          *HandoffSandbox          `json:"sandbox,omitempty"`
+	PermissionsUsed  []string                 `json:"permissions_used,omitempty"`
+	Tests            []HandoffTest            `json:"tests,omitempty"`
+	Evidence         []string                 `json:"evidence"`
+	Risks            []string                 `json:"risks,omitempty"`
+	OpenQuestions    []string                 `json:"open_questions"`
+	NextAction       string                   `json:"next_action"`
 }
 
 func DecodeHandoff(data []byte) (Handoff, error) {
