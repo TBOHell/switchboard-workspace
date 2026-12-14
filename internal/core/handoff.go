@@ -173,7 +173,7 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 	if err != nil {
 		return agentops.HandoffLifecycleRecord{}, err
 	}
-	record, err := core.handoffs.Get(ctx, handoffID)
+	record, err := core.lifecycle.Get(ctx, handoffID)
 	if err != nil {
 		return agentops.HandoffLifecycleRecord{}, err
 	}
