@@ -10,6 +10,7 @@
 | Git remotes vs local authority | ADR-0003, Repository Manager, project authority, repository workflow, M1 | Clarified: normal Git working copies/remotes remain; fetch is not integration; local clone is not a forced universal home. |
 | Fetch-on-entry behavior | Requirements, Repository Manager contract/workflow, G1/G3 and M1 | Clarified: inspect local state first; fetch only authorized controlled remote-tracking refs; no pull/prune/local branch update; stale timestamp shown offline. |
 | Asset identity vs Git identity | Asset Registry, asset revision model, project authority, component boundaries | Clarified: Asset Registry IDs for logical non-Git assets; Git commits remain revision authority for Git-tracked content. |
+| Source identity vs source version | Relational data model, Knowledge Engine, Knowledge API, Research Package | Corrected: stable Source identity is separate from immutable SourceVersion; extraction/evidence points to exact source version and locator. |
 | Knowledge Engine vs Tool Chest | Knowledge Engine, processor contract, Tool Chest, component boundaries, M3/M5 | Clarified: Engine owns provenance/scheduling/indexing; Tool Chest supplies executable packages; Sandbox Manager enforces execution. |
 | Untrusted processor execution | Processor contract, G1, M3 | Clarified: no hostile parser runs unrestricted; minimum G1-verified isolation required. |
 | Managed agent sandbox lifecycle | ADR-0008, Agent Operations, session state machine, M6 | Clarified: every managed session gets a new sandbox; continuation creates a new session; no blind resume after interruption. |
@@ -25,6 +26,7 @@
 - WAL with synchronous=NORMAL can lose a recent commit after power loss; FULL adds a sync per commit for stronger durability.
 - FTS5 unicode61 is the default tokenizer; default diacritic removal applies to Latin script, not universal language stemming.
 - Go driver comparison is a shortlist, not a decision. mattn is the native-C performance candidate; modernc is the CGo-free candidate; ncruces is a secondary portability option. A third-party benchmark is treated as indicative only.
+- Draft JSON Schemas and 36 valid/invalid fixture files pass the automated Draft 2020-12 validator with format checking.
 
 ## 3. Remaining inconsistencies/decisions to close
 1. Project manifest serialization and canonical filename are not approved.
@@ -32,7 +34,7 @@
 3. Agent event payloads and streaming/backpressure semantics need more detail.
 4. Permission selectors, inheritance edge cases and approval UX need final contracts.
 5. Conversation capture/retention/deletion requires owner approval.
-6. Relational schema and migrations are not yet concrete DDL.
+6. Relational schema and migrations are a proposed table map, not migration-ready DDL.
 7. Backup retention/destination/RPO/RTO are not selected.
 8. Sandbox and native application controls have no target-machine evidence yet.
 9. SQLite driver and tuning have no target-machine benchmark yet.

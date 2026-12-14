@@ -2,7 +2,7 @@
 
 ## Current state
 Working branch: `spec/phase-a-foundation`  
-Latest committed specification snapshot: `25a51701f5091dd09fc3bfb0b58be091a49b6621`.
+Latest committed specification snapshot: `166a57c3e2d1cfb7fdcbb93bd48d0aa27e1b64c3`.
 
 Phase A only. No Switchboard product implementation has begun. `main` has not been merged or changed during this work.
 
@@ -11,12 +11,10 @@ Expanded architecture into contracts for Local Core runtime/home/API security; p
 
 Recorded accepted ADRs for Single Authority/Multiple Interfaces, Complete Local Operability and Local by Default/Network by Exception, in addition to the earlier accepted decisions.
 
-Added 18 draft JSON Schemas and 36 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The schema workflow has passed on the current schema set.
+Added 18 draft JSON Schemas and 36 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The schema workflow has passed. Added a first-pass cross-document consistency review.
 
 ## Validation evidence
 GitHub Actions run `49342666495` completed successfully for commit `39803ca617e36f44667c2fa59820a9c075c69c07`. The job ran `python tests/validate_schemas.py` and reported: **“Validated 18 draft schemas and 36 fixtures.”** It used JSON Schema Draft 2020-12 with format checking.
-
-The later commit `25a51701f5091dd09fc3bfb0b58be091a49b6621` changed documentation only; schema files and fixtures were unchanged.
 
 ## Important corrections made
 - Managed sessions create a new sandbox per session; continuation does not silently resume an old sandbox.
@@ -26,6 +24,7 @@ The later commit `25a51701f5091dd09fc3bfb0b58be091a49b6621` changed documentatio
 - Project manifest JSON schema is a candidate only; serialization remains an owner decision.
 - Agent Director-only external readers remain unmanaged and cannot be represented as locally sandboxed.
 - Single Authority applies to the Local Core/Knowledge Store, while project authority remains declared per information type.
+- Source identity and immutable source versions are separate records; evidence points to an exact version and locator.
 - SQLite WAL is local-filesystem only, one-writer, with checkpoint/read-transaction behavior explicitly accounted for. FULL durability is proposed, not benchmarked.
 - Driver shortlist: mattn for native-C performance; modernc for CGo-free; ncruces as secondary portability candidate. No driver is selected.
 
@@ -45,4 +44,4 @@ The first-pass review found no known contradiction in the reconciled authority, 
 10. Obtain explicit owner approval before Phase B.
 
 ## Next action
-Continue Phase A by closing the remaining interface/data-lifecycle decisions and deepening the implementation contracts. Do not implement product software or merge to `main`.
+Continue Phase A by closing the remaining interface/data-lifecycle decisions and deepening implementation contracts. Do not implement product software or merge to `main`.
