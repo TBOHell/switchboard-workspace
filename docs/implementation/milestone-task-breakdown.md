@@ -15,13 +15,13 @@
 **Gate:** safe-write, idempotency, mixed-authority fixture, backup/restore and offline evidence.
 
 ## M1 — Agent Operations foundations
-1. Finalize project manifest schema and instruction precedence.
+1. Finalize project manifest semantics/schema after owner selects serialization.
 2. Implement project entry/context resolver with source version stamps.
 3. Implement role/adapter compatibility registry and conformance fixtures.
 4. Implement task/permission resolution and audit records.
 5. Implement handoff/checkpoint schema and validator.
 6. Implement local Git inspection and repository registration.
-7. Implement fetch policy representation; only enable fetch after Gateway path exists.
+7. Implement fetch policy representation; only enable fetch after Gateway path exists and controlled refspec checks pass.
 8. Add stale context and ambiguous authority stop conditions.
 
 **Gate:** two adapter fixtures receive equivalent policy; entry pack is reproducible; local Git state accurate offline; no unauthorized remote operation.
@@ -41,15 +41,16 @@
 ## M3 — Knowledge Engine
 1. Select Go SQLite driver from benchmark evidence.
 2. Implement migrations, connection policy, foreign keys, writer coordinator and backup API.
-3. Implement source catalog and processor registry.
-4. Implement extraction run model and initial text/PDF/image/Krita stations.
-5. Implement FTS5 indexing with source/version/locator references.
-6. Implement Knowledge API authorization, search and provenance trace.
-7. Implement Proposed/Verified/Decided transitions and review gate.
-8. Implement Research Package validation/intake.
-9. Implement backup/restore for non-rebuildable knowledge.
+3. Implement source identity/version catalog and processor registry.
+4. Enable untrusted processors only after minimum G1-verified isolation is available; otherwise keep them disabled or use an explicitly approved trusted-input mode.
+5. Implement extraction run model and initial text/PDF/image/Krita stations.
+6. Implement FTS5 indexing with source/version/locator references.
+7. Implement Knowledge API authorization, search and provenance trace.
+8. Implement Proposed/Verified/Decided transitions and review gate.
+9. Implement Research Package validation/intake.
+10. Implement backup/restore for non-rebuildable knowledge.
 
-**Gate:** source-linked recall, state-transition tests, FTS rebuild equivalence, concurrency/crash/restore evidence.
+**Gate:** source-linked recall, state-transition tests, FTS rebuild equivalence, concurrency/crash/restore evidence, and no untrusted processor execution outside verified isolation.
 
 ## M4 — Live Files
 1. Define per-application save-completion profiles.
@@ -63,35 +64,36 @@
 **Gate:** rapid-save, temp-rename, multi-file save, crash, sleep/wake and no-partial-read drills.
 
 ## M5 — Workshop and Tool Chest
-1. Finalize Tool Chest contract and capability evidence model.
+1. Finalize Tool Chest contract, package trust and capability evidence model.
 2. Implement install/inspect/approve/configure/disable lifecycle.
 3. Implement Launch-level native app integrations.
 4. Implement processor tool execution through Sandbox Manager.
 5. Implement session tracking and conflicting-editor warnings.
 6. Verify per-tool filesystem/network/resource enforcement.
-7. Implement update compatibility and permission-diff review.
+7. Implement update compatibility, rollback and permission-diff review.
 
 **Gate:** tool install grants no permissions; capability declarations match tests; ungranted operations denied where claimed.
 
 ## M6 — Agent Runtime and Conversations
 1. Finalize agent event protocol and capability manifest.
 2. Implement adapter host and session state machine.
-3. Implement sandbox lifecycle and scoped session pack.
+3. Implement local sandbox lifecycle and scoped session pack.
 4. Implement stop/cancel/resource limit and interrupted-session recovery.
 5. Implement conversation capture and owner-approved lifecycle.
 6. Implement Researcher role and package production/intake.
 7. Implement Agent Director generation/publication and external submission intake.
 8. Implement multi-agent coordination without shared-writer workspaces.
 9. Implement staging/review and apply handlers for supported output types.
+10. Distinguish local inference from remote inference; remote provider execution is never labelled locally sandboxed.
 
-**Gate:** two adapters pass equivalent role tests; isolation/cleanup verified; output cannot bypass staging; data lifecycle drills pass.
+**Gate:** two adapters pass equivalent role tests; local isolation/cleanup verified; remote egress boundary recorded; output cannot bypass staging; data lifecycle drills pass.
 
 ## M7 — Desktop App
 1. Evaluate toolkit against Linux integration, accessibility, file dialogs, native app launch, packaging and maintenance.
 2. Implement Application profile.
 3. Implement Workspace profile using same core operations.
 4. Implement Headless service lifecycle without unintended network listener.
-5. Implement status, approval, activity and recovery views.
+5. Implement separate status dimensions, approval, activity and recovery views.
 6. Run end-to-end offline, upgrade and recovery tests.
 
 **Gate:** same core semantics across CLI/UI; profiles pass offline/recovery tests; human-operation tests pass.

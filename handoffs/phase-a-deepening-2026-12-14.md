@@ -2,12 +2,12 @@
 
 ## Current state
 Working branch: `spec/phase-a-foundation`  
-Latest committed specification snapshot: `054570a90814376becd574c51f9570b2ac3c1713`.
+Latest committed specification snapshot: `d5777d86c47c8f539a1701de01c631961d1e2abf`.
 
 Phase A only. No Switchboard product implementation has begun. `main` has not been merged or changed during this work.
 
 ## Work completed
-Expanded architecture into contracts for Local Core runtime/home/API security; project records and Design Brain-style entry/context; Git operations and user/agent workflows; asset identity/revision/location; SQLite storage, driver evaluation and relational model; Knowledge Engine processors/retrieval; Researcher and Research Packages; managed agent lifecycle/delegation; permissions and approvals; staging/review; conversation lifecycle; Agent Director publication; backups; audit; Tool Chest/package trust; Gateway; Live Files; G1 feasibility; attack scenarios; requirements traceability and golden fixtures.
+Expanded architecture into contracts for Local Core runtime/home/API security; project records and Design Brain-style entry/context; Git operations and user/agent workflows; asset identity/revision/location; SQLite storage, driver evaluation and relational model; Knowledge Engine processors/retrieval; Researcher and Research Packages; managed agent lifecycle/delegation; permissions and approvals; staging/review; conversation lifecycle; Agent Director publication; backups; audit; Tool Chest/package trust; Gateway; Live Files; G1 feasibility; attack scenarios; requirements traceability and golden fixtures. Added a detailed M0-M7/G1-G3 task breakdown.
 
 Recorded 17 accepted ADRs and 7 proposed ADRs. The proposed set covers JSON manifest, SQLite driver/durability, conversation retention, local-first backup, sandbox backend and remote-provider isolation boundary.
 
