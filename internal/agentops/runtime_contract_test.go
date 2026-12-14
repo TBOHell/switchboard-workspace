@@ -163,12 +163,13 @@ func TestEventSequenceGuardValidatesCheckpointCursor(t *testing.T) {
 			LastSequence: 1, StateDigest: strings.Repeat("d", 64), CreatedAt: input.RequestedAt.Add(time.Second),
 		},
 	}
-	if err := guard.ValidateResult(result); err != nil {
-		t.Fatal(err)
-	}
 	result.Checkpoint.LastSequence = 2
 	if err := guard.ValidateResult(result); err == nil {
 		t.Fatal("checkpoint cursor must match the last accepted event")
+	}
+	result.Checkpoint.LastSequence = 1
+	if err := guard.ValidateResult(result); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -283,5 +284,27 @@ func TestRuntimeCheckpointCannotPostdateTerminalResult(t *testing.T) {
 	}
 	if err := ValidateRuntimeResult(input, result); err == nil {
 		t.Fatal("checkpoint created after terminal result must be rejected")
+	}
+}
+
+func TestEventSequenceGuardRejectsResultTimestampBeforeLastEvent(t *testing.T) {
+	input := validRuntimeInput()
+	guard, err := NewEventSequenceGuard(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := RuntimeEvent{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Sequence: 1, Kind: RuntimeEventMessage, OccurredAt: input.RequestedAt.Add(2 * time.Minute),
+	}
+	if err := guard.Accept(event); err != nil {
+		t.Fatal(err)
+	}
+	result := RuntimeResult{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Outcome: RuntimeOutcomeCompleted, OccurredAt: input.RequestedAt.Add(time.Minute),
+	}
+	if err := guard.ValidateResult(result); err == nil {
+		t.Fatal("terminal result cannot predate the last accepted event")
 	}
 }

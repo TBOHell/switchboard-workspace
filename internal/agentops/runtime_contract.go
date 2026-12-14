@@ -17,6 +17,7 @@ const (
 	MaxRuntimeFailureCodeBytes     = 128
 	MaxRuntimeFailureMessageBytes  = 4 << 10
 	MaxRuntimeOutputProposals      = 128
+	MaxRuntimeProposalIDBytes      = 128
 	MaxRuntimeProposalSummaryBytes = 4 << 10
 	MaxRuntimeArtifactKindBytes    = 128
 )
@@ -87,6 +88,7 @@ type RuntimeEvent struct {
 type EventSequenceGuard struct {
 	input          AdapterSessionInput
 	lastSequence   uint64
+	lastOccurredAt time.Time
 	terminalKind   RuntimeEventKind
 	resultReceived bool
 }
@@ -136,6 +138,7 @@ func (guard *EventSequenceGuard) Accept(event RuntimeEvent) error {
 		}
 	}
 	guard.lastSequence = event.Sequence
+	guard.lastOccurredAt = event.OccurredAt
 	if event.Kind == RuntimeEventCompleted || event.Kind == RuntimeEventFailed {
 		guard.terminalKind = event.Kind
 	}
@@ -151,6 +154,9 @@ func (guard *EventSequenceGuard) ValidateResult(result RuntimeResult) error {
 	}
 	if err := ValidateRuntimeResult(guard.input, result); err != nil {
 		return err
+	}
+	if !guard.lastOccurredAt.IsZero() && result.OccurredAt.Before(guard.lastOccurredAt) {
+		return errors.New("runtime result timestamp predates the last accepted event")
 	}
 	if result.Checkpoint != nil && result.Checkpoint.LastSequence != guard.lastSequence {
 		return errors.New("checkpoint sequence does not match the last accepted runtime event")
@@ -181,8 +187,8 @@ type RuntimeOutputProposal struct {
 }
 
 func (proposal RuntimeOutputProposal) Validate() error {
-	if !canonicalRequired(proposal.ProposalID) || !canonicalRequired(proposal.ArtifactKind) ||
-		len(proposal.ArtifactKind) > MaxRuntimeArtifactKindBytes ||
+	if !canonicalRequired(proposal.ProposalID) || len(proposal.ProposalID) > MaxRuntimeProposalIDBytes ||
+		!canonicalRequired(proposal.ArtifactKind) || len(proposal.ArtifactKind) > MaxRuntimeArtifactKindBytes ||
 		len(proposal.Summary) > MaxRuntimeProposalSummaryBytes {
 		return errors.New("runtime output proposal requires canonical identity and bounded artifact kind/summary")
 	}

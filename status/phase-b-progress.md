@@ -164,3 +164,6 @@ The internal Go envelope now:
 - Rejects checkpoint timestamps outside the session/result interval.
 
 No wire format, transport, event retry protocol, adapter launcher, permission request vocabulary or checkpoint persistence was added. Those remain separate contract/runtime decisions.
+
+
+**M1.5 verification:** GitHub Actions run [49410349081](https://github.com/TBOHell/switchboard-workspace/actions/runs/49410349081) passed all Go package tests and integrated M0 checks with the terminal-event, bounded-metadata and media-type validation changes. The hosted offline-isolation step was skipped because the runner cannot create an unprivileged network namespace.
