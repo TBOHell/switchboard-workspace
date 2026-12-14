@@ -1,10 +1,10 @@
 # Repository instructions for agents
 
 ## Scope
-This repository is the sole active work area for Switchboard specification and eventual implementation. Do not modify any other repository. Existing Switchboard and Design Brain repositories remain untouched unless the owner gives separate explicit authorization.
+This repository is the sole active work area for Switchboard specification and implementation. Do not modify any other repository. Existing Switchboard and Design Brain repositories remain untouched unless the owner gives separate explicit authorization.
 
 ## Phase control
-Current phase: **Phase A — specification**. Do not begin software implementation until the owner approves the consolidated specification and authorizes Phase B.
+Current phase: **Phase B — implementation authorized on 2026-12-14**. Work begins with M0 Foundations. Keep implementation on task branches. Do not merge into `main` without explicit approval.
 
 ## Required reading
 Before work:
@@ -12,10 +12,8 @@ Before work:
 2. Read `docs/vision/product-definition.md`.
 3. Read `docs/architecture/overview.md` and the component specification relevant to the task.
 4. Read applicable accepted decisions in `decisions/accepted/`.
-5. Check `status/open-questions.md` and `status/decision-register.md`.
+5. Check `status/open-questions.md`, `status/decision-register.md`, and `status/phase-b-progress.md`.
 6. Check branch, working tree, and latest status/handoff.
-
-Read only additional project context needed; cite files used in the handoff.
 
 ## Authority and decisions
 - Accepted decisions are recorded in `decisions/accepted/`.
@@ -28,8 +26,7 @@ Read only additional project context needed; cite files used in the handoff.
 
 ## Agent-agnostic requirements
 - Roles are work configurations (Researcher, Developer, Designer, Analyst, etc.).
-- Adapters integrate providers/runtimes (Claude Code, local runtimes, other supported systems).
-- No provider receives authority because of identity or brand.
+- Adapters integrate providers/runtimes; no provider receives authority because of identity or brand.
 - The Switchboard operating contract is provider-independent.
 - Agent Director-only external readers are not sandboxed or permission-enforced unless a controlled adapter provides that enforcement.
 - Remote provider inference runs outside the local OS sandbox; only the local connector, workspace, tools, credentials and egress boundary can be locally mediated. Never describe remote inference as locally sandboxed.
@@ -43,17 +40,11 @@ Read only additional project context needed; cite files used in the handoff.
 - Preserve source provenance and freshness for derived knowledge.
 - Route agent-produced work through staging and review before acceptance.
 
-## Documentation workflow
-- Keep specifications, interfaces, tests, and milestones synchronized.
-- Update decision records when decisions change.
-- Mark unresolved technical choices as open.
-- Prefer explicit contracts, state transitions, failure behavior, and acceptance tests.
-- Every meaningful work session leaves a handoff with files changed, evidence, questions, and next action.
-
-## Implementation workflow (Phase B only)
-- Follow the approved milestone specification.
+## Implementation workflow
+- Follow the approved milestone specification and work in dependency order.
 - Work on task branches/worktrees; do not work directly on protected branches.
-- Write/update tests before claiming completion.
-- Run relevant, offline, permission, and security checks.
-- Report tests that could not run.
+- Write/update tests with each behavior change.
+- Run relevant tests, offline checks, static checks and security checks.
+- Report tests that could not run and distinguish unit-test evidence from host enforcement evidence.
 - Never claim enforcement based only on configuration or documentation.
+- Every meaningful work session leaves a handoff with files changed, evidence, questions, and next action.

@@ -1,18 +1,9 @@
 # Implementation roadmap
 
-**Status:** Adopted order; detailed milestone specs are maintained in this directory.
+**Status:** Phase B authorized by owner on 2026-12-14. Implementation begins with M0.
 
-## Phase A — Complete specification
-1. Product foundation and accepted architecture decisions.
-2. Component specifications and boundaries.
-3. Data model and authority model.
-4. Interface/API contracts.
-5. Security, permissions and threat model.
-6. Testing and acceptance criteria.
-7. M0-M7 and G1-G3 milestone specs.
-8. Consistency review and owner approval.
-
-Phase B begins only after explicit owner approval.
+## Phase A — Specification baseline
+The consolidated Phase A specification is the implementation baseline at commit `2bc3847da2890c36f94d785e1f7bacb92204a257`. Owner approval authorizes Phase B. Unresolved proposals and target-machine evidence gates remain open and continue to constrain dependent milestones; approval does not silently accept every proposed ADR.
 
 ## Phase B — Main milestone chain
 - **M0 Foundations:** repository layout, home/runtime, safe writes, journal, test harness, authority declarations, backups/restore and offline baseline.
@@ -30,7 +21,7 @@ Phase B begins only after explicit owner approval.
 - **G3 Enforcement:** follows G2 and M5; prove controlled components cannot bypass Gateway. Required before enabling network-managed cloud agents or network-enabled tools.
 
 ## Dependency rules
-M5 requires G1 evidence. M6 managed agents require tested sandbox backend. M3 untrusted processors require a minimum G1-verified isolation profile; unsupported processors remain disabled. Network-enabled managed agents require G3 or remain disabled/clearly uncontrolled. Local agents and Local Core never depend on Gateway. Remote fetch requires authorized route. Researcher design begins in Phase A; external research execution needs approved Gateway. Agent Director generation/local export works offline; remote publication/submissions require Gateway after G2/G3 plus review workflow.
+M5 requires G1 evidence. M6 managed agents require tested sandbox backend. M3 untrusted processors require a minimum G1-verified isolation profile; unsupported processors remain disabled. Network-enabled managed agents require G3 or remain disabled/clearly uncontrolled. Local agents and Local Core never depend on Gateway. Offline operation is a release gate, not a later enhancement.
 
 ## Development controls
 One bounded step per session; reviewed milestone spec and testable “Done when”; task branches/worktrees; protected integration requires approval; update code/tests/docs/decisions/handoffs together. Marketplace, remote-work and broad cloud orchestration are not implicit scope.

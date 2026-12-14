@@ -5,7 +5,7 @@ Switchboard is a local-first environment for working with projects, files, knowl
 This repository is the single active home for the complete Switchboard project: product definition, architecture, specifications, decisions, tests, documentation, and implementation.
 
 ## Current phase
-**Phase A — Consolidated specification draft in owner review.** Phase B implementation begins only after the specification has been reviewed and approved.
+**Phase B — implementation authorized.** Work is beginning with M0 Foundations on task branches. The Phase A specification remains the baseline; unresolved decisions continue to block only the milestones that depend on them.
 
 ## Start here
 - [Product definition](docs/vision/product-definition.md)
@@ -17,9 +17,7 @@ This repository is the single active home for the complete Switchboard project: 
 - [Build roadmap](docs/implementation/roadmap.md)
 - [Open questions](status/open-questions.md)
 - [Decision register](status/decision-register.md)
-- [Proposed decisions](decisions/proposed/README.md)
-- [Current Phase A progress](status/phase-a-progress.md)
-- [Phase A owner review and decisions](docs/implementation/phase-a-owner-review.md)
+- [Phase B progress](status/phase-b-progress.md)
 
 ## Working rules
 - This is the only active Switchboard repository.
@@ -32,6 +30,7 @@ This repository is the single active home for the complete Switchboard project: 
 - Every managed session has a local session-scoped enforcement boundary. Local runtimes/tools execute inside it; remote inference is externally hosted and only locally mediated.
 - Agent Director-only external agents are Switchboard-aware, not automatically managed.
 - Do not commit credentials, private project data, personal information, or secret configuration to this public repository.
+- Do not merge implementation branches into `main` without explicit owner approval.
 
-## Status
-This branch contains the Phase A working specification. A documented decision does not imply implementation or verified enforcement.
+## M0 status
+The initial Go foundation provides home-directory initialization, atomic record replacement and a durable idempotency journal. It is an early implementation slice, not a complete Local Core. See [Phase B progress](status/phase-b-progress.md).

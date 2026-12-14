@@ -1,6 +1,6 @@
 # Phase A — Owner review and decision sheet
 
-**Status:** The specification branch is reviewable as a consolidated draft. Phase B is not authorized. Draft completeness does not equal owner approval, and target-machine evidence cannot be replaced by documentation.
+**Status:** Phase A specification baseline approved for Phase B implementation by the owner on 2026-12-14. Approval authorizes implementation; it does not automatically accept every proposed ADR or waive target-machine evidence gates.
 
 ## 1. Recommended decisions
 
@@ -14,44 +14,20 @@
 | ADR-0023 | Sandbox backend | Evaluate rootless Podman first and Bubblewrap second; select only after G1 host evidence; no silent downgrade | M3/M5/M6 processor and agent isolation |
 | ADR-0024 | Remote-provider boundary | Remote inference is external, not locally sandboxed; local connector/workspace/tools/credentials/egress are locally mediated and labelled separately | Managed remote adapter and Agent Director integration |
 
-These recommendations are deliberately conservative. They do not assert that the selected driver or sandbox has passed target tests.
+These recommendations are conservative proposals. They do not assert that the selected driver or sandbox has passed target tests.
 
 ## 2. Interface proposals ready for review
+The local API, permission selectors, agent event protocol, Research Package and multi-file asset contracts remain the draft implementation baseline. Changes discovered during implementation must be evidenced and recorded rather than silently changing the product boundary.
 
-**Local API:** Unix domain sockets on Linux; NDJSON frames; Core endpoint for trusted presentation clients; session-scoped broker endpoint for agents/tools; peer credentials plus short-lived scoped capability; no TCP listener by default. See docs/interfaces/local-api-wire-protocol.md.
+## 3. Evidence-dependent work
+- SQLite driver and durability behavior require target-machine benchmarks.
+- Sandbox backend and bypass resistance require G1 host evidence.
+- Native application isolation is assessed per application/version.
+- Large-binary retention needs storage-cost evidence.
+- GUI toolkit selection remains in M7.
 
-**Permissions:** typed target selectors; default deny; deny-wins restrictive intersection; human approval is separate from policy permission; enforcement reported per capability. See docs/interfaces/permission-selector-language.md.
+## 4. Remaining decisions
+ADR-0018 through ADR-0024 remain proposed until explicitly accepted, rejected or modified. Their safe defaults and milestone dependencies remain in the relevant records. M0 can proceed without resolving decisions that belong to later milestones.
 
-**Agent events:** operation-specific JSON payloads; ordered per-session event IDs/sequence; durable acknowledgement of critical events; bounded backpressure; cancellation on a separate control channel. See docs/interfaces/agent-protocol.md.
-
-**Research packages:** exact source-version and locator for each evidence item; publication and retrieval dates are distinct; origin groups prevent syndicated repetition being counted as independent support.
-
-**Multi-file assets:** one logical asset ID with immutable member manifests; package completeness requires a stable application-specific snapshot; incomplete captures never replace complete revisions. See docs/specifications/multi-file-asset-model.md.
-
-These are proposed contracts. Their schemas and fixtures can be refined without changing the accepted product boundaries.
-
-## 3. Evidence-dependent work that must not be guessed
-
-- **SQLite:** benchmark on the actual target laptop/filesystem. Record SQLite/driver versions, FTS5, integrity, contention, checkpoint/WAL growth, crash recovery, online backup/restore, build portability and p50/p95/p99 latency.
-- **Sandbox:** record OS/kernel/user namespace support; test path/symlink escape, process isolation, DNS/IPv4/IPv6/raw sockets/LAN, credentials/IPC, resource caps, cleanup and compatibility for each native app.
-- **Native application control:** label each application/version and launch mode as enforced, partly enforced, declared-only or unavailable.
-- **Large-binary retention:** determine snapshot/backup storage cost before choosing a history policy.
-- **GUI toolkit:** choose in M7 after testing native launch, file dialogs, accessibility, packaging and maintenance.
-
-## 4. Remaining owner choices
-1. Confirm or revise the manifest serialization and candidate registry path (ADR-0018).
-2. Approve, modify or reject visible managed-session conversation capture/deletion behavior (ADR-0021).
-3. Select backup destination, cadence, retention, encryption/key ownership and recovery objectives (ADR-0022).
-4. Approve the sandbox evaluation order, not a runtime selection (ADR-0023).
-5. Approve the remote-provider assurance language before managed cloud adapters (ADR-0024).
-6. Confirm whether the proposed local API/permission/event contracts are acceptable as draft 0.1 interfaces.
-
-## 5. Phase A exit criteria
-Phase A closes only after:
-- Draft contracts, schemas, milestones, test fixtures and requirement traceability are reviewed together.
-- Owner decisions above are accepted/rejected/modified in ADRs.
-- Target-specific G1 and SQLite benchmark evidence is planned against the actual machine and later recorded.
-- Cross-document consistency and automated checks pass on the reviewed commit.
-- Owner explicitly authorizes Phase B.
-
-Until then, Switchboard remains in Phase A. No product implementation, branch merge or changes to other repositories are authorized by this review sheet.
+## 5. Phase B authorization
+Owner approval to move to Phase B was given on 2026-12-14. Implementation is authorized on task branches. No merge into `main`, publication of project data, destructive operation on user originals, or changes to other repositories are implied by this authorization.
