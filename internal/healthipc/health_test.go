@@ -1,7 +1,10 @@
 package healthipc
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -87,4 +90,38 @@ func TestRemoveStaleSocketOnlyWhenNoListenerExists(t *testing.T) {
 	active.SetUnlinkOnClose(false)
 	if err := RemoveStaleSocket(activePath); err == nil { t.Fatal("expected active socket refusal") }
 	if _, err := os.Lstat(activePath); err != nil { t.Fatalf("active socket was removed: %v", err) }
+}
+
+func TestHealthIPCRejectsUnsupportedAndOversizedRequests(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "core.sock")
+	server, err := Listen(path)
+	if err != nil { t.Fatal(err) }
+	defer server.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(ctx) }()
+	defer func() { cancel(); <-done }()
+
+	conn, err := net.Dial("unix", path)
+	if err != nil { t.Fatal(err) }
+	if _, err := fmt.Fprintln(conn, `{"version":99,"action":"health"}`); err != nil { t.Fatal(err) }
+	var response Response
+	if err := json.NewDecoder(conn).Decode(&response); err != nil { t.Fatal(err) }
+	conn.Close()
+	if response.OK || response.Error != "unsupported protocol version" {
+		t.Fatalf("unsupported protocol response = %#v", response)
+	}
+
+	conn, err = net.Dial("unix", path)
+	if err != nil { t.Fatal(err) }
+	_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := conn.Write(bytes.Repeat([]byte("x"), maxRequestBytes+32)); err != nil { t.Fatal(err) }
+	if _, err := conn.Read(make([]byte, 1)); err == nil {
+		t.Fatal("oversized request connection was not closed")
+	}
+	conn.Close()
+
+	if _, err := Check(path); err != nil {
+		t.Fatalf("valid health request failed after rejected input: %v", err)
+	}
 }
