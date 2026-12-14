@@ -21,6 +21,7 @@
 | Local Core/Gateway boundary | ADR-0002, ADR-0016, ADR-0017, Gateway, G1-G3 | Clarified: local functionality does not depend on Gateway; network denied by default; no direct-network fallback when Gateway fails. |
 | SQLite concurrency/durability | SQLite storage/profile/driver evaluation, M3 | Clarified: one coordinated writer, bounded readers, WAL candidate, FULL durability candidate, local filesystem only; benchmark still required. |
 | Permissions | Permission policy/evaluation/selector, security model and schema fixtures | Clarified: independent grants, deny-wins restrictive intersection, human approval is separate from policy permission, enforcement is reported per capability. |
+| Data lifecycle | Data lifecycle matrix, conversation lifecycle, backup policy and deletion drills | Clarified: originals, derivatives, proposals, decisions, conversations, artifacts, audit and backups have distinct retention/deletion behavior; destructive actions preview dependencies and backup copies. |
 | Status vocabulary | Status model, requirements, M7, acceptance matrix | Clarified: authority, freshness, knowledge state, permission, enforcement and submission are separate dimensions. |
 
 ## 2. Technical evidence incorporated
@@ -28,7 +29,7 @@
 - WAL with synchronous=NORMAL can lose a recent commit after power loss; FULL adds a sync per commit for stronger durability.
 - FTS5 unicode61 is the default tokenizer; default diacritic removal applies to Latin script, not universal language stemming.
 - Go driver comparison is a shortlist, not a decision. mattn is the native-C performance candidate; modernc is the CGo-free candidate; ncruces is a secondary portability option. A third-party benchmark is treated as indicative only.
-- Draft JSON Schemas and 46 synthetic fixtures pass the automated Draft 2020-12 validator with format checking. Extra cases test remote isolation labels, API errors, idempotency, source-level evidence and permission constraints.
+- Draft JSON Schemas and 48 synthetic fixtures pass the automated Draft 2020-12 validator with format checking. Extra cases test remote isolation labels, API errors, idempotency, source-level evidence and permission constraints, Gateway data classes and data-lifecycle deletion paths.
 
 ## 3. Remaining inconsistencies/decisions to close
 1. Project manifest serialization and canonical filename are not approved.

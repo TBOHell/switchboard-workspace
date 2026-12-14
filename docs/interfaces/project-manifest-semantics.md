@@ -15,7 +15,7 @@ It defines stable project identity, purpose, source authorities, policies and re
 - `knowledge`: indexing/extraction, source access, retention and stale handling.
 - `roles`: allowed roles, task scopes and capability requirements.
 - `permissions`: default and task-specific file/tool/network/repository/resource rules.
-- `gateway`: named destinations and permitted purposes/operations.
+- `gateway`: named destinations and permitted purposes, operations, data classes and expiry.
 - `backup`: recovery classes, destinations and retention references.
 - `publication`: Agent Director allowlists, audience and approval requirements.
 - `extensions`: namespaced optional fields with declared version/owner.

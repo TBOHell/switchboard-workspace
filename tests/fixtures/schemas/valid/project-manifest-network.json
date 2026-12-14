@@ -1,0 +1,40 @@
+{
+  "schema_version": "0.1",
+  "project": {
+    "id": "fixture-project-network",
+    "name": "Fixture Network Project",
+    "purpose": "Synthetic gateway policy fixture",
+    "state": "active"
+  },
+  "instructions": [],
+  "records": [],
+  "repositories": [],
+  "asset_roots": [],
+  "knowledge": {
+    "indexing_enabled": true
+  },
+  "roles": [],
+  "permissions": {
+    "default_network": "deny"
+  },
+  "gateway": {
+    "default": "deny",
+    "destinations": [
+      {
+        "destination_id": "research-search",
+        "purpose": "Public-source research",
+        "operations": [
+          "GET"
+        ],
+        "data_classes": [
+          "public_query"
+        ]
+      }
+    ]
+  },
+  "backup": {},
+  "publication": {
+    "agent_director_enabled": false,
+    "allowlist": []
+  }
+}
