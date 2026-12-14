@@ -34,23 +34,24 @@ const (
 )
 
 type Snapshot struct {
-	Root                string       \`json:"root"\`
-	Head                string       \`json:"head,omitempty"\`
-	HasCommit           bool         \`json:"has_commit"\`
-	Branch              string       \`json:"branch,omitempty"\`
-	Detached            bool         \`json:"detached"\`
-	Upstream            string       \`json:"upstream,omitempty"\`
-	Relationship        Relationship \`json:"relationship"\`
-	ComparisonFreshness Freshness    \`json:"comparison_freshness"\`
-	Ahead               int          \`json:"ahead"\`
-	Behind              int          \`json:"behind"\`
-	Dirty               bool         \`json:"dirty"\`
-	Staged              bool         \`json:"staged"\`
-	Unstaged            bool         \`json:"unstaged"\`
-	Untracked           bool         \`json:"untracked"\`
-	Conflicted          bool         \`json:"conflicted"\`
-	ChangedPaths        []string     \`json:"changed_paths"\`
-	ActiveOperation     string       \`json:"active_operation,omitempty"\`
+	Root                string       `json:"root"`
+	Head                string       `json:"head,omitempty"`
+	HasCommit           bool         `json:"has_commit"`
+	Branch              string       `json:"branch,omitempty"`
+	Detached            bool         `json:"detached"`
+	Upstream            string       `json:"upstream,omitempty"`
+	Remotes             []string     `json:"remotes"`
+	Relationship        Relationship `json:"relationship"`
+	ComparisonFreshness Freshness    `json:"comparison_freshness"`
+	Ahead               int          `json:"ahead"`
+	Behind              int          `json:"behind"`
+	Dirty               bool         `json:"dirty"`
+	Staged              bool         `json:"staged"`
+	Unstaged            bool         `json:"unstaged"`
+	Untracked           bool         `json:"untracked"`
+	Conflicted          bool         `json:"conflicted"`
+	ChangedPaths        []string     `json:"changed_paths"`
+	ActiveOperation     string       `json:"active_operation,omitempty"`
 }
 
 // Inspect reads only local repository metadata. It never fetches, merges, rebases,
@@ -83,6 +84,16 @@ func Inspect(ctx context.Context, path string) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
+	remotes, err := runGit(ctx, root, "remote")
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("inspect Git remote names: %w", err)
+	}
+	for _, remote := range strings.Split(strings.TrimSpace(string(remotes)), "\n") {
+		if remote != "" {
+			snapshot.Remotes = append(snapshot.Remotes, remote)
+		}
+	}
+	sort.Strings(snapshot.Remotes)
 	paths, err := runGit(ctx, root, "status", "--porcelain=v1", "-z", "--untracked-files=normal")
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("inspect changed paths: %w", err)

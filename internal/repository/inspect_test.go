@@ -244,3 +244,23 @@ func TestInspectIgnoresGitEnvironmentOverrides(t *testing.T) {
 		t.Fatalf("environment overrode repository path: %#v", snapshot)
 	}
 }
+
+func TestInspectListsRemoteNamesWithoutExposingURLs(t *testing.T) {
+	root := initRepo(t)
+	write(t, filepath.Join(root, "file.txt"), "initial\n")
+	git(t, root, "add", "file.txt")
+	git(t, root, "commit", "-m", "initial")
+	first := filepath.Join(t.TempDir(), "first.git")
+	second := filepath.Join(t.TempDir(), "second.git")
+	git(t, t.TempDir(), "init", "--bare", first)
+	git(t, t.TempDir(), "init", "--bare", second)
+	git(t, root, "remote", "add", "origin", first)
+	git(t, root, "remote", "add", "backup", second)
+	snapshot, err := Inspect(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Remotes) != 2 || snapshot.Remotes[0] != "backup" || snapshot.Remotes[1] != "origin" {
+		t.Fatalf("unexpected remote names: %#v", snapshot.Remotes)
+	}
+}
