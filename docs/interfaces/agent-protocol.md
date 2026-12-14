@@ -1,47 +1,42 @@
-# Agent adapter event protocol — draft 0.1
+# Agent adapter event protocol
 
-**Status:** Proposed protocol semantics; wire encoding/versioning requires review.
+**Status:** Draft 0.1 event contract; wire encoding, streaming/backpressure and provider-specific fidelity remain open.
 
-## Purpose
-Normalize lifecycle and message exchange across agent providers without forcing a shared provider-specific chat format.
+## 1. Event envelope
+Every event contains protocol version, unique event ID, session ID, monotonically increasing sequence number, UTC timestamp, adapter ID/version, event type, payload and optional provider request/correlation IDs.
 
-## Session state
-`Requested -> Resolving -> Preparing -> Ready -> Running <-> Waiting -> Stopping -> Capturing -> Completed | Failed | Cancelled`. Interrupted sessions require recovery inspection and never auto-resume. See the detailed [managed session state machine](../specifications/agent-session-state-machine.md).
+The Core validates events against the schema and session state. Unknown required event types or malformed payloads fail the adapter session safely. Duplicate event IDs are idempotently ignored or acknowledged; conflicting duplicates fail. Sequence gaps are buffered only within a bounded reorder window; otherwise the session enters protocol-error handling.
 
-## Event envelope
-Every event carries:
-- Protocol version.
-- Event ID and session ID.
-- Monotonic sequence number within the session.
-- Timestamp.
-- Adapter ID/version and runtime identity.
-- Event type.
-- Payload.
-- Correlation/request ID where applicable.
+## 2. Event families
 
-Duplicate event IDs are idempotently ignored or return the original acknowledgement. Sequence gaps are detectable; out-of-order events are buffered only within a bounded window, otherwise session enters a protocol-error state.
+| Family | Events | Required payload semantics |
+|---|---|---|
+| Session | accepted, started, waiting, completed, failed, cancelled | execution location/local boundary/model isolation; state, reason, timestamps and retryability |
+| Message | received, sent | message ID, speaker kind/identity, ordered content parts, capture fidelity |
+| Tool | requested, started, completed, failed | tool/capability/request ref, operation ID, authorization ref, result refs or error |
+| Artifact | produced | artifact ID/type, content digest and staged content reference |
+| Resource | usage, limit | sample time, CPU/memory/storage/process use, limit and action |
+| Permission | denied | operation, target, denial reason and enforcement state |
+| Checkpoint | created | checkpoint ID and immutable state manifest reference |
+| Handoff | ready | handoff reference |
 
-## Event types
-- session.accepted / session.started / session.waiting / session.stopping / session.completed / session.failed / session.cancelled / session.interrupted
-- message.received / message.sent (when adapter supports)
-- permission.requested / permission.denied
-- tool.requested / tool.started / tool.completed / tool.failed
-- artifact.produced
-- resource.usage / resource.limit
-- checkpoint.created
-- handoff.ready
+## 3. Content representation
+Messages preserve boundaries, speaker and ordered content parts where adapter supports them. Content parts may be text, tool call/result, image reference, attachment reference or opaque provider payload. Each message declares capture fidelity: complete, partial, metadata-only or unavailable. Never invent missing message text or tool details.
 
-## Control operations
-Start, send task/context, request scoped permission, cancel, stop, request status and retrieve staged artifacts. The adapter does not authorize itself; core services resolve every operation.
+Large artifacts are transferred through bounded staged references, not arbitrary host paths. The adapter supplies digest/size/type and a broker-issued artifact handle; Core validates and stores it before review.
 
-## Message representation
-Preserve speaker/role, content parts, timestamps, source/provider, and tool call/result boundaries where supported. Mark unavailable metadata explicitly; never fabricate provider events.
+## 4. Streaming and backpressure proposal
+- Critical lifecycle, permission, tool and artifact events are never silently dropped.
+- Resource samples may be coalesced to the latest value under load.
+- Message output uses bounded buffers and explicit backpressure; adapter must pause or terminate safely rather than exhaust Core memory.
+- Sequence numbers and durable event journal support reconnect/replay within retention.
+- Cancellation is out-of-band and must remain responsive while message streams are backpressured.
+- Timeout, adapter crash, provider disconnect and user cancellation are distinct terminal/interrupted reasons.
 
-## Streaming and backpressure
-Adapter output is consumed through a bounded event channel. If the consumer falls behind, apply explicit backpressure or spool to bounded durable storage. Never silently drop permission, lifecycle, tool-result or artifact events. Low-priority progress events may be coalesced under a documented policy.
+Exact queue sizes, replay window and cancellation latency are target/runtime measurements, not fixed by this draft.
 
-## Failure semantics
-Timeouts, partial output, adapter crash, lost connection, cancellation and resource-limit termination are distinct outcomes. Preserve partial output in staging when safe and mark incomplete. Cleanup only after capture.
+## 5. Local versus remote execution
+For local runtimes, execution location is local_process/local_model_service and model isolation is local_sandboxed. For remote APIs, execution location is remote_api and model isolation is remote_external; the local connector still has a local sandbox boundary. The event must not imply the remote model itself is contained by Podman/Bubblewrap.
 
-## Conformance tests
-Sequence validity, duplicate event idempotency, out-of-order event handling, backpressure, cancellation latency/semantics, malformed output, timeout, partial result, permission refusal, and equivalent role/task policy across two adapters.
+## 6. Conformance
+Test event ordering, duplicate/replay, malformed payload, missing capture data, tool permission denial, partial artifact, cancellation during stream, slow consumer/backpressure, provider disconnect, resource exhaustion and remote/local isolation labels across two adapters.

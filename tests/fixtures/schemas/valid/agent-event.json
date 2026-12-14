@@ -7,5 +7,10 @@
   "adapter_id": "fixture-adapter",
   "adapter_version": "0.1",
   "event_type": "session.started",
-  "payload": {}
+  "payload": {
+    "execution_location": "local_process",
+    "local_boundary_ref": "fixture-sandbox",
+    "model_isolation": "local_sandboxed",
+    "started_at": "2026-12-14T12:00:00Z"
+  }
 }
