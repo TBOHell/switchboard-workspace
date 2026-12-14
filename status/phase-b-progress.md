@@ -30,7 +30,7 @@ Local checks performed:
 - GitHub Actions run 49387876336 passed on commit `35316ab6cb033d3b606f0daa357657f65ee2ea88`, including the integrated M0 verifier. A follow-up journal change now syncs the parent directory when creating journal/lock files; that newest commit still needs its own Actions result.
 - Formatting lint is currently informational rather than a blocking gate because several existing Go files still need a clean gofmt pass. This cleanup remains open; the successful Actions run proves behavior/tests for its commit, not formatting compliance.
 - Safe-write fault-injection tests prove a pre-rename failure preserves the old complete record and a post-rename failure leaves the new complete record visible (durability is still uncertain until parent-directory sync succeeds); unsafe, symlinked and permissive parent directories are rejected.
-- Backup tests cover create/restore, existing destination refusal, traversal and absolute path rejection, checksum mismatch, cleanup after failed restore, symlink source/bundle refusal, special-file bundle refusal, and refusal of symlinked or group/world-writable destination parents.
+- Backup tests cover single- and multi-file nested create/restore, existing destination refusal, traversal and absolute path rejection, checksum mismatch, cleanup after failed restore, symlink source/bundle refusal, special-file bundle refusal, and refusal of symlinked or group/world-writable destination parents.
 - These are unit tests only. No target-machine crash/power-loss drill, process-level stress test, offline network trace, IPC adversarial test, backup restore drill on target storage or host sandbox validation has been performed.
 
 ## Known limitations

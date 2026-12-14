@@ -159,3 +159,42 @@ func TestRestoreRejectsSymlinkAndSpecialBundlePaths(t *testing.T) {
 		t.Fatal("expected special bundle path to be rejected")
 	}
 }
+
+func TestCreateRestoreMultipleNestedRecords(t *testing.T) {
+	root := t.TempDir()
+	config := filepath.Join(root, "config.json")
+	decision := filepath.Join(root, "decision.md")
+	project := filepath.Join(root, "project.json")
+	for path, data := range map[string]string{config: "config", decision: "decision", project: "project"} {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bundle := filepath.Join(root, "multi.tar.gz")
+	inputs := []Input{
+		{SourcePath: config, ArchivePath: "records/config/config.json"},
+		{SourcePath: decision, ArchivePath: "records/decisions/accepted.md"},
+		{SourcePath: project, ArchivePath: "projects/project.json"},
+	}
+	if err := Create(bundle, inputs); err != nil {
+		t.Fatal(err)
+	}
+	recovery := filepath.Join(root, "recovery")
+	manifest, err := Restore(bundle, recovery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Files) != len(inputs) {
+		t.Fatalf("restored manifest files = %d, want %d", len(manifest.Files), len(inputs))
+	}
+	for path, want := range map[string]string{
+		"records/config/config.json": "config",
+		"records/decisions/accepted.md": "decision",
+		"projects/project.json": "project",
+	} {
+		got, err := os.ReadFile(filepath.Join(recovery, filepath.FromSlash(path)))
+		if err != nil || string(got) != want {
+			t.Fatalf("restored %s = %q, %v; want %q", path, got, err, want)
+		}
+	}
+}
