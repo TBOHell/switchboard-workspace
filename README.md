@@ -2,23 +2,32 @@
 
 Switchboard is a local-first environment for working with projects, files, knowledge, tools, and agents.
 
-This repository is the single active home for the Switchboard project: product definition, architecture, specifications, decisions, tests, documentation, and implementation.
+This repository is the single active home for the complete Switchboard project: product definition, architecture, specifications, decisions, tests, documentation, and implementation.
 
-## Project status
+## Current phase
+**Phase A — Complete specification.** Phase B implementation begins only after the specification has been reviewed and approved.
 
-Phase A — complete specification — is in progress.
-
-Phase B — software implementation — begins only after the specification has been reviewed and approved.
+## Start here
+- [Product definition](docs/vision/product-definition.md)
+- [Requirements](docs/vision/requirements.md)
+- [Architecture](docs/architecture/overview.md)
+- [Component boundaries](docs/architecture/component-boundaries.md)
+- [Project authority](docs/architecture/project-authority.md)
+- [Build roadmap](docs/implementation/roadmap.md)
+- [Open questions](status/open-questions.md)
+- [Decision register](status/decision-register.md)
 
 ## Working rules
+- This is the only active Switchboard repository.
+- Existing repositories are not to be modified, migrated, renamed, or deleted as part of this work.
+- Switchboard is agent-agnostic: roles, adapters, and permissions are separate.
+- The Local Core must remain useful without the Network Gateway or external services.
+- Git-native projects retain normal Git workflows and active remotes under explicit project policy.
+- Authority is declared per project and information type.
+- Original work, provenance, and history are protected.
+- Managed agent sessions execute in isolated environments by default.
+- Agent Director-only external agents are Switchboard-aware, not automatically managed.
+- Do not commit credentials, private project data, personal information, or secret configuration to this public repository.
 
-- Treat this repository as the authoritative Switchboard project workspace.
-- Preserve agent-agnostic architecture: providers and runtimes connect through adapters; roles and permissions are defined by Switchboard.
-- Keep the Local Core useful without the Network Gateway or external services.
-- Preserve normal Git workflows for Git-native projects.
-- Define authority per project and information type; do not assume one universal storage location.
-- Protect original user work, provenance, and history.
-- Do not place credentials, private project data, or personal information in this public repository.
-- Do not modify other repositories as part of this project unless explicitly authorized.
-
-The detailed specification is being authored on a dedicated Phase A working branch.
+## Status
+This branch contains the Phase A working specification. A documented decision does not imply implementation or verified enforcement.

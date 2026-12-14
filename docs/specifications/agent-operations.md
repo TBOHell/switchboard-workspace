@@ -1,0 +1,43 @@
+# Agent Operations specification
+
+**Status:** Adopted agent-agnostic architecture.
+
+## Purpose
+Coordinate agent identity, roles, instructions, project context, task authority, lifecycle, adapter communication, handoffs and Agent Director publication. Agent Operations does not itself enforce OS isolation or grant authority based on provider identity.
+
+## Role, adapter and session
+- **Role:** work configuration/instructions (Researcher, Developer, Designer, Analyst).
+- **Adapter:** provider/runtime integration (Claude Code, local model, other supported runtime).
+- **Session:** bounded execution with project, task, role, adapter, permissions, sandbox, resources and stop conditions.
+
+A role may use multiple compatible adapters; one adapter may support multiple roles. Capability compatibility is tested.
+
+## Common Agent Session Lifecycle
+1. **Enter:** identify adapter/runtime, project and task; load instruction hierarchy and minimum context.
+2. **Resolve authority:** determine role, capability, project policy, independent permissions, resource budget and stop rules.
+3. **Inspect repository:** inspect local Git state and fetch authorized refs without integration.
+4. **Isolate:** create/resume approved sandbox, including for read-only managed sessions.
+5. **Prepare:** provide task, context, repository state, tools, boundaries, budget, stop rules and output contract.
+6. **Execute:** work only within granted workspace/actions.
+7. **Verify:** run task, repository, offline and permission checks; record missing checks.
+8. **Record:** stage output; preserve source and context provenance.
+9. **Handoff:** capture state, evidence, open questions and next action.
+10. **Exit:** stop/cancel, record final state, revoke temporary access, capture outputs, then clean disposable resources.
+
+## Capability level
+Read-only, Writer and Workshop may describe broad capability. They do not replace specific grants. Read-only managed sessions still run in a sandbox.
+
+## Context
+Resolve project instructions, start card/current status, task routes, decisions, open questions, repository/asset state, relevant Knowledge Engine records and freshness. Record source versions. Context should be minimal but sufficient.
+
+## Permissions
+File, tool, network, repository and resource permissions are independently evaluated and enforced by Sandbox Manager, Tool Chest, Gateway and Repository Manager.
+
+## Handoff
+Capture objective, project, task, role, adapter, instruction/context versions, repository start/end state, branch/commit/worktree, changed files, sandbox profile, permissions, tools, network activity, tests/evidence, questions and next action.
+
+## External-aware agents
+An Agent Director-only agent is Switchboard-aware but unmanaged; its permissions are not technically enforced locally. A controlled adapter/interface is required for managed guarantees.
+
+## Stop conditions
+Stop on owner decision, missing permission, ambiguous repository state, unresolved required test failure, safety boundary, adapter failure, resource/session budget exhaustion or user cancellation.
