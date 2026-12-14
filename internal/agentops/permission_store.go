@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	ErrGrantNotFound      = errors.New("permission grant not found")
-	ErrGrantAlreadyExists = errors.New("permission grant already exists")
+	ErrGrantNotFound       = errors.New("permission grant not found")
+	ErrGrantAlreadyExists  = errors.New("permission grant already exists")
 	ErrGrantAlreadyRevoked = errors.New("permission grant is already revoked")
 )
 

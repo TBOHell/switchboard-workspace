@@ -65,7 +65,7 @@ func TestPermissionAuthorizerExecuteDeniesWithoutCallingAction(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: PermissionResource{Kind: "file", ID: "project/docs/a.md"},
+		Resource:  PermissionResource{Kind: "file", ID: "project/docs/a.md"},
 		Operation: PermissionFileWrite, At: now,
 	}
 	called := false
@@ -89,7 +89,7 @@ func TestPermissionAuthorizerExecuteRunsOnlyAfterExactGrant(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: PermissionResource{Kind: "git_repository", ID: "repo-1"},
+		Resource:  PermissionResource{Kind: "git_repository", ID: "repo-1"},
 		Operation: PermissionGitCommit, At: now,
 	}
 	grant := PermissionGrant{
@@ -121,7 +121,7 @@ func TestPermissionAuthorizerRevocationBlocksSubsequentOperations(t *testing.T) 
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: PermissionResource{Kind: "network_destination", ID: "https://api.example.test:443"},
+		Resource:  PermissionResource{Kind: "network_destination", ID: "https://api.example.test:443"},
 		Operation: PermissionNetworkRequest, At: now,
 	}
 	grant := PermissionGrant{
@@ -191,7 +191,7 @@ func TestInMemoryPermissionGrantStoreConcurrentAddList(t *testing.T) {
 func testPermissionGrant(id, sessionID, projectID string, now time.Time) PermissionGrant {
 	return PermissionGrant{
 		GrantID: id, SessionID: sessionID, ProjectID: projectID,
-		Resource: PermissionResource{Kind: "file", ID: "project/docs/a.md"},
+		Resource:  PermissionResource{Kind: "file", ID: "project/docs/a.md"},
 		Operation: PermissionFileRead, ApprovedAt: now.Add(-time.Minute),
 	}
 }
