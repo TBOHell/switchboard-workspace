@@ -2,6 +2,7 @@ package agentops
 
 import (
 	"errors"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -23,7 +24,9 @@ const (
 	PermissionGitFetch       PermissionOperation = "git.fetch"
 	PermissionGitBranch      PermissionOperation = "git.branch.create"
 	PermissionGitCommit      PermissionOperation = "git.commit"
-	PermissionGitPush        PermissionOperation = "git.push"
+	PermissionGitPush          PermissionOperation = "git.push"
+	PermissionGitWorktreeCreate PermissionOperation = "git.worktree.create"
+	PermissionGitWorktreeRemove PermissionOperation = "git.worktree.remove"
 )
 
 type PermissionResource struct {
@@ -41,7 +44,8 @@ type PermissionGrant struct {
 	Operation  PermissionOperation
 	ApprovedAt time.Time
 	ExpiresAt  time.Time
-	RevokedAt  time.Time
+	RevokedAt          time.Time
+	ConfigurationDigest string
 }
 
 type AuthorizationRequest struct {
@@ -49,7 +53,8 @@ type AuthorizationRequest struct {
 	ProjectID string
 	Resource  PermissionResource
 	Operation PermissionOperation
-	At        time.Time
+	At                  time.Time
+	ConfigurationDigest string
 }
 
 type AuthorizationDecision struct {
@@ -99,6 +104,9 @@ func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, reque
 	if err := validatePermissionTarget(request.Resource, request.Operation); err != nil {
 		return AuthorizationDecision{}, err
 	}
+	if err := validatePermissionBinding(request.Operation, request.ConfigurationDigest); err != nil {
+		return AuthorizationDecision{}, err
+	}
 
 	seen := make(map[string]bool, len(grants))
 	for _, grant := range grants {
@@ -110,7 +118,8 @@ func ResolvePermission(session SessionLifecycle, grants []PermissionGrant, reque
 		}
 		seen[grant.GrantID] = true
 		if grant.SessionID != request.SessionID || grant.ProjectID != request.ProjectID ||
-			grant.Resource != request.Resource || grant.Operation != request.Operation {
+			grant.Resource != request.Resource || grant.Operation != request.Operation ||
+			grant.ConfigurationDigest != request.ConfigurationDigest {
 			continue
 		}
 		if request.At.Before(grant.ApprovedAt) {
@@ -141,6 +150,9 @@ func validatePermissionGrant(grant PermissionGrant) error {
 		return fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
 	}
 	if err := validatePermissionTarget(grant.Resource, grant.Operation); err != nil {
+		return fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
+	}
+	if err := validatePermissionBinding(grant.Operation, grant.ConfigurationDigest); err != nil {
 		return fmt.Errorf("permission grant %q: %w", grant.GrantID, err)
 	}
 	if !grant.ExpiresAt.IsZero() && !grant.ExpiresAt.After(grant.ApprovedAt) {
@@ -181,7 +193,8 @@ func validPermissionOperation(operation PermissionOperation) bool {
 	case PermissionFileRead, PermissionFileWrite, PermissionAssetRead, PermissionAssetWrite,
 		PermissionKnowledgeRead, PermissionKnowledgeWrite, PermissionToolInvoke,
 		PermissionNetworkRequest, PermissionGitInspect, PermissionGitFetch,
-		PermissionGitBranch, PermissionGitCommit, PermissionGitPush:
+		PermissionGitBranch, PermissionGitCommit, PermissionGitPush,
+		PermissionGitWorktreeCreate, PermissionGitWorktreeRemove:
 		return true
 	default:
 		return false
@@ -201,11 +214,30 @@ func validatePermissionTarget(resource PermissionResource, operation PermissionO
 		expectedKind = "tool"
 	case PermissionNetworkRequest:
 		expectedKind = "network_destination"
-	case PermissionGitInspect, PermissionGitFetch, PermissionGitBranch, PermissionGitCommit, PermissionGitPush:
+	case PermissionGitInspect, PermissionGitFetch, PermissionGitBranch, PermissionGitCommit, PermissionGitPush,
+		PermissionGitWorktreeCreate, PermissionGitWorktreeRemove:
 		expectedKind = "git_repository"
 	}
 	if resource.Kind != expectedKind {
 		return fmt.Errorf("operation %q requires a %q resource, got %q", operation, expectedKind, resource.Kind)
+	}
+	return nil
+}
+
+func validatePermissionBinding(operation PermissionOperation, digest string) error {
+	requiresDigest := operation == PermissionGitWorktreeCreate || operation == PermissionGitWorktreeRemove
+	if !requiresDigest {
+		if digest != "" {
+			return fmt.Errorf("operation %q does not accept a worktree configuration digest", operation)
+		}
+		return nil
+	}
+	if len(digest) != 64 || strings.ToLower(digest) != digest {
+		return errors.New("worktree operations require a lowercase SHA-256 configuration digest")
+	}
+	decoded, err := hex.DecodeString(digest)
+	if err != nil || len(decoded) != 32 {
+		return errors.New("worktree configuration digest must be a lowercase SHA-256 value")
 	}
 	return nil
 }

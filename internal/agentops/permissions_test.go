@@ -160,3 +160,50 @@ func TestResolvePermissionRejectsOperationResourceTypeConfusion(t *testing.T) {
 		t.Fatal("malformed grant target/operation pairing must be rejected")
 	}
 }
+
+func TestWorktreePermissionsRequireExactConfigurationDigest(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
+	request := AuthorizationRequest{
+		SessionID: session.SessionID, ProjectID: session.ProjectID,
+		Resource: PermissionResource{Kind: "git_repository", ID: "repo-1"},
+		Operation: PermissionGitWorktreeCreate, At: now,
+		ConfigurationDigest: strings.Repeat("a", 64),
+	}
+	grant := PermissionGrant{
+		GrantID: "worktree-create", SessionID: session.SessionID, ProjectID: session.ProjectID,
+		Resource: request.Resource, Operation: request.Operation,
+		ConfigurationDigest: request.ConfigurationDigest, ApprovedAt: now.Add(-time.Minute),
+	}
+	decision, err := ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || !decision.Allowed {
+		t.Fatalf("exact worktree configuration grant should allow: %#v %v", decision, err)
+	}
+	request.ConfigurationDigest = strings.Repeat("b", 64)
+	decision, err = ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || decision.Allowed {
+		t.Fatalf("different worktree configuration must deny: %#v %v", decision, err)
+	}
+	request.ConfigurationDigest = ""
+	if _, err := ResolvePermission(session, nil, request); err == nil {
+		t.Fatal("worktree operation without configuration digest must fail closed")
+	}
+	request.ConfigurationDigest = strings.Repeat("A", 64)
+	if _, err := ResolvePermission(session, nil, request); err == nil {
+		t.Fatal("uppercase configuration digest must be rejected")
+	}
+}
+
+func TestNonWorktreePermissionsRejectConfigurationDigest(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
+	request := AuthorizationRequest{
+		SessionID: session.SessionID, ProjectID: session.ProjectID,
+		Resource: PermissionResource{Kind: "git_repository", ID: "repo-1"},
+		Operation: PermissionGitCommit, At: now,
+		ConfigurationDigest: strings.Repeat("a", 64),
+	}
+	if _, err := ResolvePermission(session, nil, request); err == nil {
+		t.Fatal("unrelated Git operation must reject worktree configuration binding")
+	}
+}

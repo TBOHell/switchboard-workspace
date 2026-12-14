@@ -170,3 +170,18 @@ No wire format, transport, event retry protocol, adapter launcher, permission re
 
 
 **M1.5 verification:** GitHub Actions run [49410701840](https://github.com/TBOHell/switchboard-workspace/actions/runs/49410701840) passed all Go package tests and integrated M0 checks, including terminal-result chronology and explicit checkpoint-cursor coverage. Hosted offline isolation was skipped because the runner cannot create an unprivileged network namespace.
+
+
+## M1.6 — Configuration-bound task worktrees
+
+Owner approval recorded 2026-12-14: creation and removal use separate operations (`git.worktree.create`, `git.worktree.remove`). Each grant binds to the exact registered repository and a SHA-256 digest over the canonical absolute path, branch name and full base commit ID. Commit, push and integration permissions remain separate. Decision recorded in ADR-0026.
+
+Initial `internal/repository` implementation:
+- Core-provided repository registration binds project/repository identity, canonical root and approved worktree root.
+- Preparation resolves a full immutable base commit and creates the configuration digest without mutation.
+- Creation passes through the permission authorizer and requires the exact create grant; it creates a separate branch-backed worktree and verifies the resulting base and branch.
+- Git hooks, configured checkout smudge/process filters and recursive submodule updates are disabled for creation; required filters fail closed.
+- Removal requires a separate digest-bound grant, verifies the registered worktree path/branch and base ancestry, refuses dirty/conflicted/active worktrees, and never uses force or deletes the branch.
+- Tests cover exact grants, digest mismatch, source-worktree preservation, hook suppression, dirty removal refusal, descriptor tampering and branch retention.
+
+**Boundary:** approval and task descriptor storage are still process-local/provided by Core. The manager is not an OS sandbox, cross-process repository lock, or a durable worktree registry. Host mount enforcement and external Git process coordination require further integration/evidence.

@@ -50,3 +50,12 @@ See [Repository Manager user and agent workflows](repository-manager-workflow.md
 
 ## Acceptance
 Correctly report clean/dirty/current/ahead/behind/diverged/detached/missing-upstream/offline states. Fetch must not change working files or local branch refs. Push/merge/rebase/reset require separate authorization. Concurrent tasks have isolated workspaces.
+
+
+## Initial task-worktree implementation
+
+Task worktree create and remove are distinct authorization operations. Each requires a grant bound to the exact registered repository and a configuration digest of the canonical absolute worktree path, branch name and full base commit ID. The Core owns the repository registration and approved workspace root. A worktree's commit/push/integration/branch-deletion permissions remain independent.
+
+The initial local implementation creates a branch-backed worktree from the resolved full base commit, leaves the source worktree unchanged, disables Git hooks and configured smudge/process checkout filters, and refuses a conflicting/active source repository operation. Required checkout filters may cause creation to fail closed. Removal requires a separate exact grant, validates the linked worktree and base ancestry, refuses dirty/conflicted/active worktrees, never passes `--force`, and leaves the branch ref intact.
+
+The current task-worktree descriptor must be retained by trusted Core task state. Durable task metadata, cross-process repository operation locking, persistent approvals and actual sandbox mount enforcement are not implemented by this initial package.
