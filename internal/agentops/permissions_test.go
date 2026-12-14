@@ -166,7 +166,7 @@ func TestWorktreePermissionsRequireExactConfigurationDigest(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: PermissionResource{Kind: "git_repository", ID: "repo-1"},
+		Resource:  PermissionResource{Kind: "git_repository", ID: "repo-1"},
 		Operation: PermissionGitWorktreeCreate, At: now,
 		ConfigurationDigest: strings.Repeat("a", 64),
 	}
@@ -199,7 +199,7 @@ func TestNonWorktreePermissionsRejectConfigurationDigest(t *testing.T) {
 	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
 	request := AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: PermissionResource{Kind: "git_repository", ID: "repo-1"},
+		Resource:  PermissionResource{Kind: "git_repository", ID: "repo-1"},
 		Operation: PermissionGitCommit, At: now,
 		ConfigurationDigest: strings.Repeat("a", 64),
 	}

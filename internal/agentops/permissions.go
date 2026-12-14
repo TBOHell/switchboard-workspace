@@ -1,8 +1,8 @@
 package agentops
 
 import (
-	"errors"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,19 +12,19 @@ import (
 type PermissionOperation string
 
 const (
-	PermissionFileRead       PermissionOperation = "file.read"
-	PermissionFileWrite      PermissionOperation = "file.write"
-	PermissionAssetRead      PermissionOperation = "asset.read"
-	PermissionAssetWrite     PermissionOperation = "asset.write"
-	PermissionKnowledgeRead  PermissionOperation = "knowledge.read"
-	PermissionKnowledgeWrite PermissionOperation = "knowledge.write"
-	PermissionToolInvoke     PermissionOperation = "tool.invoke"
-	PermissionNetworkRequest PermissionOperation = "network.request"
-	PermissionGitInspect     PermissionOperation = "git.inspect"
-	PermissionGitFetch       PermissionOperation = "git.fetch"
-	PermissionGitBranch      PermissionOperation = "git.branch.create"
-	PermissionGitCommit      PermissionOperation = "git.commit"
-	PermissionGitPush          PermissionOperation = "git.push"
+	PermissionFileRead          PermissionOperation = "file.read"
+	PermissionFileWrite         PermissionOperation = "file.write"
+	PermissionAssetRead         PermissionOperation = "asset.read"
+	PermissionAssetWrite        PermissionOperation = "asset.write"
+	PermissionKnowledgeRead     PermissionOperation = "knowledge.read"
+	PermissionKnowledgeWrite    PermissionOperation = "knowledge.write"
+	PermissionToolInvoke        PermissionOperation = "tool.invoke"
+	PermissionNetworkRequest    PermissionOperation = "network.request"
+	PermissionGitInspect        PermissionOperation = "git.inspect"
+	PermissionGitFetch          PermissionOperation = "git.fetch"
+	PermissionGitBranch         PermissionOperation = "git.branch.create"
+	PermissionGitCommit         PermissionOperation = "git.commit"
+	PermissionGitPush           PermissionOperation = "git.push"
 	PermissionGitWorktreeCreate PermissionOperation = "git.worktree.create"
 	PermissionGitWorktreeRemove PermissionOperation = "git.worktree.remove"
 )
@@ -37,22 +37,22 @@ type PermissionResource struct {
 // PermissionGrant is an explicit approval for one operation on one exact resource
 // within one managed session and project. It is not inferred from role or adapter.
 type PermissionGrant struct {
-	GrantID    string
-	SessionID  string
-	ProjectID  string
-	Resource   PermissionResource
-	Operation  PermissionOperation
-	ApprovedAt time.Time
-	ExpiresAt  time.Time
-	RevokedAt          time.Time
+	GrantID             string
+	SessionID           string
+	ProjectID           string
+	Resource            PermissionResource
+	Operation           PermissionOperation
+	ApprovedAt          time.Time
+	ExpiresAt           time.Time
+	RevokedAt           time.Time
 	ConfigurationDigest string
 }
 
 type AuthorizationRequest struct {
-	SessionID string
-	ProjectID string
-	Resource  PermissionResource
-	Operation PermissionOperation
+	SessionID           string
+	ProjectID           string
+	Resource            PermissionResource
+	Operation           PermissionOperation
 	At                  time.Time
 	ConfigurationDigest string
 }

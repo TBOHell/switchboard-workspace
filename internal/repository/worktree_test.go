@@ -17,7 +17,7 @@ func newAuthorizedWorktreeManager(t *testing.T, session agentops.SessionLifecycl
 	store := agentops.NewInMemoryPermissionGrantStore()
 	grant := agentops.PermissionGrant{
 		GrantID: "grant-" + string(operation), SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: agentops.PermissionResource{Kind: "git_repository", ID: target.RepositoryID},
+		Resource:  agentops.PermissionResource{Kind: "git_repository", ID: target.RepositoryID},
 		Operation: operation, ConfigurationDigest: target.ConfigurationDigest,
 		ApprovedAt: time.Now().UTC().Add(-time.Minute), ExpiresAt: time.Now().UTC().Add(time.Hour),
 	}

@@ -35,11 +35,11 @@ type TaskWorktreeSpec struct {
 // TaskWorktree is a prepared, immutable-by-convention description of one task workspace.
 // The Core must retain this descriptor in trusted task state for later removal.
 type TaskWorktree struct {
-	ProjectID          string
-	RepositoryID       string
-	Path               string
-	Branch             string
-	BaseCommit         string
+	ProjectID           string
+	RepositoryID        string
+	Path                string
+	Branch              string
+	BaseCommit          string
 	ConfigurationDigest string
 }
 
@@ -133,8 +133,8 @@ func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session 
 
 	request := agentops.AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: agentops.PermissionResource{Kind: "git_repository", ID: registration.RepositoryID},
-		Operation: agentops.PermissionGitWorktreeCreate,
+		Resource:            agentops.PermissionResource{Kind: "git_repository", ID: registration.RepositoryID},
+		Operation:           agentops.PermissionGitWorktreeCreate,
 		ConfigurationDigest: prepared.ConfigurationDigest,
 	}
 	var operationErr error
@@ -200,8 +200,8 @@ func (manager *WorktreeManager) RemoveTaskWorktree(ctx context.Context, session 
 
 	request := agentops.AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: agentops.PermissionResource{Kind: "git_repository", ID: registration.RepositoryID},
-		Operation: agentops.PermissionGitWorktreeRemove,
+		Resource:            agentops.PermissionResource{Kind: "git_repository", ID: registration.RepositoryID},
+		Operation:           agentops.PermissionGitWorktreeRemove,
 		ConfigurationDigest: prepared.ConfigurationDigest,
 	}
 	return manager.authorizer.Execute(ctx, session, request, func(actionCtx context.Context) error {
