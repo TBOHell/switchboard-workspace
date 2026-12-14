@@ -52,5 +52,5 @@ The following records implementation-level evidence from `impl/m0-foundations`; 
 | Core lifecycle/IPC | Same-UID health round-trip, socket permissions, separate-process lock, graceful shutdown and forced-exit stale-socket recovery | Target-host adversarial IPC and process-race review |
 | Backup/restore | Versioned manifest, SHA-256 verification, traversal/symlink rejection, failed-restore cleanup and no-overwrite behavior | Restore drill on target storage; database online backup not implemented |
 | Project authority | Test-only mixed-authority fixture distinguishes Git, referenced asset, project record and derived index | Canonical Project Manifest format remains an owner decision |
-| Offline operation | Network-namespace verifier is implemented | Not verified on the current development host; namespace creation was unavailable |
+| Offline operation | Full verifier passed inside an unprivileged Linux user+network namespace with Go module fetching disabled | Repeat on the target machine and CI runner; this proves only the current verifier process tree |
 
