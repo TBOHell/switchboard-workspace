@@ -41,3 +41,8 @@ An Agent Director-only agent is Switchboard-aware but unmanaged; its permissions
 
 ## Stop conditions
 Stop on owner decision, missing permission, ambiguous repository state, unresolved required test failure, safety boundary, adapter failure, resource/session budget exhaustion or user cancellation.
+
+
+## Initial implementation boundary
+
+The `internal/agentops` package provides provider-independent role/adapter descriptors, Entry Pack construction, handoff validation and a session lifecycle guard. It consumes a resolved ProjectSnapshot supplied by a future registry provider. It does not choose or parse the canonical Project Manifest, persist project records, launch providers, grant permissions or enforce sandboxing. Capability declarations and Entry Pack digests are descriptive/integrity aids, not authority or signatures. Remote inference remains labelled external to the local OS boundary.

@@ -41,3 +41,8 @@ Continuation begins with a new entry pack. It reads the previous handoff/checkpo
 
 ## 8. Acceptance
 Tests verify project ambiguity stops entry; higher-authority instructions win; stale handoff references are detected; route-specific context is loaded; unrelated files are not loaded; entry pack is reproducible; two adapters receive equivalent context; and continuation detects changed source state.
+
+
+## Initial implementation boundary
+
+The first Entry Pack builder is a pure domain function over a resolved, read-only ProjectSnapshot. It selects the declared instruction sequence, one task route and its required source IDs, task-applicable accepted decisions/open questions, current-state Built From stamps, task-related newer/superseding handoffs, and repository observations. It records stale source versions instead of silently refreshing them. Continuation names one handoff explicitly and starts a new session. The builder does not load file contents, persist records, choose a manifest format, resolve detailed permissions or create a sandbox.

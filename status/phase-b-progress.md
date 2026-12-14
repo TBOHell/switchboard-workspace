@@ -59,3 +59,17 @@ M1.1 is implemented and verified. M1.2 — explicit-path project record loading 
 1. Implement M1.2 explicit-path project record loading and staged updates without choosing manifest serialization.
 2. Build the Entry Pack and context resolver on top of explicit source versions.
 3. Implement permission resolution only against approved semantics; preserve deny-by-default and exact-target approvals.
+
+
+## M1.2 — Agent Operations domain foundation (initial slice)
+
+Added the `internal/agentops` domain package:
+- Provider-independent role and adapter descriptors, with supported task types, roles, capability levels and conformance state represented separately.
+- Explicit local/remote execution labels. Local execution requires a session-scoped sandbox boundary; a declared requirement is not enforcement. Remote inference remains labelled `remote_external`.
+- Deterministic Entry Pack construction from a resolved `ProjectSnapshot`, without choosing a manifest serialization or loading paths directly.
+- Entry Pack captures project/task/role/adapter identity, route and next step, instruction order, start-card Built From stamps, applicable accepted decisions/questions, route-required sources, relevant handoffs, repository observations, stale source references and explicit permission/sandbox limitations.
+- Newer handoffs are included only when relevant to the current task or explicitly superseding the start-card source. Continuation requires an explicit handoff ID for the same task.
+- Handoff 0.1 decoding checks required fields, array types, size, unknown fields, trailing JSON and semantic consistency.
+- Session state transitions cover requested/resolved/prepared/running/waiting and terminal states; interrupted sessions cannot resume.
+
+**Verification status:** new M1.2 code and tests are staged in the next branch commit; the M1.2 CI result is pending. The code is a domain foundation only: no project record provider, staged file writer, manifest parser, permission grant, adapter launch, sandbox enforcement or durable session store exists yet.
