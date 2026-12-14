@@ -38,7 +38,9 @@ func TestStageUpdateCreatesSeparateVerifiedSubmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if submission.Manifest.State != "staged" || submission.Manifest.BaseDigest != source.Digest || submission.Manifest.CandidateDigest == source.Digest {
+	if submission.Manifest.State != "staged" || submission.Manifest.BaseDigest != source.Digest ||
+		submission.Manifest.BaseVersion != source.Version || submission.Manifest.BaseAuthorityVersion != "git:commit-123" ||
+		submission.Manifest.CandidateDigest == source.Digest {
 		t.Fatalf("unexpected staged manifest: %#v", submission.Manifest)
 	}
 	loaded, candidate, err := ReadSubmission(staging, submission.Manifest.SubmissionID)

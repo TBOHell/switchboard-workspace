@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const SubmissionSchemaVersion = "0.1"
+const SubmissionSchemaVersion = "0.2"
 const MaxSubmissionManifestBytes = 64 << 10
 
 var ErrNoChange = errors.New("candidate content is identical to the current source")
@@ -26,10 +26,11 @@ var ErrNoChange = errors.New("candidate content is identical to the current sour
 type StageRequest struct {
 	ProjectID string
 	TaskID    string
-	ActorID   string
-	Source    SourceDeclaration
-	Candidate []byte
-	CreatedAt time.Time
+	ActorID          string
+	AuthorityVersion string
+	Source           SourceDeclaration
+	Candidate        []byte
+	CreatedAt        time.Time
 }
 
 type SubmissionManifest struct {
@@ -42,8 +43,9 @@ type SubmissionManifest struct {
 	SourceKind       string    `json:"source_kind"`
 	RootID           string    `json:"root_id"`
 	RelativePath     string    `json:"relative_path"`
-	BaseVersion      string    `json:"base_version"`
-	BaseDigest       string    `json:"base_digest"`
+	BaseVersion          string    `json:"base_version"`
+	BaseAuthorityVersion string    `json:"base_authority_version"`
+	BaseDigest            string    `json:"base_digest"`
 	CandidateVersion string    `json:"candidate_version"`
 	CandidateDigest  string    `json:"candidate_digest"`
 	CandidateSize    int64     `json:"candidate_size"`
@@ -355,6 +357,7 @@ func validateSubmissionManifest(manifest SubmissionManifest) error {
 		strings.TrimSpace(manifest.SourceID) == "" || !validRecordKind(manifest.SourceKind) ||
 		strings.TrimSpace(manifest.RootID) == "" || manifest.RelativePath == "" ||
 		manifest.BaseVersion != "sha256:"+manifest.BaseDigest || !validDigest(manifest.BaseDigest) ||
+		manifest.BaseAuthorityVersion == "" || strings.TrimSpace(manifest.BaseAuthorityVersion) != manifest.BaseAuthorityVersion ||
 		manifest.CandidateVersion != "sha256:"+manifest.CandidateDigest ||
 		!validDigest(manifest.CandidateDigest) || manifest.CandidateSize < 0 ||
 		manifest.CandidateSize > MaxRecordBytes || manifest.CandidateFile != "candidate.bin" ||
