@@ -81,6 +81,7 @@
 - [Adapter conformance suite](testing/adapter-conformance.md)
 - [Native application isolation matrix](testing/native-app-matrix-template.md)
 - [Golden fixture catalogue](testing/golden-fixture-catalog.md)
+- [Phase A consistency review](testing/phase-a-consistency-review.md)
 - [Acceptance matrix](testing/acceptance-matrix.md)
 - [Requirements traceability](testing/requirements-traceability.md)
 
