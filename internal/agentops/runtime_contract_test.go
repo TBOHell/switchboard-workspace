@@ -139,3 +139,35 @@ func TestRuntimeCheckpointMustMatchEntryPackAndAdapter(t *testing.T) {
 		t.Fatal("checkpoint from another Entry Pack must be rejected")
 	}
 }
+
+func TestEventSequenceGuardValidatesCheckpointCursor(t *testing.T) {
+	input := validRuntimeInput()
+	guard, err := NewEventSequenceGuard(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := RuntimeEvent{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Sequence: 1, Kind: RuntimeEventMessage, OccurredAt: input.RequestedAt.Add(time.Second),
+		MediaType: "text/plain", Body: []byte("checkpoint context"),
+	}
+	if err := guard.Accept(event); err != nil {
+		t.Fatal(err)
+	}
+	result := RuntimeResult{
+		SessionID: input.SessionID, AdapterID: input.AdapterID, AdapterVersion: input.AdapterVersion,
+		Outcome: RuntimeOutcomeCompleted, OccurredAt: input.RequestedAt.Add(2 * time.Second),
+		Checkpoint: &RuntimeCheckpointRef{
+			CheckpointID: "checkpoint-1", SessionID: input.SessionID, AdapterID: input.AdapterID,
+			AdapterVersion: input.AdapterVersion, EntryPackDigest: input.EntryPackDigest,
+			LastSequence: 1, StateDigest: strings.Repeat("d", 64), CreatedAt: input.RequestedAt.Add(time.Second),
+		},
+	}
+	if err := guard.ValidateResult(result); err != nil {
+		t.Fatal(err)
+	}
+	result.Checkpoint.LastSequence = 2
+	if err := guard.ValidateResult(result); err == nil {
+		t.Fatal("checkpoint cursor must match the last accepted event")
+	}
+}

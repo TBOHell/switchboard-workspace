@@ -120,6 +120,20 @@ func (guard *EventSequenceGuard) Accept(event RuntimeEvent) error {
 	return nil
 }
 
+
+func (guard *EventSequenceGuard) ValidateResult(result RuntimeResult) error {
+	if guard == nil {
+		return errors.New("nil runtime event sequence guard")
+	}
+	if err := ValidateRuntimeResult(guard.input, result); err != nil {
+		return err
+	}
+	if result.Checkpoint != nil && result.Checkpoint.LastSequence != guard.lastSequence {
+		return errors.New("checkpoint sequence does not match the last accepted runtime event")
+	}
+	return nil
+}
+
 func (guard *EventSequenceGuard) LastSequence() uint64 {
 	if guard == nil {
 		return 0
