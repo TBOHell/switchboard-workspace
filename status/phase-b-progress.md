@@ -185,3 +185,6 @@ Initial `internal/repository` implementation:
 - Tests cover exact grants, digest mismatch, source-worktree preservation, hook suppression, dirty removal refusal, descriptor tampering and branch retention.
 
 **Boundary:** approval and task descriptor storage are still process-local/provided by Core. The manager is not an OS sandbox, cross-process repository lock, or a durable worktree registry. Host mount enforcement and external Git process coordination require further integration/evidence.
+
+
+**M1.6 integrated verification:** GitHub Actions run [49418698569](https://github.com/TBOHell/switchboard-workspace/actions/runs/49418698569) passed the complete Go package test suite and integrated M0 checks, including the new worktree create/remove authorization and repository fixtures. The hosted offline-isolation step was skipped because the runner cannot create an unprivileged network namespace.

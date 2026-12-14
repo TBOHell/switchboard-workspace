@@ -253,3 +253,73 @@ func testAuthorizer(t *testing.T) *agentops.PermissionAuthorizer {
 	}
 	return authorizer
 }
+
+func TestPrepareTaskWorktreeRejectsWorldWritableWorkspaceRoot(t *testing.T) {
+	_, registration, _, spec := newWorktreeFixture(t)
+	if err := os.Chmod(registration.WorktreeRoot, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := NewWorktreeManager(testAuthorizer(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.PrepareTaskWorktree(context.Background(), registration, spec); err == nil {
+		t.Fatal("world-writable workspace root must be rejected")
+	}
+}
+
+func TestCreateTaskWorktreeRejectsRepositoryFromAnotherProject(t *testing.T) {
+	_, registration, session, spec := newWorktreeFixture(t)
+	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
+	registration.ProjectID = "other-project"
+	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration, target); err == nil {
+		t.Fatal("repository registered to another project must be rejected")
+	}
+	if _, err := os.Lstat(target.Path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("cross-project worktree must not be created: %v", err)
+	}
+}
+
+func TestCreateTaskWorktreeDoesNotExecuteConfiguredCheckoutFilter(t *testing.T) {
+	repo := initRepo(t)
+	write(t, filepath.Join(repo, "README.md"), "base\n")
+	write(t, filepath.Join(repo, ".gitattributes"), "payload.txt filter=unsafe\n")
+	write(t, filepath.Join(repo, "payload.txt"), "payload\n")
+	git(t, repo, "add", "README.md", ".gitattributes", "payload.txt")
+	git(t, repo, "commit", "-m", "base with filter attribute")
+	marker := filepath.Join(t.TempDir(), "filter-ran")
+	git(t, repo, "config", "filter.unsafe.smudge", "touch "+marker)
+	git(t, repo, "config", "filter.unsafe.required", "true")
+	workspace := filepath.Join(t.TempDir(), "approved-workspaces")
+	if err := os.Mkdir(workspace, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	registration := RepositoryRegistration{
+		ProjectID: "project-1", RepositoryID: "repo-1", Path: repo, WorktreeRoot: workspace,
+	}
+	session := agentops.SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: agentops.SessionRunning}
+	spec := TaskWorktreeSpec{
+		Path: filepath.Join(workspace, "task-filter"), Branch: "switchboard/task-filter", BaseCommit: "HEAD",
+	}
+	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
+	_, _ = manager.CreateTaskWorktree(context.Background(), session, registration, target)
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("configured checkout filter unexpectedly executed: %v", err)
+	}
+}

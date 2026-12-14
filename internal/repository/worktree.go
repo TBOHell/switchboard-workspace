@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/TBOHell/switchboard-workspace/internal/agentops"
 )
@@ -321,9 +322,9 @@ func normalizeWorktreePath(worktreeRoot, candidate, repoRoot string) (string, er
 		return "", err
 	}
 	parent := filepath.Dir(path)
-	resolvedParent, err := filepath.EvalSymlinks(parent)
+	resolvedParent, err := canonicalExistingDirectory(parent)
 	if err != nil {
-		return "", fmt.Errorf("worktree parent must already exist: %w", err)
+		return "", fmt.Errorf("worktree parent must be an owned, non-writable, real directory: %w", err)
 	}
 	if resolvedParent != parent {
 		return "", errors.New("worktree path parent resolves through a symlink")
@@ -346,19 +347,12 @@ func normalizeExistingWorktreePath(worktreeRoot, candidate, repoRoot string) (st
 	if !pathWithin(root, path) || path == root || pathWithin(repoRoot, path) {
 		return "", errors.New("worktree path is outside its approved workspace root")
 	}
-	resolved, err := filepath.EvalSymlinks(path)
+	resolved, err := canonicalExistingDirectory(path)
 	if err != nil {
 		return "", err
 	}
 	if resolved != path {
 		return "", errors.New("worktree path resolves through a symlink")
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return "", err
-	}
-	if !info.IsDir() {
-		return "", errors.New("worktree path is not a directory")
 	}
 	return path, nil
 }
@@ -381,6 +375,13 @@ func canonicalExistingDirectory(path string) (string, error) {
 	}
 	if !info.IsDir() {
 		return "", errors.New("path is not a directory")
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != uint32(os.Getuid()) {
+		return "", errors.New("directory must be owned by the current user")
+	}
+	if info.Mode().Perm()&0o022 != 0 {
+		return "", errors.New("directory must not be group/world-writable")
 	}
 	return abs, nil
 }

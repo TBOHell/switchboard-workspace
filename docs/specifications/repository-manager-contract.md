@@ -44,3 +44,10 @@ Use per-repository operation locks for mutating Git operations, with read operat
 
 ## 8. Acceptance
 Fixtures cover multiple remotes, non-origin upstream, non-main branch, detached HEAD, dirty/staged/untracked/conflicted state, no upstream, shallow clone, submodules, LFS pointers, active rebase/merge, external Git process, stale fetch, malicious fetch refspec and interrupted operation. Divergence summaries match Git's merge-base/log/diff results and disclose incomplete history.
+
+
+## M1.6 task worktree authorization supplement
+
+For managed write sessions, worktree create and remove are separate explicit operations. A grant binds to the exact registered repository and a digest over the canonical absolute worktree path, branch and full resolved base commit ID. The project and session are bound by the grant. Commit, push, merge, rebase and branch deletion are not implied.
+
+The first Repository Manager implementation requires a Core-owned repository registration and an approved workspace root. The repository and workspace directories, plus the worktree parent, must be owned by the current user and not group/world-writable; symlink-resolved paths are rejected. Creation suppresses Git hooks and configured checkout smudge/process filters, and disables recursive submodule update. A required checkout filter may cause safe creation failure. Removal validates the exact registered worktree path/branch and base ancestry, refuses dirty/conflicted/active states and does not force or delete the branch.
