@@ -347,6 +347,22 @@ func (service *HandoffLifecycleService) Publish(ctx context.Context, sender Sess
 	return service.store.Get(ctx, handoff.HandoffID)
 }
 
+// Get returns a detached lifecycle record from the authoritative lifecycle store.
+// Core orchestration must use this accessor rather than injecting a second store
+// that could disagree about handoff state.
+func (service *HandoffLifecycleService) Get(ctx context.Context, handoffID string) (HandoffLifecycleRecord, error) {
+	if service == nil || service.store == nil {
+		return HandoffLifecycleRecord{}, errors.New("handoff lifecycle service is unavailable")
+	}
+	if err := validateHandoffStoreContext(ctx); err != nil {
+		return HandoffLifecycleRecord{}, err
+	}
+	if !canonicalHandoffIdentity(handoffID) {
+		return HandoffLifecycleRecord{}, errors.New("canonical handoff ID is required")
+	}
+	return service.store.Get(ctx, handoffID)
+}
+
 // Acknowledge records receipt by the exact intended recipient. The receiver ID
 // must be resolved from trusted Core identity, not copied from an agent payload.
 func (service *HandoffLifecycleService) Acknowledge(ctx context.Context, handoffID, handoffDigest, receiverID string, disposition HandoffReceiptDisposition) (HandoffLifecycleRecord, error) {
