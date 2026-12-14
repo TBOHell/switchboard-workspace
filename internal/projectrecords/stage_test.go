@@ -188,3 +188,40 @@ func TestReadSubmissionRequiresPrivateSubmissionFiles(t *testing.T) {
 		t.Fatal("expected non-private candidate file to be rejected")
 	}
 }
+
+func TestStageManifestKeepsAuthorityRevisionSeparateFromContentVersion(t *testing.T) {
+	root := privateDir(t, filepath.Join(t.TempDir(), "project"))
+	sourcePath := filepath.Join(root, "record.md")
+	if err := os.WriteFile(sourcePath, []byte("base content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loader, err := NewLoader([]Root{{ID: "project", Path: root}}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer loader.Close()
+	base, err := loader.Load(context.Background(), SourceDeclaration{ID: "decision-1", Kind: "decision", RootID: "project", RelativePath: "record.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	staging := privateDir(t, filepath.Join(t.TempDir(), "staging"))
+	submission, err := StageUpdate(context.Background(), loader, staging, StageRequest{
+		ProjectID: "project-1",
+		TaskID: "task-1",
+		ActorID: "human-1",
+		AuthorityVersion: "git:abc123",
+		Source: SourceDeclaration{
+			ID: base.ID, Kind: base.Kind, RootID: base.RootID, RelativePath: base.RelativePath,
+			ExpectedVersion: base.Version, ExpectedDigest: base.Digest,
+		},
+		Candidate: []byte("proposed content"),
+		CreatedAt: time.Now().UTC(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if submission.Manifest.BaseVersion != base.Version || submission.Manifest.BaseDigest != base.Digest ||
+		submission.Manifest.BaseAuthorityVersion != "git:abc123" {
+		t.Fatalf("base content and authority revisions were conflated: %#v", submission.Manifest)
+	}
+}
