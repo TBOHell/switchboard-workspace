@@ -1,0 +1,109 @@
+package backup
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestCreateAndRestoreIntoNewRecoveryDirectory(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "project.json")
+	if err := os.WriteFile(source, []byte(`{"project":"fixture"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(root, "snapshot.tar.gz")
+	if err := Create(bundle, []Input{{SourcePath: source, ArchivePath: "records/project.json"}}); err != nil {
+		t.Fatal(err)
+	}
+	recovery := filepath.Join(root, "recovery-001")
+	manifest, err := Restore(bundle, recovery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Version != formatVersion || len(manifest.Files) != 1 {
+		t.Fatalf("unexpected manifest: %#v", manifest)
+	}
+	got, err := os.ReadFile(filepath.Join(recovery, "records", "project.json"))
+	if err != nil || string(got) != `{"project":"fixture"}` {
+		t.Fatalf("restored content = %q, %v", got, err)
+	}
+	if _, err := Restore(bundle, recovery); err == nil {
+		t.Fatal("expected existing recovery target to be rejected")
+	}
+}
+
+func TestRestoreRejectsTraversalAndChecksumTampering(t *testing.T) {
+	if _, err := cleanArchivePath("../../outside"); err == nil {
+		t.Fatal("expected traversal path rejection")
+	}
+	if _, err := cleanArchivePath("/absolute"); err == nil {
+		t.Fatal("expected absolute path rejection")
+	}
+	if _, err := cleanArchivePath(`dir\file`); err == nil {
+		t.Fatal("expected backslash path rejection")
+	}
+	root := t.TempDir()
+	bundle := filepath.Join(root, "tampered.tar.gz")
+	good := []byte("expected payload")
+	sum := sha256.Sum256(good)
+	manifest := Manifest{Version: formatVersion, CreatedAt: time.Now().UTC(), Files: []Entry{{Path: "data/item.txt", Size: int64(len(good)), SHA256: hex.EncodeToString(sum[:])}}}
+	manifestBytes, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tarw := tar.NewWriter(gz)
+	writeEntry := func(name string, data []byte) {
+		t.Helper()
+		if err := tarw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(data)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tarw.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeEntry(manifestName, manifestBytes)
+	writeEntry("data/item.txt", []byte("tampered payload"))
+	if err := tarw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(root, "recovery")
+	if _, err := Restore(bundle, destination); err == nil {
+		t.Fatal("expected checksum mismatch")
+	}
+	if _, err := os.Lstat(destination); !os.IsNotExist(err) {
+		t.Fatalf("failed restore left destination behind: %v", err)
+	}
+}
+
+func TestCreateRejectsSymlinkSource(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	link := filepath.Join(root, "link")
+	if err := os.WriteFile(target, []byte("safe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	if err := Create(filepath.Join(root, "backup.tar.gz"), []Input{{SourcePath: link, ArchivePath: "target"}}); err == nil {
+		t.Fatal("expected symlink source to be rejected")
+	}
+}
