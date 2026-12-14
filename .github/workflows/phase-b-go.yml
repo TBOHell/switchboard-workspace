@@ -29,7 +29,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -u -- '*.go'
             git commit -m "Format Go sources"
-            git push origin HEAD
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Run integrated M0 verification
         run: scripts/verify.sh
