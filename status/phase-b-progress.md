@@ -133,3 +133,6 @@ Initial pure resolver added in `internal/agentops/permissions.go`:
 - The decision returns allow/deny, reason, matched grant ID and evaluated scope/time.
 
 **Boundary:** this resolver does not persist approvals, authenticate approvers, create an audit log, launch or sandbox agents, or enforce decisions. Expiry defaults, revocation, approval reuse, precise operation/resource taxonomy, Gateway coupling and enforcement integrations remain provisional/open. See [M1.4 implementation notes](../docs/implementation/milestones/M1.4-permission-resolver.md) and [Agent Operations specification](../docs/specifications/agent-operations.md).
+
+
+**M1.4 verification:** GitHub Actions run [49404449830](https://github.com/TBOHell/switchboard-workspace/actions/runs/49404449830) passed the integrated Go suite and M0 verification. It includes the M1.4 resolver tests, M1.3 project-context tests, and M1.2 project-record/staging tests. The hosted offline-isolation check was skipped because the runner cannot create an unprivileged network namespace; local offline verification remains a separate requirement.
