@@ -8,11 +8,14 @@
 Product definition and requirements; logical architecture and component boundaries; project authority; deployment profiles; Repository Manager; Library/Asset Registry; Workshop/Live Files; Knowledge Engine; Researcher; Agent Operations; Sandbox Manager; Tool Chest; Network Gateway; Agent Director; Staging and Review; conversation lifecycle baseline; logical data model; security/threat model; testing strategy and acceptance matrix; roadmap and M0-M7/G1-G3 milestone outlines; glossary; decision register and open questions.
 
 ## Technical detail added
-SQLite storage/transaction requirements; relational data-model mapping; asset identity/revision/location semantics; Repository Manager operation contract; project records and entry/context protocol; managed agent session state machine; agent delegation and coordination; Staging and Review operation contract; Researcher evidence evaluation; conversation data lifecycle proposal; Agent Director publication protocol; backup policy; observability event model; API error/idempotency contract; adapter capability manifest; project manifest semantics/schema candidate; Local Core runtime topology; Switchboard home layout; local API security; permission evaluation; requirements traceability; milestone task breakdown; Knowledge Engine processor/retrieval contracts; Tool Chest integration contract; G1 feasibility matrix; Gateway request contract; live-file observation contract; attack-scenario catalogue; golden fixture catalogue; 18 draft JSON Schemas and synthetic valid/invalid fixture pairs; Python validator and GitHub Actions workflow; ADRs for single authority/multiple interfaces, complete local operability and network-by-exception.
+SQLite storage/transaction requirements and proposed implementation profile; relational data-model mapping; asset identity/revision/location semantics; Repository Manager operation contract; project records and entry/context protocol; managed agent session state machine; agent delegation and coordination; Staging and Review operation contract; Researcher evidence evaluation; conversation data lifecycle proposal; Agent Director publication protocol; backup policy; observability event model; API error/idempotency contract; Knowledge API request/response envelopes; adapter capability manifest; project manifest semantics/schema candidate; Local Core runtime topology; Switchboard home layout; local API security; permission evaluation and approval schema; requirements traceability; milestone task breakdown; Knowledge Engine processor/retrieval contracts; Tool Chest integration contract; G1 feasibility matrix; Gateway request contract; live-file observation contract; attack-scenario catalogue; golden fixture catalogue; 18 draft JSON Schemas and 36 synthetic valid/invalid fixture files; Python validator and GitHub Actions workflow; ADRs for single authority/multiple interfaces, complete local operability and network-by-exception.
+
+## Validation evidence
+GitHub Actions run `49341678002` completed successfully for commit `ede9abfbe95f13f317c7e6222f762feb0aef2007`: **18 draft schemas and 36 fixtures validated** using JSON Schema Draft 2020-12 with format checking. Subsequent schema refinements are awaiting the next run.
 
 ## Remaining Phase A work
 - Decide whether JSON is the canonical project-manifest serialization and finalize filename/location.
-- Finalize Knowledge API operation-specific payload schemas, local transport and authorization.
+- Finalize Knowledge API operation-specific result payloads, local transport and authorization.
 - Define remaining agent event payload schemas, streaming/backpressure and cancellation details.
 - Finalize permission selector syntax and approval UX.
 - Finalize Research Package, staging and Agent Director compatibility/versioning.
@@ -21,7 +24,7 @@ SQLite storage/transaction requirements; relational data-model mapping; asset id
 - Define backup defaults and recovery objectives.
 - Complete sandbox/Gateway threat scenarios and target-machine G1 evidence plan.
 - Complete tool integration capability matrix and update/signature policy.
-- Run schema validator and resolve any fixture failures.
+- Re-run schema validation after current refinements.
 - Run cross-document consistency review and resolve all contradictions.
 - Obtain explicit owner approval to begin Phase B.
 

@@ -29,6 +29,7 @@
 - [Knowledge Engine processor contract](specifications/processor-contract.md)
 - [Knowledge retrieval and recall](specifications/knowledge-retrieval.md)
 - [SQLite storage and transactions](specifications/sqlite-storage.md)
+- [SQLite implementation profile](specifications/sqlite-implementation-profile.md)
 - [Relational data model](specifications/relational-data-model.md)
 - [Researcher](specifications/researcher.md)
 - [Research workflow](specifications/research-workflow.md)

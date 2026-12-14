@@ -4,7 +4,7 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 
 ## Phase A owner review
 1. **Project manifest serialization and filename** — semantics and JSON Schema candidate drafted; decide JSON/TOML/YAML and canonical location, companion human-readable files, compatibility policy.
-2. **Knowledge API contract** — request/response envelopes drafted; finalize operation-specific payloads, local transport, authentication/authorization context and versioning.
+2. **Knowledge API contract** — request/response envelopes and operation argument requirements drafted; finalize result payloads, local transport, authentication/authorization context and versioning.
 3. **Agent adapter protocol** — lifecycle/events drafted; finalize wire encoding, streaming, backpressure, cancellation, artifact transfer and compatibility rules.
 4. **Permission policy syntax** — dimensions/evaluation and approval schema drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
 5. **Research Package schema** — semantic fields and JSON Schema drafted; finalize source identity/deduplication rules and package versioning.
@@ -19,7 +19,7 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 14. **Processor/tool compatibility** — processor and Tool Chest contracts drafted; finalize package trust/signature, update verification, rollback and compatibility rules.
 
 ## Evidence-dependent technical choices
-- **SQLite driver:** benchmark maintained Go candidates on target workloads (FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution).
+- **SQLite driver/profile:** benchmark maintained Go candidates and proposed UUIDv7 text/UTC integer timestamp profile on target workloads; verify FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution.
 - **SQLite durability tuning:** measure WAL suitability, synchronous mode, busy timeout, checkpoint policy and crash recovery on target storage.
 - **Sandbox backend:** G1 tests rootless Podman and Bubblewrap on target hardware; VM backend only if required by risk/compatibility.
 - **Native app isolation:** measure each installed application/version and launch packaging method.

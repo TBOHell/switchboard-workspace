@@ -5,8 +5,8 @@
 
 ## Scope
 - Finalize relational schema, migrations and source/content-store boundary.
-- Benchmark maintained Go SQLite drivers on target hardware.
-- Configure and test foreign keys, WAL candidate, coordinated single writer, bounded readers, busy handling, checkpoint and backup/restore.
+- Benchmark maintained Go SQLite drivers on target hardware against the proposed SQLite implementation profile.
+- Configure and test foreign keys, WAL candidate, synchronous durability, coordinated single writer, bounded readers, busy handling, checkpoint and backup/restore.
 - Implement source catalog, processor registry, extraction runs and immutable source-version references.
 - Implement processor contract with isolated, bounded processors.
 - Initial stations: Markdown/text, PDF text with page/character locators, image metadata, tested Krita metadata; CAD metadata-only and labelled as such.

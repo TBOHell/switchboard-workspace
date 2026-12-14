@@ -2,7 +2,7 @@
   "$schema":"https://json-schema.org/draft/2020-12/schema",
   "$id":"https://switchboard.local/schemas/knowledge-api-request-0.1.schema.json",
   "title":"Switchboard Knowledge API Request",
-  "description":"Draft request envelope. Actor/session identity is bound by trusted Core IPC and must not be accepted solely from caller fields.",
+  "description":"Draft request envelope with operation-specific argument requirements. Actor/session identity is bound by trusted Core IPC and must not be accepted solely from caller fields.",
   "type":"object",
   "additionalProperties":false,
   "required":["schema_version","request_id","project_id","operation","arguments"],
@@ -18,5 +18,19 @@
     "expected_version":{"type":"string"},
     "arguments":{"type":"object"},
     "context_manifest_ref":{"type":"string"}
-  }
+  },
+  "allOf":[
+    {"if":{"properties":{"operation":{"const":"source.register"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["source_kind","canonical_identity","version_key","locator","origin"]}}}},
+    {"if":{"properties":{"operation":{"const":"source.inspect"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["source_id"]}}}},
+    {"if":{"properties":{"operation":{"const":"source.excerpt"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["source_id","source_version","locator","max_bytes"]}}}},
+    {"if":{"properties":{"operation":{"const":"search.query"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["query","limit"]}}}},
+    {"if":{"properties":{"operation":{"const":"record.get"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["item_id"]}}}},
+    {"if":{"properties":{"operation":{"const":"record.propose"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["item_kind","statement","evidence_refs"]}}}},
+    {"if":{"properties":{"operation":{"const":"record.verify"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["item_id","method","evidence_refs"]}}}},
+    {"if":{"properties":{"operation":{"const":"decision.propose"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["project_id","statement","source_refs"]}}}},
+    {"if":{"properties":{"operation":{"const":"decision.accept"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["proposal_id","decision_record_ref","approval_ref"]}}}},
+    {"if":{"properties":{"operation":{"const":"source.mark_stale"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["source_id","source_version","reason"]}}}},
+    {"if":{"properties":{"operation":{"const":"source.lifecycle"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["source_id","event"]}}}},
+    {"if":{"properties":{"operation":{"const":"provenance.trace"}},"required":["operation"]},"then":{"properties":{"arguments":{"required":["target_ref"]}}}}
+  ]
 }

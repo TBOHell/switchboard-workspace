@@ -4,6 +4,7 @@
   "project_id": "fixture-project",
   "operation": "search.query",
   "arguments": {
-    "query": "synthetic"
+    "query": "synthetic",
+    "limit": 10
   }
 }
