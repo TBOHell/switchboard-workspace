@@ -81,10 +81,13 @@
 - [Adapter conformance suite](testing/adapter-conformance.md)
 - [Native application isolation matrix](testing/native-app-matrix-template.md)
 - [Golden fixture catalogue](testing/golden-fixture-catalog.md)
+- [Phase A consistency review](testing/phase-a-consistency-review.md)
 - [Acceptance matrix](testing/acceptance-matrix.md)
 - [Requirements traceability](testing/requirements-traceability.md)
 
-## Implementation planning
+## Decisions and implementation
+- [Accepted decisions](../decisions/accepted/)
+- [Proposed decisions](../decisions/proposed/)
 - [Roadmap](implementation/roadmap.md)
 - [Milestone task breakdown](implementation/milestone-task-breakdown.md)
 - [Phase A closure checklist](implementation/phase-a-closure-checklist.md)

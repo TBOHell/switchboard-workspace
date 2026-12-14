@@ -3,24 +3,26 @@
 This file tracks unresolved choices only. Accepted direction is summarized in `status/decision-register.md`; technical detail is in linked specifications. “Drafted” means documented for review, not approved.
 
 ## Phase A owner review
-1. **Project manifest serialization and filename** — semantics and JSON Schema candidate drafted; decide JSON/TOML/YAML and canonical location, companion human-readable files, compatibility policy.
+1. **Project manifest serialization and filename** — JSON recommendation is proposed in ADR-0018; decide canonical serialization, filename/location, companion human-readable files and compatibility policy.
 2. **Knowledge API contract** — request/response envelopes and operation argument requirements drafted; finalize result payloads, local transport, authentication/authorization context and versioning.
 3. **Agent adapter protocol** — lifecycle/events drafted; finalize wire encoding, streaming, backpressure, cancellation, artifact transfer and compatibility rules.
 4. **Permission policy syntax** — dimensions/evaluation and approval schema drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
 5. **Research Package schema** — semantic fields and JSON Schema drafted; finalize source identity/deduplication rules and package versioning.
 6. **Agent Director manifest/publication** — manifest and workflow drafted; choose distribution mechanism(s), access model, revocation limits and publication approval flow.
 7. **Staging lifecycle** — state machine and approval binding drafted; finalize artifact storage, validators, partial acceptance, rejection retention and apply recovery.
-8. **Conversation data lifecycle** — detailed proposal drafted; owner must approve capture gaps, retention classes, deletion effects, backup expiry and unsupported-claim handling before M6.
+8. **Conversation data lifecycle** — ADR-0021 proposes managed-session capture and deletion behavior; owner must approve capture gaps, retention classes, deletion effects, backup expiry and unsupported-claim handling before M6.
 9. **Relational schema** — logical table map drafted; finalize ID encoding, timestamp representation, normalized schema, content store and migration policy before M3.
-10. **Backup policy** — recovery classes drafted; select destinations, cadence, retention, encryption/key ownership, RPO/RTO and required coverage before destructive workflows.
+10. **Backup policy** — ADR-0022 proposes local-first coverage; select destinations, cadence, retention, encryption/key ownership, RPO/RTO and required coverage before destructive workflows.
 11. **Asset boundary and revision model** — model drafted; decide multi-file project boundaries, stable-save app rules, large binary snapshot retention and asset deletion behavior.
 12. **Repository Manager command/API surface** — semantics drafted; finalize command names, exact Git operation allowlist, worktree path policy and per-operation approvals.
 13. **Audit retention** — event model/schema drafted; choose retention/rotation and integrity-evidence requirements.
 14. **Processor/tool compatibility** — processor and Tool Chest contracts drafted; finalize package trust/signature, update verification, rollback and compatibility rules.
+15. **Sandbox backend** — ADR-0023 proposes evaluating rootless Podman first and Bubblewrap second; select only after G1 target-machine evidence.
+16. **SQLite driver/durability** — ADR-0019/0020 propose the benchmark shortlist and WAL/FULL baseline; final choice requires target hardware/filesystem tests.
 
 ## Evidence-dependent technical choices
-- **SQLite driver/profile:** benchmark maintained Go candidates and proposed UUIDv7 text/UTC integer timestamp profile on target workloads; verify FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution.
-- **SQLite durability tuning:** measure WAL suitability, synchronous mode, busy timeout, checkpoint policy and crash recovery on target storage.
+- **SQLite driver/profile:** benchmark mattn/go-sqlite3 and modernc.org/sqlite first on target workloads; ncruces is a secondary portability candidate. Verify FTS5, ingest/query, concurrency, memory, build, backup/restore, CGO and target Linux distribution.
+- **SQLite durability tuning:** measure WAL suitability, FULL/NORMAL trade-off, busy timeout, checkpoint policy and crash recovery on target storage.
 - **Sandbox backend:** G1 tests rootless Podman and Bubblewrap on target hardware; VM backend only if required by risk/compatibility.
 - **Native app isolation:** measure each installed application/version and launch packaging method.
 - **Hardware profile:** index, FTS5, scan, conversion, multi-agent and local-model workloads.
@@ -31,6 +33,6 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 - **External research:** choose browser/search adapters only after data-egress and Gateway contracts are defined.
 
 ## Owner approvals still required
-Approve final interface schemas, conversation lifecycle, backup policy, multi-file asset boundaries, external publication destinations/recipients, and any proposed relaxation of sandbox/network defaults.
+Approve final interface schemas, conversation lifecycle, backup policy, multi-file asset boundaries, external publication destinations/recipients, project manifest serialization and any proposed relaxation of sandbox/network defaults.
 
 Do not block M0/M1 specification on GUI toolkit or local model preference.

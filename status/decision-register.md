@@ -1,6 +1,6 @@
 # Decision register
 
-**Status:** Current summary. Detailed reasoning is in `decisions/accepted/`. Acceptance is a product/architecture decision, not proof of implementation.
+**Status:** Current summary. Detailed reasoning is in `decisions/accepted/`; unresolved recommendations are in `decisions/proposed/`. Acceptance is a product/architecture decision, not proof of implementation.
 
 ## Accepted
 - `TBOHell/switchboard-workspace` is the only active Switchboard repository; existing repos remain untouched.
@@ -21,7 +21,6 @@
 - Researcher is an Agent Operations role submitting sourced Research Packages.
 - Roles and adapters are independent; Switchboard is agent-agnostic.
 - Every managed agent session is isolated by default, including read-only.
-- Rootless Podman is first container candidate; Bubblewrap lightweight candidate; backend awaits G1.
 - Agent Director begins as curated, read-only, versioned projection.
 - Projection-only external agents are Switchboard-aware, not fully managed.
 - Agent output passes through Staging and Review.
@@ -29,17 +28,21 @@
 - Agent/tool/conversation state, provenance and acceptance must be observable and recoverable.
 
 ## Proposed technical baselines — not yet owner-approved
+- JSON as canonical project manifest; see proposed ADR-0018.
+- Benchmark mattn/go-sqlite3 and modernc.org/sqlite first; see proposed ADR-0019.
+- WAL with FULL synchronous durability for authoritative records; see proposed ADR-0020.
+- Managed-session conversation capture/deletion lifecycle; see proposed ADR-0021.
+- Local-first backup policy; see proposed ADR-0022.
+- Rootless Podman then Bubblewrap evaluation; see proposed ADR-0023.
 - One Local Core SQLite database initially, with one coordinated writer queue and bounded concurrent readers.
-- WAL as candidate journal mode, subject to target filesystem/hardware validation.
-- Opaque generated IDs; exact encoding remains open.
+- UUIDv7 text IDs and UTC Unix-microsecond integer timestamps are candidates, not accepted.
 - Project declaration and runtime observation are separate records.
 - Submission artifacts are immutable once submitted; changed content creates a new submission version.
 - Managed agent sessions use explicit Requested-to-terminal state machine and never auto-resume after interruption.
 - Relational table map is a design proposal, not migration-ready DDL.
-- Project manifest JSON is a candidate serialization, not selected.
 
 ## Open/evidence-dependent
-Project manifest serialization and filename; concrete Knowledge API and adapter wire schemas; permission policy syntax; Research Package and projection schemas; staging validators/apply recovery; conversation retention/deletion; relational schema details; backup destination/retention; SQLite driver/tuning; sandbox backend; native app isolation; GUI toolkit; large binary retention; local model utility; Git credential broker; exact CLI/API surface.
+Project manifest filename/location and owner approval; concrete Knowledge API result payloads and transport; adapter streaming/backpressure; permission selector syntax/UX; Research Package/projection compatibility; staging validators/apply recovery; conversation retention/deletion approval; relational schema/migrations; backup destination/retention/RPO/RTO; SQLite driver/tuning; sandbox backend; native app isolation; GUI toolkit; large binary retention; local model utility; Git credential broker; exact CLI/API surface.
 
 ## Status meanings
 - **Accepted:** owner-approved direction; implementation may be pending.

@@ -4,4 +4,11 @@ Items here are suggestions, technical candidates or decisions awaiting owner app
 
 Each proposal states context, proposed decision, alternatives, consequences, affected components, evidence needed and owner decision status.
 
+- [ADR-0018 — JSON project manifest](ADR-0018-project-manifest-json.md)
+- [ADR-0019 — SQLite driver selection](ADR-0019-sqlite-driver-selection.md)
+- [ADR-0020 — SQLite WAL and FULL durability](ADR-0020-sqlite-wal-full-durability.md)
+- [ADR-0021 — Conversation retention](ADR-0021-conversation-retention.md)
+- [ADR-0022 — Local-first backup policy](ADR-0022-backup-policy.md)
+- [ADR-0023 — Sandbox backend evaluation](ADR-0023-sandbox-backend.md)
+
 Do not move a proposal to `decisions/accepted/` without explicit owner approval.
