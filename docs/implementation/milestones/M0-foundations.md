@@ -12,7 +12,7 @@
 - Idempotency/request journal for retried operations.
 - Golden runner, fault/drill runner, offline runner.
 - Initial project record and authority declaration specification.
-- Backup bundle format and restore-to-recovery-area.
+- Explicit-input backup bundle format and restore-to-recovery-area.
 - Minimal health/check command.
 - Startup/shutdown and interrupted-operation recovery behavior.
 
@@ -21,7 +21,7 @@
 2. **M0.2 — Safe record persistence:** same-directory temporary write, file sync, atomic rename and parent-directory sync; interruption/fault tests.
 3. **M0.3 — Idempotency journal:** durable append-only operation records, cross-process writer lock, duplicate request handling and conflict detection.
 4. **M0.4 — Runtime lifecycle:** single-instance lock, local-only Unix-domain IPC, same-UID peer authentication, versioned health request/response, `sb serve` and `sb status`.
-5. **M0.5 — Backup baseline:** manifest and restore-to-recovery-area for M0 project records.
+5. **M0.5 — Backup baseline:** explicit-input manifest bundle, integrity validation, and restore to a separate recovery directory without overwriting originals.
 6. **M0.6 — Offline and recovery gates:** offline test runner, startup recovery, shutdown and fault drills.
 
 ## Acceptance
@@ -35,4 +35,4 @@
 - No operation silently repairs an original file.
 
 ## Current implementation status
-M0.1–M0.4 have an initial implementation slice on the active branch. See [Phase B progress](../../../status/phase-b-progress.md). The IPC endpoint is health-only and not a general application API. Unit tests do not establish crash consistency or host security; fault-injection and target-environment evidence remain required.
+M0.1–M0.5 have an initial implementation slice on the active branch. See [Phase B progress](../../../status/phase-b-progress.md). The IPC endpoint is health-only and not a general application API. The backup package handles explicitly selected record files only; it is not yet a complete project backup system. Unit tests do not establish crash consistency or host security; fault-injection and target-environment evidence remain required.
