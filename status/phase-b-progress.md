@@ -49,7 +49,7 @@ Local checks performed:
 ## M0.6 acceptance harness
 
 - Added `scripts/verify.sh`: formatting, race-enabled full Go tests, `go vet`, build, home initialization, daemon startup/status/shutdown and socket cleanup.
-- Added `scripts/verify-offline.sh`: attempts to run the full verifier inside a Linux network namespace with Go module fetching disabled. This host cannot create the namespace; it exits 77 and therefore offline isolation is **not verified** here.
+- Added `scripts/verify-offline.sh`: attempts to run the full verifier inside a Linux network namespace with Go module fetching disabled. The current development host cannot create the namespace, so local offline isolation is **not verified**. CI now attempts the same check on its Linux runner and records an explicit skip notice if the runner also lacks namespace capability.
 - Added a test-only mixed-authority fixture for Git source, referenced non-Git asset, project decision record and rebuildable derived index. It is explicitly not the canonical Project Manifest schema.
 
 ## Next tasks

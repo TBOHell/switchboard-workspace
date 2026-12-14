@@ -21,3 +21,14 @@ jobs:
           cache: false
       - name: Run integrated M0 verification
         run: scripts/verify.sh
+      - name: Verify offline mode where network namespaces are available
+        shell: bash
+        run: |
+          set +e
+          scripts/verify-offline.sh
+          result=$?
+          if [[ "$result" -eq 77 ]]; then
+            echo "::notice::Offline isolation was not tested because this runner cannot create a network namespace."
+            exit 0
+          fi
+          exit "$result"
