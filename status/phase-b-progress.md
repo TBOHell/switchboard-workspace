@@ -23,10 +23,10 @@ Implemented:
 ## Verification
 
 Local checks performed:
-- `go test -count=1 ./internal/backup` passed.
-- `go test -count=1 ./internal/healthipc ./internal/instance ./cmd/sb` passed.
-- `go vet` passed for the above packages; formatting check passed for the backup package.
-- The original foundation packages passed their initial local full-suite checks before the latest IPC and backup integration. A complete integrated run against the exact branch head still needs to be repeated.
+- `scripts/verify.sh` passed locally against a reconstructed working tree matching the current source: `gofmt`, `go test -race ./...`, `go vet ./...`, CLI build, home initialization, Core startup/status/shutdown, forced termination, stale-socket recovery on restart, and socket cleanup.
+- The exact GitHub branch head has not been checked out as a complete local clone; this local run used the branch source and test fixtures reconstructed in a temporary workspace. It is strong package/integration evidence, but should be repeated from a normal clone before merge.
+- `scripts/verify-offline.sh` was attempted. This host cannot create a network namespace, so it exited 77. Offline network isolation remains not verified.
+- GitHub Actions has not produced a successful run for the latest branch head. CI is not green/verified.
 - The earlier GitHub Actions runs exposed a typo in the original home symlink test and formatting issues. Those code issues were corrected in later commits, but the latest branch head has not yet produced a successful Actions run. CI is not green/verified.
 - Backup tests cover create/restore, existing destination refusal, traversal and absolute path rejection, checksum mismatch, cleanup after failed restore, and symlink source refusal.
 - These are unit tests only. No target-machine crash/power-loss drill, process-level stress test, offline network trace, IPC adversarial test, backup restore drill on target storage or host sandbox validation has been performed.
@@ -38,7 +38,7 @@ Local checks performed:
 - Backup inputs must be explicitly selected by a caller; no automatic project-wide inclusion policy exists.
 - IPC authorizes same-UID local clients only; per-operation capabilities and policy checks are not implemented.
 - The IPC protocol is an internal prototype, not yet a stable public interface.
-- Startup now checks a stale socket only after acquiring the Core instance lock. It removes only a current-user-owned socket whose connection attempt returns ECONNREFUSED, and refuses active, foreign-owned, replaced or non-socket paths. This remains a unit-tested prototype; process-race and target-host drills are still required.
+- Startup now checks a stale socket only after acquiring the Core instance lock. It removes only a current-user-owned socket whose connection attempt returns ECONNREFUSED, and refuses active, foreign-owned, replaced or non-socket paths. The integrated verifier exercises a forced process exit and successful restart. Target-host race and filesystem drills remain required.
 - Atomic rename semantics depend on the filesystem; fault-injection testing remains required.
 - A partial/corrupt journal record fails closed; explicit repair/recovery policy remains open.
 - Directory ownership validation beyond current symlink/type checks remains to be strengthened.

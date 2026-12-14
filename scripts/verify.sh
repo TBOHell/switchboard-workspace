@@ -44,6 +44,33 @@ if [[ "$ready" != 1 ]]; then
   exit 1
 fi
 "$bin" status
+
+# Simulate an unclean process exit. The OS releases flock but leaves the socket.
+kill -KILL "$server_pid"
+wait "$server_pid" 2>/dev/null || true
+server_pid=""
+if [[ ! -S "$SWITCHBOARD_HOME/runtime/core.sock" ]]; then
+  echo "Expected a stale socket after forced termination" >&2
+  exit 1
+fi
+
+# The next Core start must prove the socket is stale before removing it.
+"$bin" serve >"$tmp/core-restart.log" 2>&1 &
+server_pid=$!
+ready=0
+for _ in $(seq 1 50); do
+  if "$bin" status >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 0.1
+done
+if [[ "$ready" != 1 ]]; then
+  cat "$tmp/core-restart.log" >&2
+  echo "Core did not recover from stale socket" >&2
+  exit 1
+fi
+"$bin" status
 kill -TERM "$server_pid"
 wait "$server_pid"
 server_pid=""
