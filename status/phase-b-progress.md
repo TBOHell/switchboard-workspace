@@ -3,52 +3,59 @@
 **Authorized:** 2026-12-14 by owner  
 **Completed milestone:** M0 — Foundations (implementation/test acceptance)  
 **Active milestone:** M1 — Agent Operations foundations  
-**Active branch:** `impl/m1-agent-operations`  
-**M0 implementation branch:** `impl/m0-foundations`  
-**Phase A baseline:** `2bc3847da2890c36f94d785e1f7bacb92204a257`
+**Active branch:** \`impl/m1-agent-operations\`  
+**M0 implementation branch:** \`impl/m0-foundations\`  
+**Phase A baseline:** \`2bc3847da2890c36f94d785e1f7bacb92204a257\`
 
 ## M0 completion record
 
-M0.1–M0.6 implementation is complete at the code/test level.
+M0.1–M0.6 implementation/test acceptance is complete.
 
 Implemented:
-- Go module and `sb check` command.
-- Switchboard home resolution from `SWITCHBOARD_HOME`, `XDG_STATE_HOME`, or the user state directory.
+- Go module and \`sb check\` command.
+- Switchboard home resolution from \`SWITCHBOARD_HOME\`, \`XDG_STATE_HOME\`, or the user state directory.
 - Private home initialization with root/child symlink rejection, current-user ownership checks, protected-path rejection and refusal to reuse an existing permissive root.
 - Same-directory atomic record replacement with file and parent-directory sync; parent ownership, type and private-mode checks.
-- Append-only JSONL idempotency journal with Linux `flock`, no-follow opens, owner/private-parent checks, strict SHA-256 digest validation, explicit pending-to-completed state transitions, complete-line validation, parent sync after file creation and durable append.
+- Append-only JSONL idempotency journal with Linux \`flock\`, no-follow opens, owner/private-parent checks, strict SHA-256 digest validation, explicit pending-to-completed state transitions, complete-line validation, parent sync after file creation and durable append.
 - Journal tests for idempotency, request conflicts, concurrent duplicate requests within one process and across eight OS processes, invalid digests, malformed records, incomplete final append rejection, private-parent enforcement and symlinked parent/lock/journal path refusal.
-- Linux single-instance Core lock using non-blocking `flock`, no-follow lock-file opens, owner checks and private runtime-directory validation.
+- Linux single-instance Core lock using non-blocking \`flock\`, no-follow lock-file opens, owner checks and private runtime-directory validation.
 - Local Unix-domain health IPC with protocol versioning, peer UID verification, restrictive socket permissions, bounded request line, unsupported-version and oversized-request rejection, safe socket cleanup and verified stale-socket recovery after instance-lock acquisition.
-- CLI commands: `sb check`, `sb serve`, and `sb status`.
+- CLI commands: \`sb check\`, \`sb serve\`, and \`sb status\`.
 - Explicit-input backup bundle creation with versioned manifest, SHA-256 integrity checks, bounded record sizes, no-follow source opens and safe destination-parent validation.
 - Restore to a new private recovery directory, with full payload validation, file and directory syncs before publication, no-follow regular-file bundle opens and no overwrite/merge behavior.
 - Test-only mixed-authority fixture for Git source, referenced non-Git asset, project decision record and rebuildable derived index.
 
 ## M0 verification
 
-- GitHub Actions run [49389543037](https://github.com/TBOHell/switchboard-workspace/actions/runs/49389543037) passed. The workflow formatted Go sources and committed the formatting-only change as `7139816` before running the integrated verifier. The current M0 branch includes that formatted source tree.
-- CI passed race-enabled Go tests, `go vet`, build, home initialization, Core startup/status/shutdown, forced termination and stale-socket recovery.
-- Local `scripts/verify.sh` passed against a reconstructed working tree matching the branch implementation.
-- Local `scripts/verify-offline.sh` passed using an unprivileged Linux user+network namespace, a temporary Go cache and disabled Go module fetching. This demonstrates that the current M0 verifier process tree completes without network access.
+- GitHub Actions run [49389543037](https://github.com/TBOHell/switchboard-workspace/actions/runs/49389543037) passed. The workflow formatted Go sources and committed the formatting-only change as \`7139816\` before running the integrated verifier.
+- CI passed race-enabled Go tests, \`go vet\`, build, home initialization, Core startup/status/shutdown, forced termination and stale-socket recovery.
+- Local \`scripts/verify.sh\` passed against a reconstructed working tree matching the M0 implementation.
+- Local \`scripts/verify-offline.sh\` passed using an unprivileged Linux user+network namespace, a temporary Go cache and disabled Go module fetching.
 - The hosted CI runner cannot create an unprivileged network namespace; its offline step reports a skip notice. This is not recorded as a CI offline pass.
-- The test-only authority fixture passes. It is not the canonical Project Manifest schema.
+- Target-filesystem crash/power-loss and target-storage restore drills remain environment-specific release gates.
 
-## Remaining environment/release gates
+## M1.1 — Read-only Repository Inspector
 
-These do not block beginning M1, but must be completed on the actual target machine before claiming production durability or isolation:
-- Crash/power-loss and directory-sync drills on the target filesystem.
-- Backup/restore drill on target storage, including real project record sets.
-- Repeat offline verifier on the target machine.
-- G1 sandbox feasibility and bypass-resistance testing on target hardware.
-- Adversarial IPC and process-race testing beyond the current bounded tests.
+Initial implementation added on \`impl/m1-agent-operations\`:
+- Resolves a working-tree root and reports HEAD, branch/detached state and upstream.
+- Reports staged, unstaged, untracked, conflicted and changed-path state, including names with spaces/newlines.
+- Detects merge/rebase/cherry-pick/revert/bisect operation markers.
+- Reports ahead/behind/equal/diverged only against existing remote-tracking refs and labels the comparison as cached.
+- Does not fetch, contact remotes, mutate refs, modify working files or refresh the Git index.
+- Uses local bare-remote fixtures to prove inspection does not fetch; tests cover clean/unborn/dirty/detached/conflicted/diverged states.
 
-## M0 limitations carried forward
+**Local verification:** \`go test -race ./internal/repository\`, \`go test -race ./...\`, \`go vet ./...\`, \`scripts/verify.sh\`, and \`scripts/verify-offline.sh\` passed in the development environment. GitHub Actions verification for the M1 branch is pending.
 
-- Core is a minimal health daemon; no project services or application API are exposed.
-- No database, project manifest runtime, backup scheduling, retention, encryption, incremental snapshots, large-file support or database online backup.
-- Backup inputs are explicitly selected by a caller; no automatic project-wide inclusion policy exists.
-- IPC authorizes same-UID local clients only; per-operation capabilities and policy checks are not implemented.
-- IPC protocol remains an internal prototype, not a stable public interface.
-- Partial/corrupt journal records fail closed; explicit repair/recovery policy remains open.
-- Linux-specific syscalls are used; portability is not claimed.
+## M1 decisions and constraints
+
+- Project Manifest serialization remains open under ADR-0018; no canonical format has been selected by implementation.
+- Fetch-on-entry remains disabled in this slice. Remote fetch must be authorized through Gateway with controlled remote-tracking refspecs.
+- The inspector does not enumerate remote URLs or credentials. Commit summaries, fetch timestamps, task worktrees and Gateway-backed fetch remain deferred.
+- Permission selector syntax and approval UX remain proposed; implementation must not silently finalize them.
+
+## Next tasks
+1. Harden Repository Inspector against inherited Git environment overrides and add tests proving the supplied path remains authoritative.
+2. Complete M1.1 edge-case fixtures and commit the slice.
+3. Implement M1.2 project context records without choosing the unresolved manifest serialization.
+4. Build the Entry Pack and context resolver on top of explicit source versions.
+5. Implement permission resolution only against approved semantics; preserve deny-by-default and exact-target approvals.

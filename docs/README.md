@@ -99,4 +99,5 @@
 - [Phase A closure checklist](implementation/phase-a-closure-checklist.md)
 - [Phase A owner review](implementation/phase-a-owner-review.md)
 - [M0-M7 and G1-G3](implementation/milestones/)
+- [M1.1 Repository Inspector](implementation/milestones/M1.1-repository-inspection.md)
 - [Specification workflow](implementation/specification-workflow.md)
