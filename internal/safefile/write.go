@@ -14,7 +14,7 @@ import (
 // and parent-directory sync. It refuses to follow a symlink at the target.
 type writeHooks struct {
 	beforeRename func() error
-	afterRename func() error
+	afterRename  func() error
 }
 
 func Write(path string, data []byte, mode os.FileMode) error {

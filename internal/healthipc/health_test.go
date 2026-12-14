@@ -77,25 +77,41 @@ func TestListenRefusesExistingRegularFile(t *testing.T) {
 func TestRemoveStaleSocketOnlyWhenNoListenerExists(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "core.sock")
 	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	listener.SetUnlinkOnClose(false)
-	if err := listener.Close(); err != nil { t.Fatal(err) }
-	if err := RemoveStaleSocket(path); err != nil { t.Fatal(err) }
-	if _, err := os.Lstat(path); !os.IsNotExist(err) { t.Fatalf("stale socket remains: %v", err) }
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveStaleSocket(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("stale socket remains: %v", err)
+	}
 
 	activePath := filepath.Join(t.TempDir(), "active.sock")
 	active, err := net.ListenUnix("unix", &net.UnixAddr{Name: activePath, Net: "unix"})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer active.Close()
 	active.SetUnlinkOnClose(false)
-	if err := RemoveStaleSocket(activePath); err == nil { t.Fatal("expected active socket refusal") }
-	if _, err := os.Lstat(activePath); err != nil { t.Fatalf("active socket was removed: %v", err) }
+	if err := RemoveStaleSocket(activePath); err == nil {
+		t.Fatal("expected active socket refusal")
+	}
+	if _, err := os.Lstat(activePath); err != nil {
+		t.Fatalf("active socket was removed: %v", err)
+	}
 }
 
 func TestHealthIPCRejectsUnsupportedAndOversizedRequests(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "core.sock")
 	server, err := Listen(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer server.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -103,19 +119,29 @@ func TestHealthIPCRejectsUnsupportedAndOversizedRequests(t *testing.T) {
 	defer func() { cancel(); <-done }()
 
 	conn, err := net.Dial("unix", path)
-	if err != nil { t.Fatal(err) }
-	if _, err := fmt.Fprintln(conn, `{"version":99,"action":"health"}`); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fmt.Fprintln(conn, `{"version":99,"action":"health"}`); err != nil {
+		t.Fatal(err)
+	}
 	var response Response
-	if err := json.NewDecoder(conn).Decode(&response); err != nil { t.Fatal(err) }
+	if err := json.NewDecoder(conn).Decode(&response); err != nil {
+		t.Fatal(err)
+	}
 	conn.Close()
 	if response.OK || response.Error != "unsupported protocol version" {
 		t.Fatalf("unsupported protocol response = %#v", response)
 	}
 
 	conn, err = net.Dial("unix", path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	_ = conn.SetReadDeadline(time.Now().Add(time.Second))
-	if _, err := conn.Write(bytes.Repeat([]byte("x"), maxRequestBytes+32)); err != nil { t.Fatal(err) }
+	if _, err := conn.Write(bytes.Repeat([]byte("x"), maxRequestBytes+32)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := conn.Read(make([]byte, 1)); err == nil {
 		t.Fatal("oversized request connection was not closed")
 	}

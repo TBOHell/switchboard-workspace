@@ -81,10 +81,16 @@ func Listen(path string) (*Server, error) {
 // is demonstrably absent. Callers must hold the Core instance lock first.
 func RemoveStaleSocket(path string) error {
 	abs, err := filepath.Abs(filepath.Clean(path))
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	info, err := os.Lstat(abs)
-	if errors.Is(err, os.ErrNotExist) { return nil }
-	if err != nil { return err }
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
 	if info.Mode()&os.ModeSymlink != 0 || info.Mode()&os.ModeSocket == 0 {
 		return errors.New("refusing to remove a non-socket runtime path")
 	}
@@ -101,15 +107,21 @@ func RemoveStaleSocket(path string) error {
 		return fmt.Errorf("cannot prove IPC socket is stale: %w", dialErr)
 	}
 	current, err := os.Lstat(abs)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if !os.SameFile(info, current) {
 		return errors.New("IPC socket path changed during stale check")
 	}
-	if err := os.Remove(abs); err != nil { return err }
+	if err := os.Remove(abs); err != nil {
+		return err
+	}
 	if dir, err := os.Open(filepath.Dir(abs)); err == nil {
 		syncErr := dir.Sync()
 		dir.Close()
-		if syncErr != nil { return syncErr }
+		if syncErr != nil {
+			return syncErr
+		}
 	}
 	return nil
 }

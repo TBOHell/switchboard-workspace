@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"testing"
 	"syscall"
+	"testing"
 	"time"
 )
 
@@ -188,9 +188,9 @@ func TestCreateRestoreMultipleNestedRecords(t *testing.T) {
 		t.Fatalf("restored manifest files = %d, want %d", len(manifest.Files), len(inputs))
 	}
 	for path, want := range map[string]string{
-		"records/config/config.json": "config",
+		"records/config/config.json":    "config",
 		"records/decisions/accepted.md": "decision",
-		"projects/project.json": "project",
+		"projects/project.json":         "project",
 	} {
 		got, err := os.ReadFile(filepath.Join(recovery, filepath.FromSlash(path)))
 		if err != nil || string(got) != want {
