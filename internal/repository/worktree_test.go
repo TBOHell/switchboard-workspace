@@ -318,8 +318,14 @@ func TestCreateTaskWorktreeDoesNotExecuteConfiguredCheckoutFilter(t *testing.T) 
 		t.Fatal(err)
 	}
 	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
-	_, _ = manager.CreateTaskWorktree(context.Background(), session, registration, target)
+	decision, err := manager.CreateTaskWorktree(context.Background(), session, registration, target)
+	if err == nil || !decision.Allowed {
+		t.Fatalf("repository with a configured checkout filter must fail closed after authorization: %#v %v", decision, err)
+	}
 	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("configured checkout filter unexpectedly executed: %v", err)
+	}
+	if _, err := os.Lstat(target.Path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("filter preflight should reject before creating a partial worktree: %v", err)
 	}
 }

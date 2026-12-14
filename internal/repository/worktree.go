@@ -147,6 +147,13 @@ func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session 
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("inspect worktree target: %w", err)
 		}
+		filterOverrides, err := checkoutFilterOverrides(actionCtx, root)
+		if err != nil {
+			return err
+		}
+		if len(filterOverrides) > 0 {
+			return errors.New("repository has configured checkout smudge/process filters; task worktree creation is disabled for this repository until those filters are reviewed")
+		}
 		snapshot, err := Inspect(actionCtx, root)
 		if err != nil {
 			return fmt.Errorf("inspect repository before worktree creation: %w", err)

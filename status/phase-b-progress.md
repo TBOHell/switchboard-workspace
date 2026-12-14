@@ -180,7 +180,7 @@ Initial `internal/repository` implementation:
 - Core-provided repository registration binds project/repository identity, canonical root and approved worktree root.
 - Preparation resolves a full immutable base commit and creates the configuration digest without mutation.
 - Creation passes through the permission authorizer and requires the exact create grant; it creates a separate branch-backed worktree and verifies the resulting base and branch.
-- Git hooks, configured checkout smudge/process filters and recursive submodule updates are disabled for creation; required filters fail closed.
+- Git hooks are disabled; configured checkout smudge/process filters cause a preflight denial before mutation, and recursive submodule updates are disabled. This avoids executing a repo-defined filter or leaving a partial checkout.
 - Removal requires a separate digest-bound grant, verifies the registered worktree path/branch and base ancestry, refuses dirty/conflicted/active worktrees, and never uses force or deletes the branch.
 - Tests cover exact grants, digest mismatch, source-worktree preservation, hook suppression, dirty removal refusal, descriptor tampering and branch retention.
 
