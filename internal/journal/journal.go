@@ -146,7 +146,12 @@ func (j *Journal) lock() (*os.File, func(), error) {
 }
 
 func openOwnedFile(path string, flags int) (*os.File, error) {
-	fd, err := syscall.Open(path, flags|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
+	baseFlags := flags | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
+	fd, err := syscall.Open(path, baseFlags|syscall.O_EXCL, 0o600)
+	created := err == nil
+	if errors.Is(err, syscall.EEXIST) {
+		fd, err = syscall.Open(path, baseFlags&^syscall.O_CREAT, 0o600)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("open journal file without following symlinks: %w", err)
 	}
@@ -167,6 +172,19 @@ func openOwnedFile(path string, flags int) (*os.File, error) {
 	if err := f.Chmod(0o600); err != nil {
 		f.Close()
 		return nil, err
+	}
+	if created {
+		dir, err := os.Open(filepath.Dir(path))
+		if err != nil {
+			f.Close()
+			return nil, err
+		}
+		err = dir.Sync()
+		dir.Close()
+		if err != nil {
+			f.Close()
+			return nil, fmt.Errorf("sync journal parent after file creation: %w", err)
+		}
 	}
 	return f, nil
 }
