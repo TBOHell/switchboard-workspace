@@ -1,6 +1,6 @@
 # Knowledge Engine specification
 
-**Status:** Adopted product direction; exact schema/extractor contracts remain Phase A work.
+**Status:** Adopted product direction; detailed schema/processor/retrieval contracts are Phase A work.
 
 ## 1. Purpose and metaphor
 The system is named **Knowledge Engine**. Its conceptual model is a human library: collections, catalog, classification, indexes, cross-references, reference service, archive, research notes and curation.
@@ -26,7 +26,7 @@ Referenced/managed files, Git files at exact commit/path, conversations/messages
 ## 4. Processing
 Acquisition -> Cataloguing -> Classification -> Extraction -> Indexing -> Cross-referencing -> Reference -> Archive -> Curation.
 
-Format-specific stations declare actual support. Initial target: Markdown/plain text, PDF text with page locators, image metadata, tested Krita metadata, and CAD metadata-only. No universal format understanding is promised.
+Format-specific stations declare actual support. Initial target: Markdown/plain text, PDF text with page/character locators, image metadata, tested Krita metadata, and CAD metadata-only. No universal format understanding is promised. Processors are isolated, bounded, versioned and prohibited from changing originals or promoting knowledge state.
 
 ## 5. Knowledge states
 - **Extracted:** mechanically/programmatically derived from a source.
@@ -34,7 +34,7 @@ Format-specific stations declare actual support. Initial target: Markdown/plain 
 - **Verified:** checked against adequate evidence with documented method.
 - **Decided:** explicitly accepted as a project decision by an authorized actor.
 
-Confidence is separate and never automatically changes state. Verified is not Decided.
+Confidence is separate and never automatically changes state. Verified is not Decided. Freshness is a separate dimension from state.
 
 ## 6. Provenance
 Every claim, passage, interpretation and relationship records source ID and exact locator, source version/fingerprint, processing method/version, agent/provider/tool attribution, creation/supersession times, state and review/decision record. Repetition from one origin counts as one evidence origin.
@@ -42,13 +42,13 @@ Every claim, passage, interpretation and relationship records source ID and exac
 ## 7. Database and indexing
 SQLite is selected for structured metadata; FTS5 is initial full-text search. The Go driver awaits target-machine benchmark. WAL, coordinated single-writer, bounded readers, busy handling, foreign keys, backups, crash recovery and migrations are baseline design requirements to validate in M3.
 
-Local Core owns database access. Agents/tools use Knowledge API. Derivatives are rebuildable when source records exist. Proposals, Research Packages, reviews, decisions and curated notes require backup/restore.
+Database access is behind Knowledge API. Agents/tools do not access SQLite directly. Large derived payloads may live in a managed content area referenced by stable IDs/checksums. Original material remains at declared authority. Proposals, Research Packages, reviews, decisions and curated notes require backup/restore.
 
 ## 8. Knowledge API
-Authorized operations include source registration/inspection; search/recall; source excerpt retrieval; extraction submission; claim/relationship proposal; verify/review; approve/decide; stale/missing/deleted handling; provenance/history query. Agents cannot run arbitrary SQL.
+Authorized operations include source registration/inspection; search/recall; bounded source excerpt retrieval; extraction submission; claim/relationship proposal; verify/review; approve/decide; stale/missing/deleted handling; provenance/history query. Agents cannot run arbitrary SQL. See the Knowledge API operation contract.
 
-## 9. Freshness
-Every derivative identifies source revision. When source changes, dependent items are marked stale/superseded, then processed under scheduling policy. Recall discloses stale state and prefers current results. History remains traceable under retention rules.
+## 9. Retrieval and freshness
+Search applies project/source authorization before returning content. Results carry exact source version/locator, state, freshness and processor metadata. Relevance is not confidence or verification. FTS5 is the baseline; semantic retrieval is optional and additive. When source changes, dependent items are marked stale/superseded, then processed under scheduling policy. Recall discloses stale state and never silently substitutes a different version.
 
 ## 10. Acceptance
-Recall contains exact source locators; states cannot be conflated; rebuild gives equivalent results; changed/deleted sources invoke lifecycle behavior; restore succeeds; unsupported extractors are labelled.
+Recall contains exact source locators; unauthorized snippets are never exposed; states cannot be conflated; rebuild gives equivalent results; changed/deleted sources invoke lifecycle behavior; processor failures preserve previous outputs; restore succeeds; unsupported extractors are labelled.

@@ -4,11 +4,20 @@
 **Goal:** launch native applications and integrate tools through a permission-aware contract.
 
 ## Scope
-Versioned Tool Chest contract; Install/Inspect/Approve/Configure/Available/Update/Disable/Remove lifecycle; initial candidates Krita, text editor and PDF extractor; native Launch integration first; tool sandbox integration and enforcement labels; Workshop session tracking; network tool capability disabled until G2/G3 permits it.
+- Approve versioned Tool Chest integration contract before first tool.
+- Implement Install/Inspect/Approve/Configure/Available/Update/Disable/Remove lifecycle.
+- First candidates: Krita Launch integration, text editor Launch/Connected according to tested API, PDF text extractor as sandboxed processor.
+- Tool declares identity/version/publisher, supported file types/versions, capabilities and conformance evidence, level Launch/Connected/Embedded, execution environment, dependencies, permissions, events, resources, update compatibility and enforcement state.
+- Switchboard processors execute in Sandbox Manager with bounded filesystem/resources and no network by default.
+- Native app integration uses strongest proven G1 isolation; uncontrolled dimensions are labelled.
+- Workshop tracks sessions and warns if two editors hold one file.
+- Marketplace remains out of M5 scope.
 
 ## Acceptance
-- Tool declares identity/version, tested capabilities, supported formats and permissions.
-- Installation grants no implicit project/file/network access.
-- Ungranted access is denied where enforcement claimed.
-- Native app isolation status is visible and evidence-backed.
+- Tool contract rejects missing identity/version/capability evidence.
+- Installation grants no implicit project/file/network/credential access.
+- Ungranted access is refused and logged where enforcement is claimed.
+- Native app isolation status is per capability and evidence-backed.
 - Updates cannot silently expand permissions.
+- Disable/remove revokes grants without deleting user project outputs.
+- Tool outputs enter Staging and Review.

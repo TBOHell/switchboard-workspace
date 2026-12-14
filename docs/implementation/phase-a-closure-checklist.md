@@ -3,24 +3,28 @@
 Phase A is complete only when all required artifacts exist, agree with one another, and have passed review. Document existence alone is not approval.
 
 ## Required artifacts
-- [ ] Product definition and requirements.
-- [ ] Logical architecture, component boundaries and deployment profiles.
-- [ ] Project authority and storage contract.
-- [ ] Complete subsystem specifications.
-- [ ] Project manifest schema.
-- [ ] Knowledge API contract.
-- [ ] Agent adapter/session protocol.
-- [ ] Permission/approval schema.
-- [ ] Research Package schema.
-- [ ] Agent Director projection manifest.
-- [ ] Data lifecycle/retention/deletion specification.
-- [ ] Logical data model and migration principles.
-- [ ] Security threat model and permissions model.
-- [ ] Test strategy and milestone acceptance matrix.
-- [ ] M0-M7 and G1-G3 specifications with dependencies and “Done when” criteria.
-- [ ] Accepted ADRs and open question register.
+- [ ] Product definition and requirements with traceability.
+- [ ] Logical architecture, process topology, component boundaries and deployment profiles.
+- [ ] Project authority, home layout and project manifest schema.
+- [ ] Complete subsystem specifications and cross-component workflows.
+- [ ] Repository Manager operation contract and Git safety tests.
+- [ ] Library/Asset Registry identity, revision, location and deletion contract.
+- [ ] Knowledge Engine processor, retrieval, SQLite and relational data contracts.
+- [ ] Project entry/context and agent session lifecycle contracts.
+- [ ] Agent adapter protocol, capability manifest and conformance fixtures.
+- [ ] Permission policy schema, precedence, approval binding and enforcement semantics.
+- [ ] Research Package schema and Researcher workflow.
+- [ ] Agent Director projection manifest, publication and submission protocol.
+- [ ] Staging artifact lifecycle, validators, apply handlers and recovery contract.
+- [ ] Conversation capture, retention, export, deletion and backup lifecycle approved by owner.
+- [ ] Backup manifest, policy, recovery classes and restore procedure.
+- [ ] Observability event schema, audit privacy and retention policy.
+- [ ] Security threat model, sandbox/Gateway bypass matrix and target-machine G1 plan.
+- [ ] Test strategy, acceptance matrix, requirement traceability and synthetic fixtures.
+- [ ] M0-M7 and G1-G3 specifications with dependencies, task breakdown and “Done when” criteria.
+- [ ] Accepted ADRs, proposed decisions and open question register.
 - [ ] Cross-document consistency review.
-- [ ] Owner approval to begin Phase B.
+- [ ] Explicit owner approval to begin Phase B.
 
 ## Review gates
 1. No contradictory authority, Git, asset, agent, sandbox or network descriptions.
@@ -29,6 +33,9 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 4. Every security claim maps to an enforcement test.
 5. Every milestone has scope, exclusions, dependencies, tasks and test evidence.
 6. Open decisions identify the milestone they block and safe default.
+7. Draft JSON schemas parse, validate fixtures and agree with semantic contracts.
+8. Recovery procedures cover interrupted operations and do not silently overwrite authoritative material.
+9. Human-operation tests verify that status, approvals, freshness and enforcement are understandable.
 
 ## Phase B authorization
 Phase B begins only after explicit owner approval. A completed Phase A package is a specification, not permission to implement by itself.

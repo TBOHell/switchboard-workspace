@@ -7,21 +7,21 @@
 ## Foundation authored
 Product definition and requirements; logical architecture and component boundaries; project authority; deployment profiles; Repository Manager; Library/Asset Registry; Workshop/Live Files; Knowledge Engine; Researcher; Agent Operations and adapter contract; Sandbox Manager; Tool Chest; Network Gateway; Agent Director; Staging and Review; conversation lifecycle baseline; logical data model; security/threat model; testing strategy and acceptance matrix; roadmap and M0-M7/G1-G3 milestone outlines; glossary; decision register and open questions.
 
-## Technical detail added in this pass
-SQLite storage/transaction requirements; relational data-model mapping; asset identity/revision/location semantics; detailed Repository Manager operation contract; project entry/context protocol; managed agent session state machine; Staging and Review operation contract; Researcher evidence workflow; conversation data lifecycle proposal; Agent Director publication protocol; backup policy framework; observability event model; API error/idempotency contract; adapter capability manifest; project manifest semantic contract; Local Core runtime topology; Switchboard home layout; local API security; permission evaluation semantics; requirements traceability; milestone task breakdown; draft JSON Schemas for project manifest, permission policy, Research Package, agent events/capabilities, Agent Director projection, submission, API errors and backup manifest.
+## Technical detail added
+SQLite storage/transaction requirements; relational data-model mapping; asset identity/revision/location semantics; Repository Manager operation contract; project entry/context protocol; managed agent session state machine; Staging and Review operation contract; Researcher evidence workflow; conversation data lifecycle proposal; Agent Director publication protocol; backup policy framework; observability event model; API error/idempotency contract; adapter capability manifest; project manifest semantic contract; Local Core runtime topology; Switchboard home layout; local API security; permission evaluation; requirements traceability; milestone task breakdown; Knowledge Engine processor and retrieval contracts; Tool Chest integration contract; expanded G1 feasibility matrix; draft JSON Schemas for project manifest, permission policy, Research Package, agent events/capabilities, Agent Director projection, submission, API errors and backup manifest.
 
 ## Remaining Phase A work
 - Review draft schemas and decide whether JSON is the canonical project-manifest serialization.
 - Define complete Knowledge API request/response payload schemas and transport.
-- Define agent event payload schemas, streaming/backpressure and cancellation details.
+- Define remaining agent event payload schemas, streaming/backpressure and cancellation details.
 - Finalize permission selector syntax and approval UX.
 - Finalize Research Package, staging and Agent Director compatibility/versioning.
 - Obtain owner approval for conversation retention/deletion proposal.
 - Finalize relational schema, migrations and content-store boundaries.
 - Define backup defaults and recovery objectives.
-- Complete tool integration contract and native app capability matrix.
 - Complete sandbox/Gateway threat scenarios and target-machine G1 evidence plan.
-- Expand machine-readable test fixtures and conformance suite.
+- Complete tool integration capability matrix and update/signature policy.
+- Add schema fixtures and automated validation/compatibility checks.
 - Run cross-document consistency review and resolve all contradictions.
 - Obtain explicit owner approval to begin Phase B.
 

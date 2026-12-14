@@ -4,14 +4,26 @@
 **Goal:** catalog source material, index supported content, preserve provenance and provide source-backed recall.
 
 ## Scope
-SQLite persistence/migrations; FTS5; Go driver benchmark on target hardware; WAL and coordinated single-writer design; bounded readers/busy handling; backup/restore; Knowledge API; library-model stages (Acquisition, Cataloguing, Classification, Extraction, Indexing, Cross-reference, Reference, Archive, Curation); initial extractors for Markdown/text, PDF text with page locators, image metadata, tested Krita metadata, CAD metadata-only; knowledge states/provenance; Research Package intake as Proposed.
+- Finalize relational schema, migrations and source/content-store boundary.
+- Benchmark maintained Go SQLite drivers on target hardware.
+- Configure and test foreign keys, WAL candidate, coordinated single writer, bounded readers, busy handling, checkpoint and backup/restore.
+- Implement source catalog, processor registry, extraction runs and immutable source-version references.
+- Implement processor contract with isolated, bounded processors.
+- Initial stations: Markdown/text, PDF text with page/character locators, image metadata, tested Krita metadata; CAD metadata-only and labelled as such.
+- Implement FTS5 with source/version/locator metadata and deterministic rebuild for fixed processor/configuration.
+- Implement Knowledge API authorization, search/recall, excerpts, provenance trace, proposal and state-transition operations.
+- Implement Library-model stages (Acquisition, Cataloguing, Classification, Extraction, Indexing, Cross-reference, Reference, Archive, Curation).
+- Implement knowledge states Extracted, Proposed, Verified, Decided; confidence remains separate.
+- Intake Research Packages as Proposed; validate source locators, conflicts and origin groups.
+- Preserve proposals, Research Packages, reviews and decisions with backup/restore.
 
 ## Acceptance
-- Recall results include exact source/version locators.
-- FTS5 works for initial supported sources.
-- Derived indexes rebuild equivalently.
-- Concurrent reads and coordinated writes remain consistent.
+- Recall results include exact source/version/locator and freshness.
+- Unauthorized sources/snippets never appear.
+- FTS5 works for initial supported sources; rebuild gives equivalent source-linked records.
+- Processor failures/partial results do not replace previous successful derivatives.
+- SQLite driver benchmark is reproducible and documented.
+- Concurrent reads and coordinated writes remain consistent under fault tests.
 - Database backup/restore succeeds.
-- Driver performance measured on target hardware and documented.
 - Proposals and Research Packages survive restore.
-- No item becomes Decided without approval.
+- Nothing becomes Verified or Decided without authorized evidence/review.
