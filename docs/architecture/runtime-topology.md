@@ -8,8 +8,9 @@ Start as a modular Go Local Core with explicit package/service boundaries. Keep 
 Candidate processes:
 - **Core host:** owns project registry, policy, repository operations, Library, Knowledge Engine, session orchestration, staging and audit.
 - **Presentation clients:** Application, Workspace and CLI; no independent business logic or direct DB access.
-- **Managed adapter process:** one per agent session or bounded session group, launched in Sandbox Manager.
-- **Tool process:** launched under Tool Chest contract and per-tool grants.
+- **Managed local adapter process:** one per agent session or bounded session group, launched in Sandbox Manager. Local model inference executes inside the sandbox.
+- **Remote adapter connector:** local connector process/session boundary is sandboxed and mediated; provider inference is external and is never represented as running inside the local sandbox.
+- **Tool/processor process:** launched under Tool Chest/processor contract and per-tool grants.
 - **Gateway process:** separate optional network boundary; local Core does not depend on it.
 
 ## 2. Local communication
@@ -36,7 +37,7 @@ Core shutdown:
 5. Remove IPC endpoint and release lock.
 6. Preserve recoverable scratch if cleanup is incomplete.
 
-Startup must not automatically fetch, publish, update tools, or run external network operations unless a specific configured policy says so and the Gateway authorizes them.
+Startup must not automatically fetch, publish, update tools, or run external network operations unless a specific configured policy says so and the Gateway authorizes them. Project entry may trigger a separately authorized fetch-on-entry.
 
 ## 4. Switchboard home versus project data
 Switchboard home stores application configuration, database, local indexes/derivatives, tool/adapter registry, session records, staging, audit and backup manifests. It is not automatically the location of every original project file.
@@ -52,4 +53,4 @@ If Gateway is absent, Core remains available. Network-dependent operations retur
 One Core instance owns a Switchboard home. Multiple presentation clients may connect. A second Core instance targeting the same home must fail safely or use the existing instance. Separate homes are separate authorities and must not silently merge.
 
 ## 7. Acceptance
-Test single-instance locking, crash startup recovery, restrictive socket permissions, peer/session authorization, sandbox socket denial, no TCP listener by default, multiple UI clients, Gateway absence, clean shutdown and interrupted shutdown.
+Test single-instance locking, crash startup recovery, restrictive socket permissions, peer/session authorization, sandbox socket denial, no TCP listener by default, multiple UI clients, Gateway absence, clean shutdown and interrupted shutdown. Verify remote adapters do not expose remote inference as locally sandboxed.

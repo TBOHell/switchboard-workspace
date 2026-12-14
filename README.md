@@ -13,9 +13,12 @@ This repository is the single active home for the complete Switchboard project: 
 - [Architecture](docs/architecture/overview.md)
 - [Component boundaries](docs/architecture/component-boundaries.md)
 - [Project authority](docs/architecture/project-authority.md)
+- [Documentation map](docs/README.md)
 - [Build roadmap](docs/implementation/roadmap.md)
 - [Open questions](status/open-questions.md)
 - [Decision register](status/decision-register.md)
+- [Proposed decisions](decisions/proposed/README.md)
+- [Current Phase A progress](status/phase-a-progress.md)
 
 ## Working rules
 - This is the only active Switchboard repository.
@@ -25,7 +28,7 @@ This repository is the single active home for the complete Switchboard project: 
 - Git-native projects retain normal Git workflows and active remotes under explicit project policy.
 - Authority is declared per project and information type.
 - Original work, provenance, and history are protected.
-- Managed agent sessions execute in isolated environments by default.
+- Every managed session has a local session-scoped enforcement boundary. Local runtimes/tools execute inside it; remote inference is externally hosted and only locally mediated.
 - Agent Director-only external agents are Switchboard-aware, not automatically managed.
 - Do not commit credentials, private project data, personal information, or secret configuration to this public repository.
 

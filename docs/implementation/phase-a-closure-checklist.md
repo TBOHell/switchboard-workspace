@@ -14,7 +14,7 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] Project entry/context and agent session lifecycle contracts.
 - [ ] Agent adapter protocol, capability manifest and conformance fixtures.
 - [ ] Permission policy schema, precedence, approval binding and enforcement semantics.
-- [ ] Research Package schema and Researcher workflow.
+- [ ] Research Package schema with exact source-version evidence locators and Researcher workflow.
 - [ ] Agent Director projection manifest, publication and submission protocol.
 - [ ] Staging artifact lifecycle, validators, apply handlers and recovery contract.
 - [ ] Conversation capture, retention, export, deletion and backup lifecycle approved by owner.
@@ -24,7 +24,7 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] Test strategy, acceptance matrix, requirement traceability and synthetic fixture catalogue.
 - [ ] Automated schema validation and valid/invalid fixture results.
 - [ ] M0-M7 and G1-G3 specifications with dependencies, task breakdown and “Done when” criteria.
-- [ ] Accepted ADRs, proposed decisions and open question register.
+- [ ] All accepted ADRs reconciled; all proposed ADRs explicitly accepted, rejected or left open with owner.
 - [ ] Cross-document consistency review.
 - [ ] Explicit owner approval to begin Phase B.
 
@@ -38,6 +38,7 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 7. Draft JSON schemas pass Draft 2020-12 validation and valid/invalid fixtures with format checking.
 8. Recovery procedures cover interrupted operations and do not silently overwrite authoritative material.
 9. Human-operation tests verify that status, approvals, freshness and enforcement are understandable.
+10. Remote provider inference is never described as locally sandboxed; local connector/egress controls are stated separately.
 
 ## Phase B authorization
 Phase B begins only after explicit owner approval. A completed Phase A package is a specification, not permission to implement by itself.
