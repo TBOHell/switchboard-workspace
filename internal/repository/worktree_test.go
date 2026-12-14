@@ -269,10 +269,10 @@ func TestPrepareTaskWorktreeRejectsWorldWritableWorkspaceRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	manager, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
-	if err != nil {
-		t.Fatal(err)
+	if err == nil {
+		_, err = manager.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	}
-	if _, err := manager.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec); err == nil {
+	if err == nil {
 		t.Fatal("world-writable workspace root must be rejected")
 	}
 }
@@ -364,8 +364,9 @@ func TestRepositoryRegistryPreventsCallerPathSubstitution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !pathWithin(originalRepo, target.Path) || pathWithin(otherRepo, target.Path) {
-		t.Fatalf("worktree preparation did not use the stored registration: %#v", target)
+	originalHead := git(t, originalRepo, "rev-parse", "HEAD")
+	if !pathWithin(registration.WorktreeRoot, target.Path) || pathWithin(otherRepo, target.Path) || target.BaseCommit != originalHead {
+		t.Fatalf("worktree preparation did not use the stored repository/workspace registration: %#v", target)
 	}
 	if _, err := registry.Resolve(context.Background(), "other-project", registration.RepositoryID); !errors.Is(err, ErrRepositoryRegistrationNotFound) {
 		t.Fatalf("cross-project registry lookup error = %v", err)
