@@ -12,7 +12,16 @@ import (
 	"github.com/TBOHell/switchboard-workspace/internal/agentops"
 )
 
-func newAuthorizedWorktreeManager(t *testing.T, session agentops.SessionLifecycle, operation agentops.PermissionOperation, target TaskWorktree) (*WorktreeManager, *agentops.InMemoryPermissionGrantStore) {
+func newTestWorktreeManager(t *testing.T, authorizer *agentops.PermissionAuthorizer, registration RepositoryRegistration) (*WorktreeManager, error) {
+	t.Helper()
+	registry := NewInMemoryRepositoryRegistry()
+	if err := registry.Register(context.Background(), registration); err != nil {
+		t.Fatal(err)
+	}
+	return NewWorktreeManager(authorizer, registry)
+}
+
+func newAuthorizedWorktreeManager(t *testing.T, session agentops.SessionLifecycle, operation agentops.PermissionOperation, target TaskWorktree, registration RepositoryRegistration) (*WorktreeManager, *agentops.InMemoryPermissionGrantStore) {
 	t.Helper()
 	store := agentops.NewInMemoryPermissionGrantStore()
 	grant := agentops.PermissionGrant{
@@ -28,7 +37,7 @@ func newAuthorizedWorktreeManager(t *testing.T, session agentops.SessionLifecycl
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, err := NewWorktreeManager(authorizer)
+	manager, err := newTestWorktreeManager(t, authorizer, registration)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,11 +68,11 @@ func newWorktreeFixture(t *testing.T) (string, RepositoryRegistration, agentops.
 
 func TestPrepareTaskWorktreeBindsExactCanonicalConfiguration(t *testing.T) {
 	_, registration, _, spec := newWorktreeFixture(t)
-	manager, err := NewWorktreeManager(testAuthorizer(t))
+	manager, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := manager.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := manager.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,16 +93,16 @@ func TestPrepareTaskWorktreeBindsExactCanonicalConfiguration(t *testing.T) {
 
 func TestCreateTaskWorktreeRequiresExactGrantAndPreservesSourceWorktree(t *testing.T) {
 	repo, registration, session, spec := newWorktreeFixture(t)
-	authorizer, err := NewWorktreeManager(testAuthorizer(t))
+	authorizer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := authorizer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := authorizer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
-	decision, err := manager.CreateTaskWorktree(context.Background(), session, registration, target)
+	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target, registration)
+	decision, err := manager.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target)
 	if err != nil || !decision.Allowed || decision.Operation != agentops.PermissionGitWorktreeCreate {
 		t.Fatalf("authorized worktree create failed: %#v %v", decision, err)
 	}
@@ -115,22 +124,22 @@ func TestCreateTaskWorktreeRequiresExactGrantAndPreservesSourceWorktree(t *testi
 
 func TestCreateTaskWorktreeRejectsConfigurationDigestMismatch(t *testing.T) {
 	_, registration, session, spec := newWorktreeFixture(t)
-	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	preparer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := preparer.PrepareTaskWorktree(context.Background(), registration, TaskWorktreeSpec{
+	other, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, TaskWorktreeSpec{
 		Path: spec.Path + "-different", Branch: spec.Branch, BaseCommit: target.BaseCommit,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, other)
-	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration, target); !errors.Is(err, agentops.ErrPermissionDenied) {
+	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); !errors.Is(err, agentops.ErrPermissionDenied) {
 		t.Fatalf("configuration digest mismatch must deny: %v", err)
 	}
 	if _, err := os.Lstat(target.Path); !errors.Is(err, os.ErrNotExist) {
@@ -140,20 +149,20 @@ func TestCreateTaskWorktreeRejectsConfigurationDigestMismatch(t *testing.T) {
 
 func TestRemoveTaskWorktreeRequiresSeparateGrantAndLeavesBranch(t *testing.T) {
 	repo, registration, session, spec := newWorktreeFixture(t)
-	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	preparer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	creator, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
-	if _, err := creator.CreateTaskWorktree(context.Background(), session, registration, target); err != nil {
+	creator, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target, registration)
+	if _, err := creator.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); err != nil {
 		t.Fatal(err)
 	}
-	remover, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeRemove, target)
-	decision, err := remover.RemoveTaskWorktree(context.Background(), session, registration, target)
+	remover, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeRemove, target, registration)
+	decision, err := remover.RemoveTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target)
 	if err != nil || !decision.Allowed || decision.Operation != agentops.PermissionGitWorktreeRemove {
 		t.Fatalf("authorized worktree removal failed: %#v %v", decision, err)
 	}
@@ -168,21 +177,21 @@ func TestRemoveTaskWorktreeRequiresSeparateGrantAndLeavesBranch(t *testing.T) {
 
 func TestRemoveTaskWorktreeRefusesDirtyWorkAndDoesNotForce(t *testing.T) {
 	_, registration, session, spec := newWorktreeFixture(t)
-	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	preparer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	creator, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
-	if _, err := creator.CreateTaskWorktree(context.Background(), session, registration, target); err != nil {
+	creator, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target, registration)
+	if _, err := creator.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); err != nil {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(target.Path, "unfinished.txt"), "keep this work\n")
-	remover, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeRemove, target)
-	if _, err := remover.RemoveTaskWorktree(context.Background(), session, registration, target); err == nil {
+	remover, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeRemove, target, registration)
+	if _, err := remover.RemoveTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); err == nil {
 		t.Fatal("dirty worktree removal must be refused")
 	}
 	if _, err := os.Stat(filepath.Join(target.Path, "unfinished.txt")); err != nil {
@@ -197,23 +206,23 @@ func TestCreateTaskWorktreeDisablesHooksAndRequiresApprovedWorkspaceRoot(t *test
 	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+marker+"'\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	preparer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
-	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration, target); err != nil {
+	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target, registration)
+	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("repository hook unexpectedly executed: %v", err)
 	}
 	outside := filepath.Join(t.TempDir(), "outside")
-	if _, err := preparer.PrepareTaskWorktree(context.Background(), registration, TaskWorktreeSpec{
+	if _, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, TaskWorktreeSpec{
 		Path: outside, Branch: "switchboard/outside", BaseCommit: target.BaseCommit,
 	}); err == nil {
 		t.Fatal("worktree outside approved root must be rejected")
@@ -222,21 +231,21 @@ func TestCreateTaskWorktreeDisablesHooksAndRequiresApprovedWorkspaceRoot(t *test
 
 func TestRemoveTaskWorktreeRejectsTamperedDescriptor(t *testing.T) {
 	_, registration, session, spec := newWorktreeFixture(t)
-	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	preparer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	creator, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
-	if _, err := creator.CreateTaskWorktree(context.Background(), session, registration, target); err != nil {
+	creator, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target, registration)
+	if _, err := creator.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); err != nil {
 		t.Fatal(err)
 	}
 	target.BaseCommit = strings.Repeat("a", 40)
-	remover, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeRemove, target)
-	if _, err := remover.RemoveTaskWorktree(context.Background(), session, registration, target); err == nil {
+	remover, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeRemove, target, registration)
+	if _, err := remover.RemoveTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); err == nil {
 		t.Fatal("tampered worktree descriptor must be rejected")
 	}
 	if _, err := os.Stat(target.Path); err != nil {
@@ -259,28 +268,28 @@ func TestPrepareTaskWorktreeRejectsWorldWritableWorkspaceRoot(t *testing.T) {
 	if err := os.Chmod(registration.WorktreeRoot, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	manager, err := NewWorktreeManager(testAuthorizer(t))
+	manager, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := manager.PrepareTaskWorktree(context.Background(), registration, spec); err == nil {
+	if _, err := manager.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec); err == nil {
 		t.Fatal("world-writable workspace root must be rejected")
 	}
 }
 
 func TestCreateTaskWorktreeRejectsRepositoryFromAnotherProject(t *testing.T) {
 	_, registration, session, spec := newWorktreeFixture(t)
-	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	preparer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
+	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target, registration)
 	registration.ProjectID = "other-project"
-	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration, target); err == nil {
+	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); err == nil {
 		t.Fatal("repository registered to another project must be rejected")
 	}
 	if _, err := os.Lstat(target.Path); !errors.Is(err, os.ErrNotExist) {
@@ -309,16 +318,16 @@ func TestCreateTaskWorktreeDoesNotExecuteConfiguredCheckoutFilter(t *testing.T) 
 	spec := TaskWorktreeSpec{
 		Path: filepath.Join(workspace, "task-filter"), Branch: "switchboard/task-filter", BaseCommit: "HEAD",
 	}
-	preparer, err := NewWorktreeManager(testAuthorizer(t))
+	preparer, err := newTestWorktreeManager(t, testAuthorizer(t), registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := preparer.PrepareTaskWorktree(context.Background(), registration, spec)
+	target, err := preparer.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target)
-	decision, err := manager.CreateTaskWorktree(context.Background(), session, registration, target)
+	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, target, registration)
+	decision, err := manager.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target)
 	if err == nil || !decision.Allowed {
 		t.Fatalf("repository with a configured checkout filter must fail closed after authorization: %#v %v", decision, err)
 	}
@@ -327,5 +336,44 @@ func TestCreateTaskWorktreeDoesNotExecuteConfiguredCheckoutFilter(t *testing.T) 
 	}
 	if _, err := os.Lstat(target.Path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("filter preflight should reject before creating a partial worktree: %v", err)
+	}
+}
+
+func TestRepositoryRegistryPreventsCallerPathSubstitution(t *testing.T) {
+	originalRepo, registration, _, spec := newWorktreeFixture(t)
+	otherRepo := initRepo(t)
+	write(t, filepath.Join(otherRepo, "OTHER.md"), "other repository\n")
+	git(t, otherRepo, "add", "OTHER.md")
+	git(t, otherRepo, "commit", "-m", "other repository")
+	registry := NewInMemoryRepositoryRegistry()
+	if err := registry.Register(context.Background(), registration); err != nil {
+		t.Fatal(err)
+	}
+	// A conflicting re-registration cannot replace the Core-owned path.
+	substituted := registration
+	substituted.Path = otherRepo
+	if err := registry.Register(context.Background(), substituted); !errors.Is(err, ErrRepositoryRegistrationConflict) {
+		t.Fatalf("path substitution registration error = %v", err)
+	}
+	authorizer := testAuthorizer(t)
+	manager, err := NewWorktreeManager(authorizer, registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := manager.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !pathWithin(originalRepo, target.Path) || pathWithin(otherRepo, target.Path) {
+		t.Fatalf("worktree preparation did not use the stored registration: %#v", target)
+	}
+	if _, err := registry.Resolve(context.Background(), "other-project", registration.RepositoryID); !errors.Is(err, ErrRepositoryRegistrationNotFound) {
+		t.Fatalf("cross-project registry lookup error = %v", err)
+	}
+}
+
+func TestNewWorktreeManagerRequiresTrustedRegistry(t *testing.T) {
+	if _, err := NewWorktreeManager(testAuthorizer(t), nil); err == nil {
+		t.Fatal("worktree manager must require a trusted repository registry")
 	}
 }

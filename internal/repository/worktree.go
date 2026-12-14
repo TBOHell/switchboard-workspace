@@ -27,6 +27,83 @@ type RepositoryRegistration struct {
 	WorktreeRoot string
 }
 
+var (
+	ErrRepositoryRegistrationNotFound = errors.New("repository registration not found")
+	ErrRepositoryRegistrationConflict = errors.New("repository registration already exists with different paths")
+)
+
+// RepositoryRegistry resolves repository paths from trusted Core-owned registration
+// state. Agent-facing worktree operations accept only project/repository IDs.
+type RepositoryRegistry interface {
+	Resolve(ctx context.Context, projectID, repositoryID string) (RepositoryRegistration, error)
+}
+
+// InMemoryRepositoryRegistry is a process-local Core registration prototype.
+// Register must be called only by trusted project/authority provisioning code.
+type InMemoryRepositoryRegistry struct {
+	mu            sync.RWMutex
+	registrations map[string]RepositoryRegistration
+}
+
+func NewInMemoryRepositoryRegistry() *InMemoryRepositoryRegistry {
+	return &InMemoryRepositoryRegistry{registrations: make(map[string]RepositoryRegistration)}
+}
+
+func (registry *InMemoryRepositoryRegistry) Register(ctx context.Context, registration RepositoryRegistration) error {
+	if registry == nil {
+		return errors.New("repository registry is unavailable")
+	}
+	if ctx == nil {
+		return errors.New("context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	root, workspace, err := validateRegistration(ctx, registration)
+	if err != nil {
+		return err
+	}
+	registration.Path = root
+	registration.WorktreeRoot = workspace
+	key := repositoryRegistrationKey(registration.ProjectID, registration.RepositoryID)
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	if existing, ok := registry.registrations[key]; ok {
+		if existing == registration {
+			return nil
+		}
+		return ErrRepositoryRegistrationConflict
+	}
+	registry.registrations[key] = registration
+	return nil
+}
+
+func (registry *InMemoryRepositoryRegistry) Resolve(ctx context.Context, projectID, repositoryID string) (RepositoryRegistration, error) {
+	if registry == nil {
+		return RepositoryRegistration{}, errors.New("repository registry is unavailable")
+	}
+	if ctx == nil {
+		return RepositoryRegistration{}, errors.New("context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return RepositoryRegistration{}, err
+	}
+	if !canonicalIdentifier(projectID) || !canonicalIdentifier(repositoryID) {
+		return RepositoryRegistration{}, errors.New("canonical project and repository IDs are required")
+	}
+	registry.mu.RLock()
+	defer registry.mu.RUnlock()
+	registration, ok := registry.registrations[repositoryRegistrationKey(projectID, repositoryID)]
+	if !ok {
+		return RepositoryRegistration{}, ErrRepositoryRegistrationNotFound
+	}
+	return registration, nil
+}
+
+func repositoryRegistrationKey(projectID, repositoryID string) string {
+	return projectID + "\x00" + repositoryID
+}
+
 type TaskWorktreeSpec struct {
 	Path       string
 	Branch     string
@@ -46,28 +123,49 @@ type TaskWorktree struct {
 
 type WorktreeManager struct {
 	authorizer *agentops.PermissionAuthorizer
+	registry   RepositoryRegistry
 }
 
 var repositoryMutationLocks sync.Map
 
-func NewWorktreeManager(authorizer *agentops.PermissionAuthorizer) (*WorktreeManager, error) {
+func NewWorktreeManager(authorizer *agentops.PermissionAuthorizer, registry RepositoryRegistry) (*WorktreeManager, error) {
 	if authorizer == nil {
 		return nil, errors.New("permission authorizer is required")
 	}
-	return &WorktreeManager{authorizer: authorizer}, nil
+	if registry == nil {
+		return nil, errors.New("trusted repository registry is required")
+	}
+	return &WorktreeManager{authorizer: authorizer, registry: registry}, nil
+}
+
+func (manager *WorktreeManager) resolveRegisteredRepository(ctx context.Context, projectID, repositoryID string) (RepositoryRegistration, string, string, error) {
+	if manager == nil || manager.authorizer == nil || manager.registry == nil {
+		return RepositoryRegistration{}, "", "", errors.New("worktree manager is unavailable")
+	}
+	registration, err := manager.registry.Resolve(ctx, projectID, repositoryID)
+	if err != nil {
+		return RepositoryRegistration{}, "", "", err
+	}
+	if registration.ProjectID != projectID || registration.RepositoryID != repositoryID {
+		return RepositoryRegistration{}, "", "", errors.New("repository registry returned a mismatched registration")
+	}
+	root, workspace, err := validateRegistration(ctx, registration)
+	if err != nil {
+		return RepositoryRegistration{}, "", "", err
+	}
+	registration.Path = root
+	registration.WorktreeRoot = workspace
+	return registration, root, workspace, nil
 }
 
 // PrepareTaskWorktree resolves the base to an immutable commit and calculates
 // the approval digest. It performs read-only validation and does not create files.
-func (manager *WorktreeManager) PrepareTaskWorktree(ctx context.Context, registration RepositoryRegistration, spec TaskWorktreeSpec) (TaskWorktree, error) {
-	if manager == nil || manager.authorizer == nil {
-		return TaskWorktree{}, errors.New("worktree manager is unavailable")
-	}
-	root, _, err := validateRegistration(ctx, registration)
+func (manager *WorktreeManager) PrepareTaskWorktree(ctx context.Context, projectID, repositoryID string, spec TaskWorktreeSpec) (TaskWorktree, error) {
+	registration, root, workspace, err := manager.resolveRegisteredRepository(ctx, projectID, repositoryID)
 	if err != nil {
 		return TaskWorktree{}, err
 	}
-	path, err := normalizeWorktreePath(registration.WorktreeRoot, spec.Path, root)
+	path, err := normalizeWorktreePath(workspace, spec.Path, root)
 	if err != nil {
 		return TaskWorktree{}, err
 	}
@@ -111,24 +209,21 @@ func WorktreeConfigurationDigest(path, branch, baseCommit string) (string, error
 
 // CreateTaskWorktree creates one branch/worktree only after the exact configuration
 // digest is authorized for the trusted session and registered repository.
-func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session agentops.SessionLifecycle, registration RepositoryRegistration, target TaskWorktree) (agentops.AuthorizationDecision, error) {
-	if manager == nil || manager.authorizer == nil {
-		return agentops.AuthorizationDecision{}, errors.New("worktree manager is unavailable")
+func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session agentops.SessionLifecycle, projectID, repositoryID string, target TaskWorktree) (agentops.AuthorizationDecision, error) {
+	if projectID != session.ProjectID {
+		return agentops.AuthorizationDecision{}, errors.New("repository does not belong to the trusted session project")
 	}
-	if registration.ProjectID != session.ProjectID {
-		return agentops.AuthorizationDecision{}, errors.New("registered repository does not belong to the trusted session project")
-	}
-	root, _, err := validateRegistration(ctx, registration)
+	registration, root, _, err := manager.resolveRegisteredRepository(ctx, projectID, repositoryID)
 	if err != nil {
 		return agentops.AuthorizationDecision{}, err
 	}
-	prepared, err := manager.PrepareTaskWorktree(ctx, registration, TaskWorktreeSpec{
+	prepared, err := manager.PrepareTaskWorktree(ctx, projectID, repositoryID, TaskWorktreeSpec{
 		Path: target.Path, Branch: target.Branch, BaseCommit: target.BaseCommit,
 	})
 	if err != nil {
 		return agentops.AuthorizationDecision{}, err
 	}
-	if target.ProjectID != registration.ProjectID || target.RepositoryID != registration.RepositoryID ||
+	if target.ProjectID != projectID || target.RepositoryID != repositoryID ||
 		target.ConfigurationDigest == "" || target.ConfigurationDigest != prepared.ConfigurationDigest {
 		return agentops.AuthorizationDecision{}, errors.New("task worktree descriptor does not match the registered repository or its configuration digest")
 	}
@@ -179,18 +274,15 @@ func (manager *WorktreeManager) CreateTaskWorktree(ctx context.Context, session 
 
 // RemoveTaskWorktree removes only a clean, registered task worktree. It never
 // forces removal and never deletes the task branch.
-func (manager *WorktreeManager) RemoveTaskWorktree(ctx context.Context, session agentops.SessionLifecycle, registration RepositoryRegistration, target TaskWorktree) (agentops.AuthorizationDecision, error) {
-	if manager == nil || manager.authorizer == nil {
-		return agentops.AuthorizationDecision{}, errors.New("worktree manager is unavailable")
+func (manager *WorktreeManager) RemoveTaskWorktree(ctx context.Context, session agentops.SessionLifecycle, projectID, repositoryID string, target TaskWorktree) (agentops.AuthorizationDecision, error) {
+	if projectID != session.ProjectID {
+		return agentops.AuthorizationDecision{}, errors.New("repository does not belong to the trusted session project")
 	}
-	if registration.ProjectID != session.ProjectID {
-		return agentops.AuthorizationDecision{}, errors.New("registered repository does not belong to the trusted session project")
-	}
-	root, _, err := validateRegistration(ctx, registration)
+	registration, root, workspace, err := manager.resolveRegisteredRepository(ctx, projectID, repositoryID)
 	if err != nil {
 		return agentops.AuthorizationDecision{}, err
 	}
-	prepared, err := manager.PrepareTaskWorktree(ctx, registration, TaskWorktreeSpec{
+	prepared, err := manager.PrepareTaskWorktree(ctx, projectID, repositoryID, TaskWorktreeSpec{
 		Path: target.Path, Branch: target.Branch, BaseCommit: target.BaseCommit,
 	})
 	if err != nil {
@@ -210,7 +302,7 @@ func (manager *WorktreeManager) RemoveTaskWorktree(ctx context.Context, session 
 		ConfigurationDigest: prepared.ConfigurationDigest,
 	}
 	return manager.authorizer.Execute(ctx, session, request, func(actionCtx context.Context) error {
-		if err := validateExistingWorktree(actionCtx, root, registration.WorktreeRoot, prepared); err != nil {
+		if err := validateExistingWorktree(actionCtx, root, workspace, prepared); err != nil {
 			return err
 		}
 		output, err := runWorktreeGit(actionCtx, root, "worktree", "remove", "--", prepared.Path)
