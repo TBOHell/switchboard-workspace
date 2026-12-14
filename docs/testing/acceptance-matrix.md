@@ -47,10 +47,10 @@ The following records implementation-level evidence from `impl/m0-foundations`; 
 
 | M0 capability | Current evidence | Remaining gate |
 |---|---|---|
-| Safe writes | Unit tests and injected failures before/after rename; old-or-new complete record behavior verified | Target filesystem crash/power-loss and directory-sync drill |
-| Operation journal | Idempotency, altered-digest conflict, concurrent duplicate request and corrupt-record fail-closed tests | Multi-process journal stress and interrupted append recovery policy |
-| Core lifecycle/IPC | Same-UID health round-trip, socket permissions, separate-process lock, graceful shutdown and forced-exit stale-socket recovery | Target-host adversarial IPC and process-race review |
-| Backup/restore | Versioned manifest, SHA-256 verification, traversal/symlink rejection, failed-restore cleanup and no-overwrite behavior | Restore drill on target storage; database online backup not implemented |
+| Safe writes | Race-enabled tests and injected failures before/after rename; old-or-new complete record behavior verified | Target filesystem crash/power-loss and directory-sync drill |
+| Operation journal | Idempotency, altered-digest conflict, eight-process duplicate-request test, incomplete-tail rejection and corrupt-record fail-closed tests | Sustained multi-process stress and explicit repair/recovery policy |
+| Core lifecycle/IPC | Same-UID health round-trip, socket permissions, separate-process lock, protocol/oversize rejection, graceful shutdown and forced-exit stale-socket recovery | Target-host adversarial IPC and process-race review |
+| Backup/restore | Versioned manifest, SHA-256 verification, multi-file nested restore, traversal/symlink/special-file rejection, failed-restore cleanup and no-overwrite behavior | Restore drill on target storage; database online backup not implemented |
 | Project authority | Test-only mixed-authority fixture distinguishes Git, referenced asset, project record and derived index | Canonical Project Manifest format remains an owner decision |
-| Offline operation | Full verifier passed inside an unprivileged Linux user+network namespace with Go module fetching disabled | Repeat on the target machine and CI runner; this proves only the current verifier process tree |
+| Offline operation | Full verifier passed locally inside an unprivileged Linux user+network namespace with Go module fetching disabled; hosted CI skipped because namespaces are unavailable | Repeat on the target machine; evidence covers the current verifier process tree only |
 
