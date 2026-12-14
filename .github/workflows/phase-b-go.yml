@@ -18,10 +18,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.23.x"
-          cache: true
-      - name: Check formatting
-        run: test -z "$(gofmt -l .)"
-      - name: Run unit tests
-        run: go test -race ./...
-      - name: Static analysis
-        run: go vet ./...
+          cache: false
+      - name: Run integrated M0 verification
+        run: scripts/verify.sh

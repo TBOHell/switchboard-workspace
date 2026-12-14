@@ -33,4 +33,4 @@ This repository is the single active home for the complete Switchboard project: 
 - Do not merge implementation branches into `main` without explicit owner approval.
 
 ## M0 status
-The initial Go foundation provides home-directory initialization, atomic record replacement and a durable idempotency journal. It is an early implementation slice, not a complete Local Core. See [Phase B progress](status/phase-b-progress.md).
+The initial Go foundation provides home-directory initialization, atomic record replacement, a durable idempotency journal, single-instance Core lifecycle, local health IPC, explicit-input backup/restore, and a mixed-authority acceptance fixture. Run `scripts/verify.sh` for the integrated local test and lifecycle smoke test. `scripts/verify-offline.sh` additionally requires an OS network namespace; it exits 77 when the host cannot provide one. See [Phase B progress](status/phase-b-progress.md) and the [backup bundle format](docs/implementation/backup-bundle-format.md).

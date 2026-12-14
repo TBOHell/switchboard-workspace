@@ -44,11 +44,17 @@ Local checks performed:
 - Directory ownership validation beyond current symlink/type checks remains to be strengthened.
 - Linux-specific syscalls are used; portability is not claimed.
 
+## M0.6 acceptance harness
+
+- Added `scripts/verify.sh`: formatting, race-enabled full Go tests, `go vet`, build, home initialization, daemon startup/status/shutdown and socket cleanup.
+- Added `scripts/verify-offline.sh`: attempts to run the full verifier inside a Linux network namespace with Go module fetching disabled. This host cannot create the namespace; it exits 77 and therefore offline isolation is **not verified** here.
+- Added a test-only mixed-authority fixture for Git source, referenced non-Git asset, project decision record and rebuildable derived index. It is explicitly not the canonical Project Manifest schema.
+
 ## Next tasks
 
-1. Repeat full integrated tests and static checks against the exact branch head; make CI reliably run on task branches.
-2. Add multi-process lock and IPC shutdown/restart tests.
+1. Repeat the integrated verifier on the exact GitHub branch tree and obtain a successful CI run.
+2. Add process-boundary lock tests and more IPC protocol/adversarial tests.
 3. Add fault-injection tests for safe writes and journal append recovery.
-4. Add offline acceptance harness and verify no outbound connections.
-5. Complete M0 acceptance fixture for mixed project authority declarations.
-6. Perform a target-filesystem backup/restore drill before treating M0 recovery as accepted.
+4. Run the offline verifier on a host that can create a network namespace.
+5. Perform a target-filesystem backup/restore drill before treating M0 recovery as accepted.
+6. Keep unresolved manifest serialization, SQLite driver, sandbox and other owner decisions open until their dependent milestones.

@@ -22,7 +22,7 @@
 3. **M0.3 — Idempotency journal:** durable append-only operation records, cross-process writer lock, duplicate request handling and conflict detection.
 4. **M0.4 — Runtime lifecycle:** single-instance lock, local-only Unix-domain IPC, same-UID peer authentication, versioned health request/response, `sb serve` and `sb status`.
 5. **M0.5 — Backup baseline:** explicit-input manifest bundle, integrity validation, and restore to a separate recovery directory without overwriting originals.
-6. **M0.6 — Offline and recovery gates:** offline test runner, startup recovery, shutdown and fault drills.
+6. **M0.6 — Offline and recovery gates:** integrated verification runner, optional network-namespace offline runner, startup recovery, shutdown and fault drills.
 
 ## Acceptance
 - Interrupted write is old or new complete record, never mixed.
@@ -35,4 +35,4 @@
 - No operation silently repairs an original file.
 
 ## Current implementation status
-M0.1–M0.5 have an initial implementation slice on the active branch. See [Phase B progress](../../../status/phase-b-progress.md). The IPC endpoint is health-only and not a general application API. The backup package handles explicitly selected record files only; it is not yet a complete project backup system. Unit tests do not establish crash consistency or host security; fault-injection and target-environment evidence remain required.
+M0.1–M0.6 have an initial implementation slice on the active branch. See [Phase B progress](../../../status/phase-b-progress.md). The IPC endpoint is health-only and not a general application API. The backup package handles explicitly selected record files only; it is not yet a complete project backup system. Unit tests do not establish crash consistency or host security; fault-injection and target-environment evidence remain required.

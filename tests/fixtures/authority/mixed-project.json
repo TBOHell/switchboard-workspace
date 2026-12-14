@@ -1,0 +1,33 @@
+{
+  "fixture_only": true,
+  "fixture_note": "Semantic acceptance fixture only; not the canonical Project Manifest schema.",
+  "project_id": "fixture-mixed-authority",
+  "authorities": [
+    {
+      "information_type": "source_code",
+      "authority_kind": "git_repository",
+      "locator": "repositories/application",
+      "revision_source": "git"
+    },
+    {
+      "information_type": "non_git_asset",
+      "authority_kind": "referenced_asset_root",
+      "locator": "external-assets/reference-root",
+      "revision_source": "asset_registry"
+    },
+    {
+      "information_type": "project_decision",
+      "authority_kind": "project_record_file",
+      "locator": "records/decisions/accepted.md",
+      "revision_source": "file_revision"
+    },
+    {
+      "information_type": "search_index",
+      "authority_kind": "derived_index",
+      "locator": "knowledge/index",
+      "revision_source": "source_fingerprints",
+      "rebuildable": true,
+      "rebuilds_from": ["source_code", "non_git_asset", "project_decision"]
+    }
+  ]
+}
