@@ -40,3 +40,17 @@
 | Upgrade/migration | When persistence exists | Upgrade/restore preserves authority and provenance |
 
 A missing test means Blocked or Not tested, not passed. Each result includes the exact spec/code commit and environment.
+
+## M0 evidence snapshot
+
+The following records implementation-level evidence from `impl/m0-foundations`; it does not waive target-machine or security gates.
+
+| M0 capability | Current evidence | Remaining gate |
+|---|---|---|
+| Safe writes | Unit tests and injected failures before/after rename; old-or-new complete record behavior verified | Target filesystem crash/power-loss and directory-sync drill |
+| Operation journal | Idempotency, altered-digest conflict, concurrent duplicate request and corrupt-record fail-closed tests | Multi-process journal stress and interrupted append recovery policy |
+| Core lifecycle/IPC | Same-UID health round-trip, socket permissions, separate-process lock, graceful shutdown and forced-exit stale-socket recovery | Target-host adversarial IPC and process-race review |
+| Backup/restore | Versioned manifest, SHA-256 verification, traversal/symlink rejection, failed-restore cleanup and no-overwrite behavior | Restore drill on target storage; database online backup not implemented |
+| Project authority | Test-only mixed-authority fixture distinguishes Git, referenced asset, project record and derived index | Canonical Project Manifest format remains an owner decision |
+| Offline operation | Network-namespace verifier is implemented | Not verified on the current development host; namespace creation was unavailable |
+
