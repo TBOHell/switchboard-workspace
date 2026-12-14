@@ -80,7 +80,7 @@ func TestPrepareTaskWorktreeBindsExactCanonicalConfiguration(t *testing.T) {
 		target.Path != spec.Path || !validObjectID(target.BaseCommit) || len(target.ConfigurationDigest) != 64 {
 		t.Fatalf("unexpected prepared task worktree: %#v", target)
 	}
-	other, err := manager.PrepareTaskWorktree(context.Background(), registration, TaskWorktreeSpec{
+	other, err := manager.PrepareTaskWorktree(context.Background(), registration.ProjectID, registration.RepositoryID, TaskWorktreeSpec{
 		Path: spec.Path + "-other", Branch: spec.Branch, BaseCommit: target.BaseCommit,
 	})
 	if err != nil {
@@ -138,7 +138,7 @@ func TestCreateTaskWorktreeRejectsConfigurationDigestMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, other)
+	manager, _ := newAuthorizedWorktreeManager(t, session, agentops.PermissionGitWorktreeCreate, other, registration)
 	if _, err := manager.CreateTaskWorktree(context.Background(), session, registration.ProjectID, registration.RepositoryID, target); !errors.Is(err, agentops.ErrPermissionDenied) {
 		t.Fatalf("configuration digest mismatch must deny: %v", err)
 	}
