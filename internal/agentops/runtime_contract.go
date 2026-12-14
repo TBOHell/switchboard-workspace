@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	MaxRuntimeEventBodyBytes = 64 << 10
+	MaxRuntimeEventBodyBytes      = 64 << 10
 	MaxRuntimeFailureMessageBytes = 4 << 10
 )
 
@@ -36,17 +36,17 @@ const (
 )
 
 type AdapterSessionInput struct {
-	SessionID          string
-	ProjectID          string
-	TaskID             string
-	EntryPackID        string
-	EntryPackDigest    string
-	RoleID             string
-	RoleVersion        string
-	AdapterID          string
-	AdapterVersion     string
+	SessionID           string
+	ProjectID           string
+	TaskID              string
+	EntryPackID         string
+	EntryPackDigest     string
+	RoleID              string
+	RoleVersion         string
+	AdapterID           string
+	AdapterVersion      string
 	RequestedCapability CapabilityLevel
-	RequestedAt        time.Time
+	RequestedAt         time.Time
 }
 
 // Validate checks the session envelope. RequestedCapability is descriptive;
@@ -128,11 +128,11 @@ func (guard *EventSequenceGuard) LastSequence() uint64 {
 }
 
 type RuntimeOutputProposal struct {
-	ProposalID         string
+	ProposalID          string
 	StagingSubmissionID string
-	ArtifactKind       string
-	Digest             string
-	Summary            string
+	ArtifactKind        string
+	Digest              string
+	Summary             string
 }
 
 func (proposal RuntimeOutputProposal) Validate() error {
