@@ -299,11 +299,12 @@ func validateRegistration(ctx context.Context, registration RepositoryRegistrati
 	if err != nil {
 		return "", "", fmt.Errorf("repository registration path: %w", err)
 	}
-	snapshot, err := Inspect(ctx, root)
+	output, err := runWorktreeGit(ctx, root, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("inspect registered repository identity: %w", err)
 	}
-	if snapshot.Root != root {
+	reportedRoot := filepath.Clean(strings.TrimSpace(string(output)))
+	if reportedRoot != root {
 		return "", "", errors.New("registered path is not the canonical repository root")
 	}
 	workspace, err := canonicalExistingDirectory(registration.WorktreeRoot)
