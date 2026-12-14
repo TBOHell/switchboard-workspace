@@ -8,7 +8,8 @@
 - **Asset:** canonical logical ID, display metadata, type, management mode, associations and status.
 - **AssetRevision:** asset ID, sequence/identifier, fingerprint, size, timestamp, source/processing status and retention state; Git assets also reference repository/path/commit.
 - **AssetLocation:** asset ID, path/URI, location type, current/historical state, access mode and observed dates.
-- **SourceRecord:** source identity/type/version/origin/locator, capture metadata, access policy and freshness.
+- **Source:** stable source identity, canonical identity, origin group and lifecycle state.
+- **SourceVersion:** immutable version/fingerprint of a Source, exact locator, captured/published times, freshness and access class.
 - **KnowledgeItem:** extracted claim, proposed interpretation, relationship, verification or decision with state and provenance.
 - **ResearchPackage:** question, scope, sources, evidence, conflicts, findings, conclusions, role/adapter, context version and review disposition.
 - **AgentRole:** identity, instructions, required capabilities, output contract and policy.
