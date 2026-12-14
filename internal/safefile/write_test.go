@@ -44,7 +44,7 @@ func TestWriteRejectsSymlink(t *testing.T) {
 }
 
 func TestWriteFailureBeforeRenamePreservesOldRecord(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "record.json")
+	path := filepath.Join(privateTempDir(t), "record.json")
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestWriteFailureBeforeRenamePreservesOldRecord(t *testing.T) {
 }
 
 func TestWriteFailureAfterRenameLeavesCompleteNewRecord(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "record.json")
+	path := filepath.Join(privateTempDir(t), "record.json")
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
