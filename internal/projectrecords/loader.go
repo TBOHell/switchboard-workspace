@@ -146,7 +146,6 @@ func (l *Loader) Close() error {
 	return errors.Join(errs...)
 }
 
-
 func (l *Loader) LoadDeclared(ctx context.Context, declarations []SourceDeclaration) ([]LoadedRecord, error) {
 	if len(declarations) == 0 {
 		return nil, errors.New("at least one explicit project record declaration is required")
