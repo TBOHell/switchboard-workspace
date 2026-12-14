@@ -11,7 +11,16 @@ import (
 
 // Write replaces path with data using a temporary sibling, file sync, rename,
 // and parent-directory sync. It refuses to follow a symlink at the target.
+type writeHooks struct {
+	beforeRename func() error
+	afterRename func() error
+}
+
 func Write(path string, data []byte, mode os.FileMode) error {
+	return writeWithHooks(path, data, mode, writeHooks{})
+}
+
+func writeWithHooks(path string, data []byte, mode os.FileMode, hooks writeHooks) error {
 	if path == "" {
 		return errors.New("empty target path")
 	}
@@ -49,8 +58,18 @@ func Write(path string, data []byte, mode os.FileMode) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temporary file: %w", err)
 	}
+	if hooks.beforeRename != nil {
+		if err := hooks.beforeRename(); err != nil {
+			return fmt.Errorf("pre-rename hook: %w", err)
+		}
+	}
 	if err := os.Rename(tmpName, path); err != nil {
 		return fmt.Errorf("replace target: %w", err)
+	}
+	if hooks.afterRename != nil {
+		if err := hooks.afterRename(); err != nil {
+			return fmt.Errorf("post-rename hook: %w", err)
+		}
 	}
 	d, err := os.Open(dir)
 	if err != nil {

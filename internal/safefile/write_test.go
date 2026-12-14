@@ -1,6 +1,7 @@
 package safefile
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -39,5 +40,41 @@ func TestWriteRejectsSymlink(t *testing.T) {
 	got, _ := os.ReadFile(target)
 	if string(got) != "keep" {
 		t.Fatalf("target changed: %s", got)
+	}
+}
+
+func TestWriteFailureBeforeRenamePreservesOldRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "record.json")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("simulated interruption")
+	err := writeWithHooks(path, []byte("new"), 0o600, writeHooks{
+		beforeRename: func() error { return injected },
+	})
+	if !errors.Is(err, injected) {
+		t.Fatalf("error = %v, want injected interruption", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "old" {
+		t.Fatalf("old record was not preserved: %q, %v", got, err)
+	}
+}
+
+func TestWriteFailureAfterRenameLeavesCompleteNewRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "record.json")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("simulated directory-sync failure")
+	err := writeWithHooks(path, []byte("new-complete-record"), 0o600, writeHooks{
+		afterRename: func() error { return injected },
+	})
+	if !errors.Is(err, injected) {
+		t.Fatalf("error = %v, want injected interruption", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "new-complete-record" {
+		t.Fatalf("replacement is not complete: %q, %v", got, err)
 	}
 }

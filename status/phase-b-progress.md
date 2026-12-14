@@ -28,6 +28,7 @@ Local checks performed:
 - `scripts/verify-offline.sh` was attempted. This host cannot create a network namespace, so it exited 77. Offline network isolation remains not verified.
 - GitHub Actions has not produced a successful run for the latest branch head. CI is not green/verified.
 - The earlier GitHub Actions runs exposed a typo in the original home symlink test and formatting issues. Those code issues were corrected in later commits, but the latest branch head has not yet produced a successful Actions run. CI is not green/verified.
+- Safe-write fault-injection tests prove a pre-rename failure preserves the old complete record and a post-rename failure leaves the new complete record visible (durability is still uncertain until parent-directory sync succeeds).
 - Backup tests cover create/restore, existing destination refusal, traversal and absolute path rejection, checksum mismatch, cleanup after failed restore, and symlink source refusal.
 - These are unit tests only. No target-machine crash/power-loss drill, process-level stress test, offline network trace, IPC adversarial test, backup restore drill on target storage or host sandbox validation has been performed.
 
