@@ -13,7 +13,7 @@ Implemented:
 - Private initial directory layout with symlink-root rejection, current-user ownership checks, and refusal to reuse the user's home, shared system temp roots or an existing permissive root without owner correction.
 - Same-directory atomic record replacement with file and parent-directory sync.
 - Append-only JSONL idempotency journal with Linux `flock`, no-follow opens, owner/private-parent checks, strict SHA-256 digest validation, explicit pending-to-completed state transitions, complete-line validation and durable append.
-- Journal tests for idempotency, request conflicts, concurrent duplicate requests, invalid digests, malformed records, incomplete final append rejection, private-parent enforcement and symlinked parent/lock/journal path refusal.
+- Journal tests for idempotency, request conflicts, concurrent duplicate requests within one process and across eight OS processes, invalid digests, malformed records, incomplete final append rejection, private-parent enforcement and symlinked parent/lock/journal path refusal.
 - Linux single-instance Core lock using non-blocking `flock`, no-follow lock-file opens, owner checks and private runtime-directory validation.
 - Local Unix-domain health IPC with protocol versioning, peer UID verification, restrictive socket permissions, bounded request line, safe socket cleanup and verified stale-socket recovery after instance-lock acquisition.
 - CLI commands: `sb check`, `sb serve`, and `sb status`.

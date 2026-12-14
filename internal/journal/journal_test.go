@@ -2,7 +2,9 @@ package journal
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -184,5 +186,67 @@ func TestBeginRejectsSymlinkJournalAndLockFiles(t *testing.T) {
 	got, err := os.ReadFile(target)
 	if err != nil || string(got) != "preserve" {
 		t.Fatalf("symlink target changed: %q, %v", got, err)
+	}
+}
+
+func TestConcurrentBeginAcrossProcessesCreatesOneRecord(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "journal", "ops.jsonl")
+	if _, err := Open(path); err != nil {
+		t.Fatal(err)
+	}
+	const workers = 8
+	commands := make([]*exec.Cmd, 0, workers)
+	outputs := make([]string, 0, workers)
+	for i := 0; i < workers; i++ {
+		output := filepath.Join(root, fmt.Sprintf("worker-%d.result", i))
+		cmd := exec.Command(os.Args[0], "-test.run=^TestJournalHelperProcess$")
+		cmd.Env = append(os.Environ(), "SWITCHBOARD_JOURNAL_HELPER=1", "SWITCHBOARD_JOURNAL_PATH="+path, "SWITCHBOARD_JOURNAL_OUTPUT="+output)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		commands = append(commands, cmd)
+		outputs = append(outputs, output)
+	}
+	for _, cmd := range commands {
+		if err := cmd.Wait(); err != nil {
+			t.Fatalf("journal helper process failed: %v", err)
+		}
+	}
+	created := 0
+	for _, output := range outputs {
+		data, err := os.ReadFile(output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) == "created" {
+			created++
+		} else if string(data) != "existing" {
+			t.Fatalf("unexpected helper result: %q", data)
+		}
+	}
+	if created != 1 {
+		t.Fatalf("created results = %d, want exactly one", created)
+	}
+}
+
+func TestJournalHelperProcess(t *testing.T) {
+	if os.Getenv("SWITCHBOARD_JOURNAL_HELPER") != "1" {
+		return
+	}
+	j, err := Open(os.Getenv("SWITCHBOARD_JOURNAL_PATH"))
+	if err != nil {
+		os.Exit(2)
+	}
+	_, created, err := j.Begin("shared-request", Digest([]byte("shared-payload")))
+	if err != nil {
+		os.Exit(3)
+	}
+	result := "existing"
+	if created {
+		result = "created"
+	}
+	if err := os.WriteFile(os.Getenv("SWITCHBOARD_JOURNAL_OUTPUT"), []byte(result), 0o600); err != nil {
+		os.Exit(4)
 	}
 }
