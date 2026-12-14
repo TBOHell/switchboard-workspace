@@ -2,21 +2,21 @@
 
 ## Current state
 Working branch: `spec/phase-a-foundation`  
-Latest committed specification snapshot: `ca3d4dd858a94d8bf413371b318915a6ce7e27d0`.
+Latest committed specification snapshot: `7dc8f519deba2ba00f5a32193bb5b2f20074a13f`.
 
 Phase A only. No Switchboard product implementation has begun. `main` has not been merged or changed during this work.
 
 ## Work completed
-Expanded architecture into contracts for Local Core runtime/home/API security; project records and Design Brain-style entry/context; Git operations and user/agent workflows; asset identity/revision/location; SQLite storage, driver evaluation and relational model; Knowledge Engine processors/retrieval; Researcher and Research Packages; managed agent lifecycle/delegation; permissions and approvals; staging/review; conversation lifecycle; Agent Director publication; backups; audit; Tool Chest/package trust; Gateway; Live Files; G1 feasibility; attack scenarios; requirements traceability and golden fixtures. Added a detailed M0-M7/G1-G3 task breakdown and permission selector proposal.
+Expanded architecture into contracts for Local Core runtime/home/API security; project records and Design Brain-style entry/context; Git operations and user/agent workflows; asset identity/revision/location; SQLite storage, driver evaluation and relational model; Knowledge Engine processors/retrieval; Researcher and Research Packages; managed agent lifecycle/delegation; permissions and approvals; staging/review; conversation lifecycle; Agent Director publication; backups; audit; Tool Chest/package trust; Gateway; Live Files; G1 feasibility; attack scenarios; requirements traceability and golden fixtures. Added a detailed M0-M7/G1-G3 task breakdown, permission selector proposal, data lifecycle matrix and deletion drills.
 
 Recorded 17 accepted ADRs and 7 proposed ADRs. The proposed set covers JSON manifest, SQLite driver/durability, conversation retention, local-first backup, sandbox backend and remote-provider isolation boundary.
 
-Added 18 draft JSON Schemas and 46 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The latest schema-validation run passed.
+Added 18 draft JSON Schemas and 48 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The latest schema-validation run passed.
 
 ## Validation evidence
-GitHub Actions run `49346288455` completed successfully for commit `ca3d4dd858a94d8bf413371b318915a6ce7e27d0`. The job ran `python tests/validate_schemas.py` and reported: **“Validated 18 draft schemas, 22 valid fixtures and 24 invalid fixtures.”** It used JSON Schema Draft 2020-12 with format checking.
+GitHub Actions run `49347093370` completed successfully for commit `7dc8f519deba2ba00f5a32193bb5b2f20074a13f`. The job ran `python tests/validate_schemas.py` and reported: **“Validated 18 draft schemas, 23 valid fixtures and 25 invalid fixtures.”** It used JSON Schema Draft 2020-12 with format checking.
 
-The additional fixtures verify that remote inference is not labelled locally sandboxed, failed Knowledge API responses include structured errors, mutating Knowledge API operations require idempotency keys, Researcher claims require source-version evidence, network permission rules require purpose/data classes, and approval records require expiry/use policy.
+The additional fixtures verify remote inference labels, structured API errors, idempotency keys, source-version evidence, network permission purpose/data classes, approval expiry/use policy and project Gateway destination data classes.
 
 ## Important corrections made
 - Managed sessions create a new local sandbox boundary per session; continuation does not silently resume an old sandbox.
@@ -32,8 +32,16 @@ The additional fixtures verify that remote inference is not labelled locally san
 - SQLite WAL is local-filesystem only, one-writer, with checkpoint/read-transaction behavior explicitly accounted for. FULL durability is proposed, not benchmarked.
 - Driver shortlist: mattn for native-C performance; modernc for CGo-free; ncruces as secondary portability candidate. No driver is selected.
 
+## Files changed
+- Product/architecture: `docs/vision/**`, `docs/architecture/**`, `README.md`, `AGENTS.md`.
+- Interfaces and subsystem specifications: `docs/interfaces/**`, `docs/specifications/**`.
+- Decisions: `decisions/accepted/**`, `decisions/proposed/**`.
+- Planning/status: `docs/implementation/**`, `status/**`, `handoffs/**`.
+- Security/testing: `docs/security/**`, `docs/testing/**`.
+- Contracts and test assets: `schemas/**`, `tests/validate_schemas.py`, `tests/fixtures/schemas/**`, `.github/workflows/**`.
+
 ## First-pass consistency review
-The first-pass review found no known contradiction in the reconciled authority, Git, asset, Knowledge Engine/Tool Chest, sandbox, agent, Researcher, Agent Director, Gateway and SQLite boundaries. The review is documented in `docs/testing/phase-a-consistency-review.md`. It is not a final owner approval or implementation audit.
+The first-pass review found no known contradiction in the reconciled authority, Git, asset, Knowledge Engine/Tool Chest, sandbox, agent, Researcher, Agent Director, Gateway, permissions, data lifecycle and SQLite boundaries. The review is documented in `docs/testing/phase-a-consistency-review.md`. It is not a final owner approval or implementation audit.
 
 ## Remaining work
 1. Review proposed ADRs; do not auto-accept them.
