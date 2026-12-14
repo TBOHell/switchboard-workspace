@@ -136,3 +136,15 @@ Initial pure resolver added in `internal/agentops/permissions.go`:
 
 
 **M1.4 verification:** GitHub Actions run [49404449830](https://github.com/TBOHell/switchboard-workspace/actions/runs/49404449830) passed the integrated Go suite and M0 verification. It includes the M1.4 resolver tests, M1.3 project-context tests, and M1.2 project-record/staging tests. The hosted offline-isolation check was skipped because the runner cannot create an unprivileged network namespace; local offline verification remains a separate requirement.
+
+
+## M1.4 — Grant-store boundary and guarded execution prototype
+
+Added after the initial pure resolver:
+- `PermissionGrantStore` interface for listing, adding and revoking exact session/project-scoped grants.
+- Mutex-protected in-memory implementation with deterministic listing, duplicate-ID rejection, exact-scope revocation and subsequent-check revocation behavior. This is a prototype only; it loses grants on process exit.
+- `PermissionAuthorizer` obtains grants using trusted Core session identity and overwrites the caller-provided evaluation time with the Core-side clock to prevent timestamp backdating.
+- `Execute` blocks denied requests before invoking the operation callback and propagates operation errors.
+- Additional tests cover store scope/order, duplicate/invalid grants, denied callback suppression, exact-grant execution, revocation, cancelled contexts and concurrent access.
+
+**Security boundary:** these are in-process authorization primitives, not an end-to-end enforcement claim. Every subsystem handler must adopt the gate and derive the resource from trusted canonical authority data. Revocation stops future checks but does not cancel in-flight work or close already-issued handles. Durable storage, approver authentication, audit persistence, revocation notification/handle closure and Gateway/Sandbox/Repository/Tool Chest integration remain open.

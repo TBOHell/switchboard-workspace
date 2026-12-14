@@ -131,10 +131,12 @@ func TestPermissionAuthorizerRevocationBlocksSubsequentOperations(t *testing.T) 
 	if err := store.Add(ctx, grant); err != nil {
 		t.Fatal(err)
 	}
-	request.At = now.Add(time.Second)
-	if err := store.Revoke(ctx, session.SessionID, session.ProjectID, grant.GrantID, request.At); err != nil {
+	if err := store.Revoke(ctx, session.SessionID, session.ProjectID, grant.GrantID); err != nil {
 		t.Fatal(err)
 	}
+	// A caller-supplied earlier timestamp must not bypass revocation; the
+	// authorizer replaces it with the trusted Core clock.
+	request.At = now.Add(-time.Hour)
 	called := false
 	decision, err := authorizer.Execute(ctx, session, request, func(context.Context) error {
 		called = true
@@ -143,10 +145,10 @@ func TestPermissionAuthorizerRevocationBlocksSubsequentOperations(t *testing.T) 
 	if !errors.Is(err, ErrPermissionDenied) || decision.Allowed || called {
 		t.Fatalf("revoked permission was not blocked: decision=%#v called=%t err=%v", decision, called, err)
 	}
-	if err := store.Revoke(ctx, session.SessionID, session.ProjectID, grant.GrantID, request.At.Add(time.Second)); !errors.Is(err, ErrGrantAlreadyRevoked) {
+	if err := store.Revoke(ctx, session.SessionID, session.ProjectID, grant.GrantID); !errors.Is(err, ErrGrantAlreadyRevoked) {
 		t.Fatalf("second revoke error = %v", err)
 	}
-	if err := store.Revoke(ctx, "other-session", session.ProjectID, grant.GrantID, request.At.Add(time.Second)); !errors.Is(err, ErrGrantNotFound) {
+	if err := store.Revoke(ctx, "other-session", session.ProjectID, grant.GrantID); !errors.Is(err, ErrGrantNotFound) {
 		t.Fatalf("cross-session revoke should look like missing grant, got %v", err)
 	}
 }

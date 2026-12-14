@@ -20,7 +20,7 @@ var (
 type PermissionGrantStore interface {
 	List(ctx context.Context, sessionID, projectID string) ([]PermissionGrant, error)
 	Add(ctx context.Context, grant PermissionGrant) error
-	Revoke(ctx context.Context, sessionID, projectID, grantID string, at time.Time) error
+	Revoke(ctx context.Context, sessionID, projectID, grantID string) error
 }
 
 // InMemoryPermissionGrantStore is a process-local prototype for tests and
@@ -76,12 +76,12 @@ func (store *InMemoryPermissionGrantStore) Add(ctx context.Context, grant Permis
 	return nil
 }
 
-func (store *InMemoryPermissionGrantStore) Revoke(ctx context.Context, sessionID, projectID, grantID string, at time.Time) error {
+func (store *InMemoryPermissionGrantStore) Revoke(ctx context.Context, sessionID, projectID, grantID string) error {
 	if err := validateStoreContext(ctx); err != nil {
 		return err
 	}
-	if sessionID == "" || projectID == "" || grantID == "" || at.IsZero() {
-		return errors.New("session, project, grant and revocation timestamp are required")
+	if sessionID == "" || projectID == "" || grantID == "" {
+		return errors.New("session, project and grant IDs are required")
 	}
 	store.mu.Lock()
 	defer store.mu.Unlock()
@@ -92,10 +92,7 @@ func (store *InMemoryPermissionGrantStore) Revoke(ctx context.Context, sessionID
 	if !grant.RevokedAt.IsZero() {
 		return ErrGrantAlreadyRevoked
 	}
-	if at.Before(grant.ApprovedAt) {
-		return fmt.Errorf("revocation time predates approval for grant %q", grantID)
-	}
-	grant.RevokedAt = at.UTC()
+	grant.RevokedAt = time.Now().UTC()
 	store.grants[grantID] = grant
 	return nil
 }
@@ -104,13 +101,14 @@ func (store *InMemoryPermissionGrantStore) Revoke(ctx context.Context, sessionID
 // The session argument must come from Core-owned state, never an agent request.
 type PermissionAuthorizer struct {
 	store PermissionGrantStore
+	now   func() time.Time
 }
 
 func NewPermissionAuthorizer(store PermissionGrantStore) (*PermissionAuthorizer, error) {
 	if store == nil {
 		return nil, errors.New("permission grant store is required")
 	}
-	return &PermissionAuthorizer{store: store}, nil
+	return &PermissionAuthorizer{store: store, now: time.Now}, nil
 }
 
 func (authorizer *PermissionAuthorizer) Authorize(ctx context.Context, session SessionLifecycle, request AuthorizationRequest) (AuthorizationDecision, error) {
@@ -120,6 +118,9 @@ func (authorizer *PermissionAuthorizer) Authorize(ctx context.Context, session S
 	if err := validateStoreContext(ctx); err != nil {
 		return AuthorizationDecision{}, err
 	}
+	// The evaluation time comes from the trusted Core clock, not the requesting
+	// agent. This prevents timestamp backdating to bypass expiry or revocation.
+	request.At = authorizer.now().UTC()
 	// Do not query the store when the caller's requested scope differs from the
 	// trusted session identity. The pure resolver returns the explicit denial.
 	if request.SessionID != session.SessionID || request.ProjectID != session.ProjectID {
