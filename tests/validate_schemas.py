@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate draft JSON Schemas and their synthetic fixture pairs."""
+"""Validate draft JSON Schemas and all synthetic valid/invalid fixtures."""
 
 from pathlib import Path
 import sys
@@ -42,38 +42,57 @@ def load_json(path: Path):
 def main() -> int:
     failures = []
     checker = FormatChecker()
+    valid_count = 0
+    invalid_count = 0
 
     for fixture_name, schema_name in PAIRS.items():
         schema_path = SCHEMA_DIR / schema_name
-        valid_path = FIXTURE_ROOT / "valid" / f"{fixture_name}.json"
-        invalid_path = FIXTURE_ROOT / "invalid" / f"{fixture_name}.json"
+        valid_paths = sorted((FIXTURE_ROOT / "valid").glob(f"{fixture_name}*.json"))
+        invalid_paths = sorted((FIXTURE_ROOT / "invalid").glob(f"{fixture_name}*.json"))
 
         try:
             schema = load_json(schema_path)
             Draft202012Validator.check_schema(schema)
             validator = Draft202012Validator(schema, format_checker=checker)
-            valid_data = load_json(valid_path)
-            invalid_data = load_json(invalid_path)
         except (OSError, ValueError, SchemaError) as error:
-            failures.append(f"{fixture_name}: could not load/check schema or fixture: {error}")
+            failures.append(f"{fixture_name}: could not load/check schema: {error}")
             continue
 
-        valid_errors = sorted(validator.iter_errors(valid_data), key=lambda e: list(e.path))
-        if valid_errors:
-            failures.append(
-                f"{fixture_name}: valid fixture rejected: "
-                + "; ".join(error.message for error in valid_errors)
-            )
+        if not valid_paths:
+            failures.append(f"{fixture_name}: no valid fixtures found")
+        if not invalid_paths:
+            failures.append(f"{fixture_name}: no invalid fixtures found")
 
-        invalid_errors = list(validator.iter_errors(invalid_data))
-        if not invalid_errors:
-            failures.append(f"{fixture_name}: invalid fixture unexpectedly accepted")
+        for path in valid_paths:
+            try:
+                data = load_json(path)
+            except (OSError, ValueError) as error:
+                failures.append(f"{path.name}: could not load fixture: {error}")
+                continue
+            errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
+            if errors:
+                failures.append(
+                    f"{path.name}: valid fixture rejected: "
+                    + "; ".join(error.message for error in errors)
+                )
+            valid_count += 1
+
+        for path in invalid_paths:
+            try:
+                data = load_json(path)
+            except (OSError, ValueError) as error:
+                failures.append(f"{path.name}: could not load fixture: {error}")
+                continue
+            errors = list(validator.iter_errors(data))
+            if not errors:
+                failures.append(f"{path.name}: invalid fixture unexpectedly accepted")
+            invalid_count += 1
 
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
 
-    print(f"Validated {len(PAIRS)} draft schemas and {len(PAIRS) * 2} fixtures.")
+    print(f"Validated {len(PAIRS)} draft schemas, {valid_count} valid fixtures and {invalid_count} invalid fixtures.")
     return 0
 
 

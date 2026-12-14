@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-denied-request",
+  "operation": "search.query",
+  "status": "denied",
+  "error": {
+    "schema_version": "0.1",
+    "request_id": "fixture-denied-request",
+    "error_code": "PROJECT_SCOPE_DENIED",
+    "error_class": "denied",
+    "message": "Synthetic permission denial.",
+    "retryable": false
+  }
+}

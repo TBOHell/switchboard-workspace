@@ -1,0 +1,13 @@
+{
+  "schema_version": "0.1",
+  "request_id": "fixture-propose-request",
+  "project_id": "fixture-project",
+  "operation": "record.propose",
+  "arguments": {
+    "item_kind": "claim",
+    "statement": "A synthetic claim with evidence.",
+    "evidence_refs": [
+      "fixture-evidence-1"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "protocol_version": "0.1",
+  "event_id": "fixture-event-remote",
+  "session_id": "fixture-session-remote",
+  "sequence": 1,
+  "occurred_at": "2026-12-14T12:00:00Z",
+  "adapter_id": "fixture-remote-adapter",
+  "adapter_version": "0.1",
+  "event_type": "session.started",
+  "payload": {
+    "execution_location": "remote_api",
+    "local_boundary_ref": "fixture-local-connector-sandbox",
+    "model_isolation": "remote_external",
+    "started_at": "2026-12-14T12:00:00Z"
+  }
+}
