@@ -161,3 +161,43 @@ func TestLoaderCloseAndCancellationAreHonored(t *testing.T) {
 		t.Fatal("expected load from closed loader to fail")
 	}
 }
+
+func TestLoadDeclaredPreservesOrderAndFailsClosed(t *testing.T) {
+	root := privateDir(t, filepath.Join(t.TempDir(), "project"))
+	for path, body := range map[string]string{"records/a.md":"alpha","records/b.md":"bravo"} {
+		full := filepath.Join(root, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	loader, err := NewLoader([]Root{{ID:"project",Path:root}}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer loader.Close()
+	declarations := []SourceDeclaration{
+		{ID:"source-b",Kind:"decision",RootID:"project",RelativePath:"records/b.md"},
+		{ID:"source-a",Kind:"instruction",RootID:"project",RelativePath:"records/a.md"},
+	}
+	records, err := loader.LoadDeclared(context.Background(), declarations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 2 || records[0].ID != "source-b" || records[1].ID != "source-a" {
+		t.Fatalf("declared order was not preserved: %#v", records)
+	}
+	duplicate := []SourceDeclaration{declarations[0], declarations[0]}
+	if loaded, err := loader.LoadDeclared(context.Background(), duplicate); err == nil || loaded != nil {
+		t.Fatalf("duplicate declarations must fail without partial results: %#v %v", loaded, err)
+	}
+	stale := []SourceDeclaration{
+		declarations[0],
+		{ID:"source-a",Kind:"instruction",RootID:"project",RelativePath:"records/a.md",ExpectedVersion:"sha256:"+strings.Repeat("0",64)},
+	}
+	if loaded, err := loader.LoadDeclared(context.Background(), stale); !errors.Is(err, ErrStaleSource) || loaded != nil {
+		t.Fatalf("stale batch must fail closed without partial results: %#v %v", loaded, err)
+	}
+}

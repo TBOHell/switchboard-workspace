@@ -51,3 +51,8 @@ The first Entry Pack builder is a pure domain function over a resolved, read-onl
 ## Initial record-provider boundary
 
 The current file reader accepts explicit root registrations and explicit relative-path declarations. It returns raw bytes with a content SHA-256 version/digest and source locator metadata; it does not assign Git revision authority, parse the manifest or decide which records belong in a project. A staged candidate records the exact base version/digest and remains separate from the authoritative source. The Entry Pack builder consumes a resolved ProjectSnapshot and is not yet wired to this loader or a persistent registry.
+
+
+## Record loading and staged candidates
+
+The Entry Pack domain is separate from file loading. A future project provider may use `internal/projectrecords.LoadDeclared` to retrieve the exact sources named by the project context, then parse them into a ProjectSnapshot. The content hash describes the loaded bytes; Git commit/revision data remains separate. A staged candidate is not part of the Entry Pack's authoritative context until the appropriate review and apply process accepts it.

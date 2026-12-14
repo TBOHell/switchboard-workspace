@@ -173,6 +173,16 @@ func ReadSubmission(stagingRoot, submissionID string) (StagedSubmission, []byte,
 	}
 	dir := os.NewFile(uintptr(dirFD), filepath.Join(rootPath, dirName))
 	defer dir.Close()
+	dirInfo, err := dir.Stat()
+	if err != nil {
+		return StagedSubmission{}, nil, err
+	}
+	if !dirInfo.IsDir() {
+		return StagedSubmission{}, nil, errors.New("submission path is not a directory")
+	}
+	if err := requirePrivateStageOwner(dirInfo); err != nil {
+		return StagedSubmission{}, nil, fmt.Errorf("unsafe submission directory: %w", err)
+	}
 
 	manifestBytes, err := readFileAt(dirFD, "manifest.json", MaxSubmissionManifestBytes)
 	if err != nil {
@@ -303,6 +313,9 @@ func readFileAt(dirFD int, name string, limit int64) ([]byte, error) {
 	if !info.Mode().IsRegular() || info.Size() > limit {
 		return nil, errors.New("staged submission member is not a bounded regular file")
 	}
+	if err := requirePrivateStageMember(info); err != nil {
+		return nil, err
+	}
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if err != nil {
 		return nil, err
@@ -311,6 +324,20 @@ func readFileAt(dirFD int, name string, limit int64) ([]byte, error) {
 		return nil, errors.New("staged submission member exceeds size limit")
 	}
 	return data, nil
+}
+
+func requirePrivateStageMember(info os.FileInfo) error {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return errors.New("cannot verify staged file owner on this platform")
+	}
+	if stat.Uid != uint32(os.Getuid()) {
+		return errors.New("staged file is not owned by the current user")
+	}
+	if info.Mode().Perm()&0o077 != 0 || info.Mode().Perm()&0o400 == 0 {
+		return errors.New("staged file must be owner-readable and private")
+	}
+	return nil
 }
 
 func newSubmissionID() (string, error) {

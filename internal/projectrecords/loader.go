@@ -146,6 +146,27 @@ func (l *Loader) Close() error {
 	return errors.Join(errs...)
 }
 
+
+func (l *Loader) LoadDeclared(ctx context.Context, declarations []SourceDeclaration) ([]LoadedRecord, error) {
+	if len(declarations) == 0 {
+		return nil, errors.New("at least one explicit project record declaration is required")
+	}
+	seen := make(map[string]bool, len(declarations))
+	loaded := make([]LoadedRecord, 0, len(declarations))
+	for _, declaration := range declarations {
+		if seen[declaration.ID] {
+			return nil, fmt.Errorf("duplicate declared source ID %q", declaration.ID)
+		}
+		seen[declaration.ID] = true
+		record, err := l.Load(ctx, declaration)
+		if err != nil {
+			return nil, fmt.Errorf("load declared source %q: %w", declaration.ID, err)
+		}
+		loaded = append(loaded, record)
+	}
+	return loaded, nil
+}
+
 func (l *Loader) Load(ctx context.Context, declaration SourceDeclaration) (LoadedRecord, error) {
 	if l == nil {
 		return LoadedRecord{}, errors.New("nil project record loader")

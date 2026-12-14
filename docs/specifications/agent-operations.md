@@ -53,3 +53,10 @@ The `internal/agentops` package provides provider-independent role/adapter descr
 The active branch now contains a provider-independent `internal/agentops` package for role/adapter descriptors, Entry Pack construction, strict handoff decoding and session-state transitions. The `internal/projectrecords` package adds explicit-path record snapshots and create-only staged updates. Both are foundations, not a completed Agent Operations service.
 
 Project record roots and source paths are declared by the caller. The loader does not discover or scan project files; it rejects traversal, symlinks, non-regular files and stale expected content versions. Candidate changes are staged separately and never applied to authoritative sources. No manifest format was selected, no permissions are granted by a role or Entry Pack, and no adapter process or sandbox is launched by these packages.
+
+
+## Project-record and staging implementation notes
+
+The record loader returns a content-based `sha256:<digest>` version for the exact byte snapshot it read. This is not a Git commit or replacement revision identifier; Repository Manager remains responsible for Git revision authority. Explicitly declared roots and paths are read only. Batch reads preserve the caller's declared order and fail closed without returning a partial set.
+
+Staged updates bind a proposed candidate to an exact base content version/digest. They are stored separately under the private Switchboard staging root. The staging package does not approve, authorize or apply a candidate to the source project. Any later apply must recheck the base version and route through the authority-specific manager and review controls.
