@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // Resolve returns the configured Switchboard home without creating it.
@@ -35,12 +36,25 @@ func Ensure(root string) error {
 	if err != nil {
 		return err
 	}
-	if info, err := os.Lstat(abs); err == nil {
+	if userHome, err := os.UserHomeDir(); err == nil && abs == filepath.Clean(userHome) {
+		return errors.New("Switchboard home cannot be the user's home directory")
+	}
+	if abs == string(filepath.Separator) || abs == filepath.Clean(os.TempDir()) || abs == "/var/tmp" {
+		return errors.New("Switchboard home cannot be a shared system directory")
+	}
+	info, err := os.Lstat(abs)
+	if err == nil {
 		if info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("Switchboard home must not be a symlink")
 		}
 		if !info.IsDir() {
 			return errors.New("Switchboard home is not a directory")
+		}
+		if err := requireCurrentOwner(info); err != nil {
+			return fmt.Errorf("unsafe Switchboard home: %w", err)
+		}
+		if info.Mode().Perm()&0o077 != 0 {
+			return errors.New("existing Switchboard home is not private; restrict it to mode 0700 before use")
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("inspect Switchboard home: %w", err)
@@ -53,8 +67,15 @@ func Ensure(root string) error {
 	}
 	for _, name := range []string{"config", "db", "projects", "runtime", "staging", "audit", "backups", "tmp"} {
 		path := filepath.Join(abs, name)
-		if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("refusing symlink in Switchboard home: %s", name)
+		if info, err := os.Lstat(path); err == nil {
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				return fmt.Errorf("refusing non-directory or symlink in Switchboard home: %s", name)
+			}
+			if err := requireCurrentOwner(info); err != nil {
+				return fmt.Errorf("unsafe Switchboard directory %s: %w", name, err)
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("inspect %s: %w", name, err)
 		}
 		if err := os.MkdirAll(path, 0o700); err != nil {
 			return fmt.Errorf("create %s: %w", name, err)
@@ -62,6 +83,17 @@ func Ensure(root string) error {
 		if err := os.Chmod(path, 0o700); err != nil {
 			return fmt.Errorf("restrict %s permissions: %w", name, err)
 		}
+	}
+	return nil
+}
+
+func requireCurrentOwner(info os.FileInfo) error {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return errors.New("cannot verify directory owner on this platform")
+	}
+	if stat.Uid != uint32(os.Getuid()) {
+		return errors.New("directory is not owned by the current user")
 	}
 	return nil
 }

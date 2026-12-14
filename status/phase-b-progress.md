@@ -10,7 +10,7 @@
 Implemented:
 - Go module and `sb check` command.
 - Switchboard home resolution from `SWITCHBOARD_HOME`, `XDG_STATE_HOME`, or the user state directory.
-- Private initial directory layout with symlink-root rejection.
+- Private initial directory layout with symlink-root rejection, current-user ownership checks, and refusal to reuse the user's home, shared system temp roots or an existing permissive root without owner correction.
 - Same-directory atomic record replacement with file and parent-directory sync.
 - Append-only JSONL idempotency journal with Linux `flock`, request digest conflict detection and durable append.
 - Journal tests for idempotency, request conflicts, concurrent duplicate requests and fail-closed handling of malformed records.
