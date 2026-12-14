@@ -91,3 +91,16 @@ The initial `internal/agentops` domain package also passed GitHub Actions run [4
 
 
 **M1.2 hardening follow-up:** batch reads now return no partial snapshot when any declared source is missing/stale, and staged-submission reads reject ownership/permission drift. This follow-up is committed; its CI result is pending.
+
+
+## M1.3 — Project context provider
+
+Initial `internal/projectcontext` resolver implementation added:
+- Explicit in-memory provider declaration; no canonical manifest serialization/path is selected.
+- Loads the declared source set through the project-record loader as one all-or-nothing batch.
+- Preserves instruction order and binds the start card, routes and handoffs to explicit source IDs. Duplicate, unbound or multiply bound sources are rejected.
+- Strictly decodes handoffs and verifies handoff project/record identity.
+- Carries provider-supplied authority revisions separately from the loader's byte SHA-256 digest.
+- Returns the `agentops.ProjectSnapshot`, ordered loaded records and raw contents keyed by source ID.
+
+**Verification status:** M1.3 code and tests are committed; integrated CI is pending. The resolver does not parse a manifest, infer paths, assign permissions, launch adapters or enforce a sandbox.

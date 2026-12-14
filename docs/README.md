@@ -101,4 +101,5 @@
 - [M0-M7 and G1-G3](implementation/milestones/)
 - [M1.1 Repository Inspector](implementation/milestones/M1.1-repository-inspection.md)
 - [M1.2 Project context records and Entry Pack](implementation/milestones/M1.2-project-context-records.md)
+- [M1.3 Project context provider and Entry Pack resolution](implementation/milestones/M1.3-entry-pack-provider.md)
 - [Specification workflow](implementation/specification-workflow.md)

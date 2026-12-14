@@ -54,7 +54,7 @@ func TestResolveBuildsSnapshotForEntryPackWithoutManifestFormat(t *testing.T) {
 		Actor:           agentops.HandoffActor{Kind: "managed_agent", ID: "session-1", RoleID: "developer", AdapterID: "local-adapter", AdapterVersion: "1"},
 		Objective:       "Continue the implementation task",
 		Completed:       []string{},
-		SourceVersions:  []agentops.VersionStamp{{SourceID: decision.ID, Version: decision.Version, Digest: decision.Digest}},
+		SourceVersions:  []agentops.VersionStamp{{SourceID: decision.ID, Version: "git:decision-abc123", Digest: decision.Digest}},
 		RepositoryState: []agentops.HandoffRepositoryState{},
 		Evidence:        []string{},
 		OpenQuestions:   []string{},

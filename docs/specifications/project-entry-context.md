@@ -56,3 +56,8 @@ The current file reader accepts explicit root registrations and explicit relativ
 ## Record loading and staged candidates
 
 The Entry Pack domain is separate from file loading. A future project provider may use `internal/projectrecords.LoadDeclared` to retrieve the exact sources named by the project context, then parse them into a ProjectSnapshot. The content hash describes the loaded bytes; Git commit/revision data remains separate. A staged candidate is not part of the Entry Pack's authoritative context until the appropriate review and apply process accepts it.
+
+
+## Project context provider and authority version
+
+The provider resolves an explicit list of source records into the ProjectSnapshot used by Entry Pack construction. It does not scan directories or discover paths. The SHA-256 digest always refers to the bytes loaded. The source provider may separately supply a Git/asset authority revision; that value is retained independently so Built From and stale-source checks can compare both.

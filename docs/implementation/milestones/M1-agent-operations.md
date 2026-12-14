@@ -37,4 +37,4 @@
 - Handoff continuation creates a new session; interrupted sessions do not resume.
 
 ## Current status
-M1.1 passed GitHub Actions run [49391369542](https://github.com/TBOHell/switchboard-workspace/actions/runs/49391369542). Initial M1.2 record loading/staging and M1.3 context-domain foundations are present on the branch; their integrated CI result is pending. The manifest format, permission resolver, adapter execution, Gateway fetch, task worktrees and staged apply remain unimplemented.
+M1.1 passed GitHub Actions run [49391369542](https://github.com/TBOHell/switchboard-workspace/actions/runs/49391369542). Initial M1.2 record loading/staging and M1.3 context-domain foundations are present on the branch; their integrated CI result is pending. The manifest format, persistent registry, permission resolver, adapter execution, Gateway fetch, task worktrees and staged apply remain unimplemented. The latest M1.3 resolver and staging-version changes are awaiting integrated CI.
