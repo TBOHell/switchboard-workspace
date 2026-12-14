@@ -27,12 +27,12 @@
 - WAL with synchronous=NORMAL can lose a recent commit after power loss; FULL adds a sync per commit for stronger durability.
 - FTS5 unicode61 is the default tokenizer; default diacritic removal applies to Latin script, not universal language stemming.
 - Go driver comparison is a shortlist, not a decision. mattn is the native-C performance candidate; modernc is the CGo-free candidate; ncruces is a secondary portability option. A third-party benchmark is treated as indicative only.
-- Draft JSON Schemas and synthetic valid/invalid fixtures pass the automated Draft 2020-12 validator with format checking.
+- Draft JSON Schemas and 43 synthetic fixtures pass the automated Draft 2020-12 validator with format checking. Extra cases test remote isolation labels, API errors, idempotency and source-level evidence.
 
 ## 3. Remaining inconsistencies/decisions to close
 1. Project manifest serialization and canonical filename are not approved.
-2. Knowledge API response result payloads are still generic for some operations.
-3. Agent event payloads and streaming/backpressure semantics need more detail.
+2. Knowledge API still has generic item/provenance result shapes and no selected local transport/authentication.
+3. Agent event wire encoding, streaming/backpressure, cancellation latency and replay window need final detail.
 4. Permission selectors, inheritance edge cases and approval UX need final contracts.
 5. Conversation capture/retention/deletion requires owner approval.
 6. Relational schema and migrations are a proposed table map, not migration-ready DDL.

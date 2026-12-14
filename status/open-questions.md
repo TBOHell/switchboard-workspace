@@ -4,8 +4,8 @@ This file tracks unresolved choices only. Accepted direction is summarized in `s
 
 ## Phase A owner review
 1. **Project manifest serialization and filename** — JSON recommendation is proposed in ADR-0018; decide canonical serialization, filename/location, companion human-readable files and compatibility policy.
-2. **Knowledge API contract** — request/response envelopes and operation argument requirements drafted; finalize result payloads, local transport, authentication/authorization context and versioning.
-3. **Agent adapter protocol** — lifecycle/events drafted; finalize wire encoding, streaming, backpressure, cancellation, artifact transfer and compatibility rules.
+2. **Knowledge API contract** — request/response envelopes and operation-specific argument/result schemas drafted; finalize remaining result shapes (especially generic record/provenance payloads), local transport, authentication/authorization context and versioning.
+3. **Agent adapter protocol** — event-specific payload schemas drafted; finalize wire encoding, streaming/backpressure, cancellation latency, artifact transfer/replay and compatibility rules.
 4. **Permission policy syntax** — dimensions/evaluation and approval schema drafted; finalize selectors, inheritance, expiry, approval UX and single-use semantics.
 5. **Research Package schema** — source-version-level evidence locators are required; finalize source identity/deduplication rules and package versioning.
 6. **Agent Director manifest/publication** — manifest and workflow drafted; choose distribution mechanism(s), access model, revocation limits and publication approval flow.

@@ -2,7 +2,7 @@
 
 ## Current state
 Working branch: `spec/phase-a-foundation`  
-Latest committed specification snapshot: `d5777d86c47c8f539a1701de01c631961d1e2abf`.
+Latest committed specification snapshot: `f3198248262cf2f204f221a048b8cfcfe0c64f98`.
 
 Phase A only. No Switchboard product implementation has begun. `main` has not been merged or changed during this work.
 
@@ -11,10 +11,12 @@ Expanded architecture into contracts for Local Core runtime/home/API security; p
 
 Recorded 17 accepted ADRs and 7 proposed ADRs. The proposed set covers JSON manifest, SQLite driver/durability, conversation retention, local-first backup, sandbox backend and remote-provider isolation boundary.
 
-Added 18 draft JSON Schemas and 36 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The latest schema-validation run passed.
+Added 18 draft JSON Schemas and 43 synthetic valid/invalid fixture files. Added a Python validator and GitHub Actions workflow. The latest schema-validation run passed.
 
 ## Validation evidence
-GitHub Actions run `49344620498` completed successfully for commit `daef0c3a147e0d431b2857bceb7470b2dbe13f79`. The job ran `python tests/validate_schemas.py` and reported: **“Validated 18 draft schemas and 36 fixtures.”** It used JSON Schema Draft 2020-12 with format checking.
+GitHub Actions run `49345826145` completed successfully for commit `f3198248262cf2f204f221a048b8cfcfe0c64f98`. The job ran `python tests/validate_schemas.py` and reported: **“Validated 18 draft schemas, 21 valid fixtures and 22 invalid fixtures.”** It used JSON Schema Draft 2020-12 with format checking.
+
+The additional fixtures verify that remote inference is not labelled locally sandboxed, failed Knowledge API responses include structured errors, mutating Knowledge API operations require idempotency keys, and Researcher claims require source-version evidence.
 
 ## Important corrections made
 - Managed sessions create a new local sandbox boundary per session; continuation does not silently resume an old sandbox.
@@ -35,8 +37,8 @@ The first-pass review found no known contradiction in the reconciled authority, 
 
 ## Remaining work
 1. Review proposed ADRs; do not auto-accept them.
-2. Complete Knowledge API result payload schemas and local transport/authentication.
-3. Complete agent event payload schemas and adapter streaming/backpressure behavior.
+2. Finalize Knowledge API local transport/authentication and remaining result shapes.
+3. Finalize agent event wire encoding, streaming/backpressure and cancellation behavior.
 4. Finalize permission selector syntax and approval UX.
 5. Obtain owner approval for conversation lifecycle and backup policy.
 6. Complete tool signature/update policy and native-app capability matrix.
