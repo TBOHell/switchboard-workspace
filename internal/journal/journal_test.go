@@ -132,3 +132,57 @@ func TestJournalRejectsIncompleteFinalRecord(t *testing.T) {
 		t.Fatal("expected incomplete final record to fail closed")
 	}
 }
+
+func TestOpenRejectsPermissiveOrSymlinkParent(t *testing.T) {
+	root := t.TempDir()
+	permissive := filepath.Join(root, "permissive")
+	if err := os.Mkdir(permissive, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(filepath.Join(permissive, "ops.jsonl")); err == nil {
+		t.Fatal("expected permissive parent to be rejected")
+	}
+	link := filepath.Join(root, "parent-link")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Open(filepath.Join(link, "ops.jsonl")); err == nil {
+		t.Fatal("expected symlink parent to be rejected")
+	}
+}
+
+func TestBeginRejectsSymlinkJournalAndLockFiles(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "private")
+	if err := os.Mkdir(parent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target")
+	if err := os.WriteFile(target, []byte("preserve"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	journalPath := filepath.Join(parent, "ops.jsonl")
+	if err := os.Symlink(target, journalPath); err != nil {
+		t.Skip(err)
+	}
+	j, err := Open(journalPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := j.Begin("key", Digest([]byte("payload"))); err == nil {
+		t.Fatal("expected symlink journal file to be rejected")
+	}
+	if err := os.Remove(journalPath); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := journalPath + ".lock"
+	if err := os.Symlink(target, lockPath); err != nil {
+		t.Skip(err)
+	}
+	if _, _, err := j.Begin("key", Digest([]byte("payload"))); err == nil {
+		t.Fatal("expected symlink lock file to be rejected")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != "preserve" {
+		t.Fatalf("symlink target changed: %q, %v", got, err)
+	}
+}
