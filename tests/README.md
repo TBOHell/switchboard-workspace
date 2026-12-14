@@ -1,7 +1,11 @@
 # Test assets
 
-This directory will contain executable tests, golden fixtures, fault-injection drills, adversarial inputs and acceptance evidence as Phase B begins.
+This directory contains synthetic tests, golden fixtures, fault-injection drills, adversarial inputs and acceptance evidence.
 
-The [testing strategy](../docs/testing/strategy.md) defines the six test groups and test families. The [acceptance matrix](../docs/testing/acceptance-matrix.md) maps evidence to milestones. The [schema fixture set](fixtures/schemas/README.md) provides synthetic valid/invalid examples for draft contracts.
+- [Schema fixture sets](fixtures/schemas/README.md) provide one valid and one invalid example for each draft JSON Schema.
+- `validate_schemas.py` validates schema structure and fixture pairs using JSON Schema Draft 2020-12 with format checking.
+- The Phase A schema-validation workflow runs this check on specification branch pushes and pull requests.
+
+The [testing strategy](../docs/testing/strategy.md) defines the six test groups and test families. The [acceptance matrix](../docs/testing/acceptance-matrix.md) maps evidence to milestones.
 
 Do not store secrets or private user project data in fixtures. Synthetic fixtures should be representative without disclosing real project content.

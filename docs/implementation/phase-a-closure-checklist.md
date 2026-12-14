@@ -1,6 +1,6 @@
 # Phase A closure checklist
 
-Phase A is complete only when all required artifacts exist, agree with one another, and have passed review. Document existence alone is not approval.
+Phase A is complete only when all required artifacts exist, agree with one another, and have passed review. Document existence is not approval.
 
 ## Required artifacts
 - [ ] Product definition and requirements with traceability.
@@ -21,7 +21,8 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 - [ ] Backup manifest, policy, recovery classes and restore procedure.
 - [ ] Observability event schema, audit privacy and retention policy.
 - [ ] Security threat model, attack scenarios, sandbox/Gateway bypass matrix and target-machine G1 plan.
-- [ ] Test strategy, acceptance matrix, requirements traceability and synthetic fixture catalogue.
+- [ ] Test strategy, acceptance matrix, requirement traceability and synthetic fixture catalogue.
+- [ ] Automated schema validation and valid/invalid fixture results.
 - [ ] M0-M7 and G1-G3 specifications with dependencies, task breakdown and “Done when” criteria.
 - [ ] Accepted ADRs, proposed decisions and open question register.
 - [ ] Cross-document consistency review.
@@ -34,7 +35,7 @@ Phase A is complete only when all required artifacts exist, agree with one anoth
 4. Every security claim maps to a specific enforcement test.
 5. Every milestone has scope, exclusions, dependencies, tasks and test evidence.
 6. Open decisions identify the milestone they block and safe default.
-7. Draft JSON schemas parse, validate fixtures and agree with semantic contracts.
+7. Draft JSON schemas pass Draft 2020-12 validation and valid/invalid fixtures with format checking.
 8. Recovery procedures cover interrupted operations and do not silently overwrite authoritative material.
 9. Human-operation tests verify that status, approvals, freshness and enforcement are understandable.
 
