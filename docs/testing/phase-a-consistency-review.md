@@ -24,7 +24,7 @@
 | Status vocabulary | Status model, requirements, milestone tests | Authority, freshness, knowledge state, permission, enforcement and submission state remain separate. |
 
 ## Automated evidence
-The Phase A validation workflow passed on commit `41de1b4b88c59287eac8abfef9dd6464309093ca`:
+GitHub Actions run `49378627133` passed on contract commit `5e088499214a6d217b06b3a8a4c7a54c8b839bff`:
 - 19 draft JSON Schemas, 28 valid fixtures and 30 invalid fixtures.
 - 130 Markdown files and 133 local links.
 - All 61 product requirement IDs appear in the traceability matrix.
@@ -42,4 +42,4 @@ The checks validate specifications and fixtures only; they do not prove runtime 
 8. Native app isolation, multi-file save profiles, large-binary retention and GUI toolkit require target-specific evaluation.
 
 ## Conclusion
-No known contradiction remains in the reviewed authority, Git, asset/package, Knowledge Engine/Tool Chest, agent, Researcher, Agent Director, Gateway, permission, lifecycle and SQLite boundaries. Phase A is a coherent draft ready for owner review, not a closed/approved specification and not authorization for Phase B.
+No known contradiction remains in the reviewed authority, Git, asset/package, Knowledge Engine/Tool Chest, agent, Researcher, Agent Director, Gateway, permission, lifecycle and SQLite boundaries. Phase A is a coherent draft ready for owner review, not an approved implementation specification and not authorization for Phase B.

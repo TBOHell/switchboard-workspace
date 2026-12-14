@@ -16,7 +16,7 @@
 - M0-M7 and G1-G3 milestone specifications/task breakdown, requirement traceability, golden fixtures and owner-review decision sheet.
 
 ## Current validation evidence
-GitHub Actions run **49378026339** passed on specification commit **41de1b4b88c59287eac8abfef9dd6464309093ca**:
+GitHub Actions run `49378627133` passed for the Phase A contract snapshot at commit `5e088499214a6d217b06b3a8a4c7a54c8b839bff`:
 - 19 draft JSON Schemas validated against Draft 2020-12.
 - 28 valid fixtures accepted.
 - 30 invalid fixtures rejected.
@@ -24,7 +24,7 @@ GitHub Actions run **49378026339** passed on specification commit **41de1b4b88c5
 - 133 local Markdown links resolved.
 - All 61 product requirement IDs mapped to the traceability matrix.
 
-The CI tests validate specification artifacts only. They do not prove runtime security, SQLite performance/durability on the target machine, or native-app isolation.
+The CI tests validate specification artifacts only. They do not prove runtime security, SQLite performance/durability on the target machine, or native-app isolation. The subsequent Phase A status/handoff update changes reporting documents only.
 
 ## Remaining owner decisions
 - ADR-0018: JSON manifest and proposed Switchboard-home registry path.

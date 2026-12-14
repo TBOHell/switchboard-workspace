@@ -2,8 +2,8 @@
 
 ## Current state
 Working branch: `spec/phase-a-foundation`  
-Specification and schema baseline validated at commit `41de1b4b88c59287eac8abfef9dd6464309093ca`.  
-The subsequent status/handoff commit updates only Phase A reporting and review documentation.
+Latest substantive specification snapshot validated by CI: `5e088499214a6d217b06b3a8a4c7a54c8b839bff`.  
+A following reporting-only commit updates this handoff, progress and consistency-review documents; the contract/schema set is unchanged.
 
 Phase A remains in owner review. No Switchboard product implementation has begun. Main has not been merged or changed during this work. Other repositories remain untouched.
 
@@ -15,33 +15,33 @@ Consolidated product/architecture documentation and detailed contracts for:
 - Knowledge Engine, SQLite persistence profile, relational table mapping, Knowledge API request/results and exact source-version provenance.
 - Researcher role, Research Packages, agent-agnostic adapters, session/event lifecycle, delegation, local sandbox and external remote inference boundary.
 - Permissions, typed selectors, approvals, Gateway requests, Tool Chest/package trust, Agent Director projections, Staging and Review.
-- Conversation lifecycle, cross-data retention matrix, backup/recovery, audit/observability, security and testing.
+- Conversation data lifecycle, cross-data retention matrix, backup/recovery, audit/observability, threat model and testing.
 - M0-M7/G1-G3 milestone plans, requirements traceability, acceptance matrix, golden fixtures and Phase A owner-review sheet.
 
 ## Validation evidence
-GitHub Actions run `49378026339` passed on commit `41de1b4b88c59287eac8abfef9dd6464309093ca`.
-The schema validation step reported: **19 draft schemas, 28 valid fixtures and 30 invalid fixtures validated.**
-The documentation validation step reported: **130 Markdown files, 133 local links and 61 requirement IDs validated.**
+GitHub Actions run `49378627133` passed on commit `5e088499214a6d217b06b3a8a4c7a54c8b839bff`:
+- 19 draft JSON Schemas validated.
+- 28 valid fixtures accepted and 30 invalid fixtures rejected.
+- 130 Markdown files scanned and 133 local links resolved.
+- All 61 product requirement IDs were mapped.
 
-These are documentation/schema/traceability checks. They do not establish that OS sandboxing, Gateway network enforcement, native-app isolation or SQLite performance/durability have passed runtime tests.
+These checks validate documentation, schemas, fixtures and requirement traceability. They do not establish OS sandbox enforcement, Gateway network enforcement, SQLite performance/durability on target hardware or native-app isolation.
 
 ## Corrections made during this pass
-- Fixed the Markdown link checker, which had previously reported zero links while claiming success. It now detects links, checks path existence and rejects paths escaping the repository.
-- Moved permission target/dimension validation into each policy rule so mismatched selectors are actually rejected.
+- Fixed the Markdown link checker, which had previously reported zero links while claiming success. It now detects actual links, checks path existence and rejects paths escaping the repository.
+- Moved permission target/dimension validation into each policy rule so mismatched selectors are rejected.
 - Added typed record/provenance result payloads to the Knowledge API schema.
-- Removed a non-contract freshness value from the partial-search fixture; partial results now require explicit warnings.
-- Corrected asset-package fixture pairing so both valid and invalid package manifests are exercised.
+- Removed an invalid freshness value from the partial-search fixture; partial results require explicit warnings.
+- Corrected asset-package fixture pairing so valid and invalid package manifests are both exercised.
 - Added a multi-file package schema requiring consistency evidence and capture of every required member.
 - Clarified that remote model inference is not locally sandboxed; the local connector and its egress boundary are separately controlled.
+- Scoped idempotency uniqueness to actor, project and operation; expanded approval records to bind actor/session/project, exact operation/target/parameters/base/destination, expiry and consumption/revocation state.
 
 ## Current owner review
-See `docs/implementation/phase-a-owner-review.md`, `status/open-questions.md` and proposed ADRs 0018–0024. The main owner choices are project-manifest format/location, SQLite durability, conversation lifecycle, backup policy, sandbox evaluation order and remote-provider assurance wording.
-
-## Additional relational-model correction
-The proposed operation journal now scopes idempotency keys by actor, project and operation rather than requiring global uniqueness. Approval records include the actor/session/project, exact operation/target/parameters/base version/destination, expiry, use policy and consumed/revoked state needed to bind approvals to consequential actions.
+See `docs/implementation/phase-a-owner-review.md`, `status/open-questions.md` and proposed ADRs 0018–0024. Main owner choices are project-manifest format/location, SQLite durability, conversation lifecycle, backup policy, sandbox evaluation order and remote-provider assurance wording.
 
 ## Evidence still required
 SQLite driver/durability benchmark on target hardware; G1 sandbox/network bypass tests; native-application isolation matrix; package-signature/trust-root decision; final relational DDL/migration strategy; audit retention; staging apply/recovery; Agent Director destinations; and application-specific multi-file save profiles.
 
 ## Next action
-Owner review of the decision sheet. Do not start Phase B, merge to main or edit any other repository before explicit authorization.
+Review the owner decision sheet. Do not start Phase B, merge to main or edit any other repository before explicit authorization.
