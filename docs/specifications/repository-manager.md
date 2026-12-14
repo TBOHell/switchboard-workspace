@@ -9,7 +9,7 @@ Manage Git-native project repositories using normal Git semantics while coordina
 - Discover/register Git repositories associated with projects.
 - Inspect repository identity, remotes, branches, upstream tracking, HEAD, working-tree cleanliness and operation state.
 - Apply project-specific fetch-on-entry policy.
-- Fetch remote refs when authorized and report ahead/behind/diverged status.
+- Fetch remote refs when authorized and report ahead/behind/diverged status with timestamp.
 - Create/manage isolated task branches/worktrees where permitted.
 - Execute authorized local Git operations.
 - Stage push/merge/rebase requests for review according to policy.
@@ -19,13 +19,13 @@ Manage Git-native project repositories using normal Git semantics while coordina
 1. Resolve project and repository policy.
 2. Inspect local repository and working-tree state.
 3. Check network permission and Gateway availability.
-4. If authorized, fetch configured upstream references.
-5. Recompute and report relationship to upstream.
+4. If authorized, fetch only controlled remote-tracking refspecs.
+5. Recompute and report relationship to upstream with fetch time.
 6. Provide a repository status snapshot to the agent.
 
-Fetch may update Git metadata and remote-tracking references. It must not modify the working tree, merge, rebase, push, reset, discard changes or switch the user's branch.
+Fetch may update Git metadata and remote-tracking references. It must not modify the working tree, local branch refs, merge, rebase, push, reset, discard changes or switch the user's branch. Unsafe custom fetch refspecs are rejected; remote-tracking pruning is not automatic.
 
-If remote is unavailable, local work remains available and remote status is marked stale/unavailable with last successful fetch time.
+If remote is unavailable, local work remains available and remote status is marked stale/unavailable with last successful fetch time. “Behind” is relative to the last successful fetch and is not a real-time guarantee.
 
 ## Operation policy
 | Operation | Default |
@@ -45,5 +45,8 @@ Do not allow two managed agents to write to the same worktree concurrently. Pref
 ## Credentials
 Credentials are brokered by an approved host-side mechanism/Gateway. Never put reusable credentials in agent prompts or general sandbox mounts.
 
+## Workflow detail
+See [Repository Manager user and agent workflows](repository-manager-workflow.md) for concrete entry, task start, completion and direct human Git use.
+
 ## Acceptance
-Correctly report clean/dirty/current/ahead/behind/diverged/detached/missing-upstream/offline states. Fetch must not change working files. Push/merge/rebase/reset require separate authorization. Concurrent tasks have isolated workspaces.
+Correctly report clean/dirty/current/ahead/behind/diverged/detached/missing-upstream/offline states. Fetch must not change working files or local branch refs. Push/merge/rebase/reset require separate authorization. Concurrent tasks have isolated workspaces.

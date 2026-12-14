@@ -22,6 +22,7 @@
 - [Project entry and context assembly](specifications/project-entry-context.md)
 - [Repository Manager](specifications/repository-manager.md)
 - [Repository Manager operation contract](specifications/repository-manager-contract.md)
+- [Repository Manager workflows](specifications/repository-manager-workflow.md)
 - [Library and Asset Registry](specifications/library-asset-registry.md)
 - [Asset identity/revision model](specifications/asset-revision-model.md)
 - [Workshop and Live Files](specifications/workshop-live-files.md)
@@ -31,6 +32,7 @@
 - [Knowledge retrieval and recall](specifications/knowledge-retrieval.md)
 - [SQLite storage and transactions](specifications/sqlite-storage.md)
 - [SQLite implementation profile](specifications/sqlite-implementation-profile.md)
+- [Go SQLite driver evaluation](specifications/sqlite-driver-evaluation.md)
 - [Relational data model](specifications/relational-data-model.md)
 - [Researcher](specifications/researcher.md)
 - [Research workflow](specifications/research-workflow.md)
@@ -59,6 +61,7 @@
 ## Interfaces
 - [Project manifest semantics](interfaces/project-manifest-semantics.md)
 - [Project manifest draft](interfaces/project-manifest.md)
+- [Project manifest format decision](interfaces/project-manifest-format-decision.md)
 - [Knowledge API](interfaces/knowledge-api.md)
 - [Knowledge API operation contract](interfaces/knowledge-api-contract.md)
 - [API errors and idempotency](interfaces/api-error-model.md)

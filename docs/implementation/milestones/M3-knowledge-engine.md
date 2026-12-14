@@ -5,7 +5,7 @@
 
 ## Scope
 - Finalize relational schema, migrations and source/content-store boundary.
-- Benchmark maintained Go SQLite drivers on target hardware against the proposed SQLite implementation profile.
+- Benchmark the shortlisted Go SQLite drivers on target hardware using the [driver evaluation](../../specifications/sqlite-driver-evaluation.md) protocol and proposed [SQLite profile](../../specifications/sqlite-implementation-profile.md).
 - Configure and test foreign keys, WAL candidate, synchronous durability, coordinated single writer, bounded readers, busy handling, checkpoint and backup/restore.
 - Implement source catalog, processor registry, extraction runs and immutable source-version references.
 - Implement processor contract with isolated, bounded processors.
@@ -22,7 +22,7 @@
 - Unauthorized sources/snippets never appear.
 - FTS5 works for initial supported sources; rebuild gives equivalent source-linked records.
 - Processor failures/partial results do not replace previous successful derivatives.
-- SQLite driver benchmark is reproducible and documented.
+- Driver selection is supported by reproducible target-hardware benchmark and full correctness/durability suite.
 - Concurrent reads and coordinated writes remain consistent under fault tests.
 - Database backup/restore succeeds.
 - Proposals and Research Packages survive restore.

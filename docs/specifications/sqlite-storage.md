@@ -23,6 +23,7 @@ Large extracted text, previews, embeddings and other derived payloads may live i
 - Never use path, hash, title or timestamp as a primary identity.
 - Preserve historical records for decisions, approvals and source versions; corrections append or supersede rather than silently overwrite.
 - Apply schema migrations transactionally and record migration ID, checksum and application time.
+- Read back critical PRAGMA values after setting them; unknown PRAGMA names may be silently ignored.
 
 ## 4. Transaction model
 A user-visible operation that changes authoritative metadata is one transaction or a recoverable multi-step operation with journal/outbox. Filesystem changes and database commits are not one atomic transaction. Use explicit operation records: Prepared -> Applied -> Verified -> Completed, with failure/recovery states.
@@ -30,24 +31,22 @@ A user-visible operation that changes authoritative metadata is one transaction 
 Use idempotency keys for retried side effects and compare-and-swap/version checks for results based on previously read state. Do not hold a write transaction while calling agents, external processes, network services or slow parsers. Parse/compute outside transaction; commit validated results in bounded batches. A timeout is not proof that an operation failed; inspect the journal before retry.
 
 ## 5. Concurrency
-Initial design: one coordinated writer queue per database, bounded concurrent readers. WAL is the candidate journal mode, subject to filesystem/platform validation. All writers go through the Local Core coordinator; do not rely on each component independently retrying lock errors.
+Initial design: one coordinated writer queue per database, bounded concurrent readers. WAL is the candidate journal mode, subject to filesystem/platform validation. WAL permits readers alongside a writer but still has one writer; all processes must be on the same host and the database must not reside on a network filesystem. All writers go through the Local Core coordinator; do not rely on each component independently retrying lock errors.
 
-Define a bounded busy timeout and bounded retry for transient lock contention. Surface persistent contention as an observable error. Do not retry constraint, corruption or malformed-data errors as transient errors.
-
-WAL is not suitable for every network filesystem or removable/shared volume. The supported database location is local storage unless a tested deployment contract says otherwise. Backups use SQLite-aware snapshot/backup procedures.
+Define a bounded busy timeout and bounded retry for transient lock contention. Surface persistent contention as an observable error. Do not retry constraint, corruption or malformed-data errors as transient errors. Keep read transactions short to avoid checkpoint starvation/WAL growth.
 
 ## 6. Durability and recovery
-Benchmark and document journal mode, synchronous setting, checkpoint policy and filesystem assumptions. The proposed baseline is FULL synchronous durability for authoritative records until target benchmarks justify a change. Derived indexes may be rebuilt but must not compromise source metadata durability.
+Benchmark and document journal mode, synchronous setting, checkpoint policy and filesystem assumptions. The proposed baseline is FULL synchronous durability for authoritative records until target benchmarks justify a change. In WAL mode, NORMAL can lose the latest committed transaction after power loss even though database consistency is preserved. Derived indexes may be rebuilt but must not compromise source metadata durability.
 
 Startup performs integrity/version checks and reports recovery needs. It must not silently delete, recreate or “repair” a damaged database. Recovery creates a preserved copy, reports findings, and requires an explicit restore/rebuild path.
 
 ## 7. Indexing
 FTS5 is the initial full-text search target. Every indexed document/chunk maps to source ID, source version, locator, extraction run and access scope. Updates replace only derived index rows for the relevant source version; historical source/provenance remains.
 
-Start with a documented Unicode-capable tokenizer; avoid English-only stemming as a universal default. FTS rebuild is deterministic for a fixed corpus, tokenizer/configuration and processor version; ranking order may be versioned separately. Embeddings are optional derived indexes, never the only retrieval path or sole record of knowledge.
+Start with the documented Unicode61 tokenizer and test multilingual/technical corpora. FTS rebuild is deterministic for a fixed corpus, tokenizer/configuration and processor version; ranking order may be versioned separately. Embeddings are optional derived indexes, never the only retrieval path or sole record of knowledge.
 
 ## 8. Driver evaluation
-Benchmark at least two maintained Go SQLite driver candidates where feasible. Compare FTS5 availability/build flags, target compatibility, query/ingest, concurrent reader/writer behavior, cancellation/error reporting, CGO/toolchain burden, binary size, backup API, maintenance and security history.
+Benchmark maintained Go SQLite driver candidates on target hardware. Compare FTS5 availability/build flags, target compatibility, query/ingest, concurrent reader/writer behavior, cancellation/error reporting, CGO/toolchain burden, binary size, backup API, maintenance and security history. See the [driver evaluation](sqlite-driver-evaluation.md) for the current shortlist and evidence.
 
 Record versions, hardware, OS/kernel, test corpus, commands, repeated runs and results. Do not select solely from synthetic microbenchmarks.
 

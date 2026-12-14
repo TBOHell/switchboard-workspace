@@ -11,14 +11,18 @@
 - Independent permission dimensions and authorization records.
 - Local API client identity and session-scoped capability prototype.
 - Repository Manager local inspection: repository identity, remotes, branch, tracking, status and dirty tree.
-- Fetch-on-entry policy fields; actual remote fetch only through authorized Gateway route.
+- Fetch-on-entry policy fields; actual remote fetch only through authorized Gateway route and controlled remote-tracking refspec.
+- Explicit behind/ahead/diverged/stale/unknown status with fetch timestamp.
+- Local task branch/worktree creation and operation permission separation for commit/push/merge.
 - Checkpoint/session records and context version stamps.
 
 ## Acceptance
 - Project declares multiple repositories and non-Git asset roots with distinct authority.
 - Entry pack identifies project, task, role, adapter, context versions and next step.
 - Local Git state accurately reported offline.
-- Fetch policy represented; network operations do not bypass Gateway.
-- Handoff validator rejects missing fields.
+- Fetch changes remote-tracking refs only; local branch/worktree remains untouched.
+- Unsafe fetch refspecs are rejected.
+- Dirty work is preserved; task write sessions use separate worktrees.
+- Local commit, push and protected integration are separately authorized.
 - Two adapters can consume same abstract session pack fixture.
 - Session-scoped API capability cannot read another project or invoke ungranted operations.
