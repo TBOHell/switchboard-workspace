@@ -23,3 +23,11 @@ submission_verify_untouched=PASS
 # reasoning, not a separate run: redo/old can only be reported if the reader saw user.overlay.opaque=y on
 #   redo, and without the 0:0 device probe the deletions at file, link and mvdir would be refused as
 #   special files. The passing expectation therefore depends on both probes working on this host.
+# rerun 2026-12-15 after adding the plain-file apply handler (same command, -run Host, -count=1): the test
+#   approves the sealed submission for operation apply-plain-files, calls staging.Apply with the production
+#   probes and an operation journal in a private temporary folder, then calls ReadChanges(UPPER, ORIG) again.
+apply_result=PASS (applied every change)
+changes_after_apply=none (the changes folder describes no remaining difference)
+applied_keep/a=matches the session's content
+# Refusals, replay, pending records, stale base, tampering, read-only folders, deleted trees and symlinked
+#   folders among the originals are unit evidence only (internal/staging/apply_test.go, fake overlay probes).

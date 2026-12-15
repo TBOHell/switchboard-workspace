@@ -1,0 +1,290 @@
+package staging
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/TBOHell/switchboard-workspace/internal/journal"
+)
+
+const applyTarget = "proj-1/originals"
+
+func testJournal(t *testing.T) *journal.Journal {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "j")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	j, err := journal.Open(filepath.Join(dir, "journal.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return j
+}
+
+func applyRequest(t *testing.T, f fakeOverlay, lower string, s Submission) ApplyRequest {
+	t.Helper()
+	a, err := Approve(s, "owner", ApplyOperation, applyTarget, testCreated, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ApplyRequest{Submission: s, Approval: a, Target: applyTarget, Upper: f.upper, Originals: lower, Now: testCreated.Add(time.Minute)}
+}
+
+func runApply(j *journal.Journal, req ApplyRequest, f fakeOverlay) (ApplyResult, error) {
+	return applyWith(j, req, f.reader(req.Originals, req.Limits))
+}
+
+func TestApplyDrillLeavesNoDifference(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	j := testJournal(t)
+	req := applyRequest(t, f, lower, s)
+	res, err := runApply(j, req, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Outcome != OutcomeApplied || res.Applied != len(s.Changes) || res.Total != len(s.Changes) {
+		t.Fatalf("result %+v", res)
+	}
+	m, err := f.reader(lower, Limits{}).read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Changes) != 0 {
+		t.Fatalf("originals still differ: %q", summary(m))
+	}
+	if got := readFile(t, filepath.Join(lower, "keep/a")); got != "a\nx\n" {
+		t.Fatalf("keep/a = %q", got)
+	}
+	if fi, err := os.Lstat(filepath.Join(lower, "keep/a")); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("keep/a mode %v %v", fi.Mode(), err)
+	}
+	entries, _ := filepath.Glob(filepath.Join(lower, "*", ".sb-apply-*"))
+	top, _ := filepath.Glob(filepath.Join(lower, ".sb-apply-*"))
+	if len(entries)+len(top) != 0 {
+		t.Fatalf("temporary files left: %v %v", entries, top)
+	}
+
+	// A repeat returns the recorded result and writes nothing.
+	write(t, lower, "keep/a", "owner edit\n", 0o600)
+	res2, err := runApply(j, req, f)
+	if err != nil || !res2.Replayed || res2.Outcome != OutcomeApplied {
+		t.Fatalf("replay %+v %v", res2, err)
+	}
+	if got := readFile(t, filepath.Join(lower, "keep/a")); got != "owner edit\n" {
+		t.Fatalf("replay wrote: %q", got)
+	}
+}
+
+func TestApplyRefusesGit(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	bad := s
+	extra := s.Changes[len(s.Changes)-1]
+	extra.Path = "zz/.GIT/config"
+	bad.Changes = append(append([]Change(nil), s.Changes...), extra)
+	bad.TotalBytes += extra.Size
+	bad.Base = append(append([]BaseEntry(nil), s.Base...), BaseEntry{Path: extra.Path})
+	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, bad), f); !errors.Is(err, ErrGitProject) {
+		t.Fatalf("git path: %v", err)
+	}
+
+	mkdir(t, lower, ".git")
+	before := snapshot(t, lower)
+	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f); !errors.Is(err, ErrGitProject) {
+		t.Fatalf("git folder: %v", err)
+	}
+	if snapshot(t, lower) != before {
+		t.Fatal("refused apply wrote to the originals")
+	}
+}
+
+func TestTouchesGit(t *testing.T) {
+	for p, want := range map[string]bool{".git": true, "a/.Git/b": true, "a/.gitignore": false, "git": false} {
+		if touchesGit(p) != want {
+			t.Errorf("touchesGit(%q) != %v", p, want)
+		}
+	}
+}
+
+func TestApplyRefusesBadApproval(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	before := snapshot(t, lower)
+	for name, edit := range map[string]func(*ApplyRequest){
+		"other target":    func(r *ApplyRequest) { r.Target = "proj-1/elsewhere" },
+		"expired":         func(r *ApplyRequest) { r.Now = testCreated.Add(2 * time.Hour) },
+		"other operation": func(r *ApplyRequest) { r.Approval.Operation = "export" },
+	} {
+		j := testJournal(t)
+		req := applyRequest(t, f, lower, s)
+		edit(&req)
+		if _, err := runApply(j, req, f); !errors.Is(err, ErrApproval) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if snapshot(t, lower) != before {
+		t.Fatal("refused apply wrote to the originals")
+	}
+}
+
+func TestApplyStaleWritesNothing(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	write(t, lower, "keep/a", "owner edit\n", 0o644)
+	before := snapshot(t, lower)
+	j := testJournal(t)
+	req := applyRequest(t, f, lower, s)
+	res, err := runApply(j, req, f)
+	if !errors.Is(err, ErrStale) || res.Outcome != OutcomeStale || !reflect.DeepEqual(res.Stale, []string{"keep/a"}) {
+		t.Fatalf("stale: %+v %v", res, err)
+	}
+	if snapshot(t, lower) != before {
+		t.Fatal("stale apply wrote to the originals")
+	}
+	// The outcome is final for this revision.
+	if res, err := runApply(j, req, f); !errors.Is(err, ErrStale) || !res.Replayed {
+		t.Fatalf("replay: %+v %v", res, err)
+	}
+}
+
+func TestApplyTamperedWritesNothing(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	write(t, f.upper, "new/n", "swapped\n", 0o644)
+	before := snapshot(t, lower)
+	res, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f)
+	if !errors.Is(err, ErrTampered) || res.Outcome != OutcomeTampered || res.Applied != 0 {
+		t.Fatalf("tampered: %+v %v", res, err)
+	}
+	if snapshot(t, lower) != before {
+		t.Fatal("tampered apply wrote to the originals")
+	}
+}
+
+func TestApplyPendingIsIncomplete(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	j := testJournal(t)
+	key, digest, err := applyKey(s, applyTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := j.Begin(key, digest); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, lower)
+	if _, err := runApply(j, applyRequest(t, f, lower, s), f); !errors.Is(err, ErrIncomplete) {
+		t.Fatalf("pending: %v", err)
+	}
+	if snapshot(t, lower) != before {
+		t.Fatal("incomplete apply wrote to the originals")
+	}
+}
+
+func TestApplySameRevisionOtherTargetConflicts(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	j := testJournal(t)
+	key, _, err := applyKey(s, "proj-1/other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, digest, _ := applyKey(s, "proj-1/other")
+	if _, _, err := j.Begin(key, digest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runApply(j, applyRequest(t, f, lower, s), f); !errors.Is(err, journal.ErrConflict) {
+		t.Fatalf("conflict: %v", err)
+	}
+}
+
+// A symlink swapped into the originals after the base was recorded must not
+// be followed: the base check sees it, and the writes never traverse it.
+func TestApplyDoesNotFollowOriginalSymlinks(t *testing.T) {
+	f, lower, s := drillSubmission(t)
+	outside := t.TempDir()
+	if err := os.RemoveAll(filepath.Join(lower, "keep")); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, lower, "keep", outside)
+	res, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f)
+	if err == nil || res.Outcome == OutcomeApplied {
+		t.Fatalf("applied through a symlink: %+v", res)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatalf("wrote outside the originals: %v", entries)
+	}
+
+	// Even past the checks, a write refuses to walk through a symlink.
+	root, err := os.Open(lower)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	err = writeFile(int(root.Fd()), f.upper, Change{Path: "keep/a", Kind: Modified, Type: File, Mode: 0o600, Size: 4, SHA256: s.Changes[0].SHA256})
+	if err == nil {
+		t.Fatal("writeFile followed a symlinked parent")
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatalf("wrote outside the originals: %v", entries)
+	}
+}
+
+func TestApplyReadOnlyDirsAndDeletedTree(t *testing.T) {
+	lower, upper := t.TempDir(), t.TempDir()
+	write(t, lower, "gone/deep/f", "x\n", 0o644)
+	if err := os.Chmod(filepath.Join(lower, "gone/deep"), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(lower, "gone/deep"), 0o700) })
+	mkdir(t, lower, "ro")
+	write(t, upper, "add/inner/f", "y\n", 0o644)
+	write(t, upper, "gone", "", 0o644) // whiteout
+	mkdir(t, upper, "ro")
+	if err := os.Chmod(filepath.Join(upper, "add/inner"), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(upper, "ro"), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for _, p := range []string{filepath.Join(upper, "add/inner"), filepath.Join(upper, "ro"), filepath.Join(lower, "add/inner"), filepath.Join(lower, "ro")} {
+			_ = os.Chmod(p, 0o700)
+		}
+	})
+	f := fakeOverlay{upper: upper, whiteouts: map[string]bool{"gone": true}}
+	m, err := f.reader(lower, Limits{}).read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := RecordBase(lower, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSubmission(testMeta(), m, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.reader(lower, Limits{}).read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Changes) != 0 {
+		t.Fatalf("originals still differ: %q", summary(after))
+	}
+	if _, err := os.Lstat(filepath.Join(lower, "gone")); !os.IsNotExist(err) {
+		t.Fatalf("deleted tree remains: %v", err)
+	}
+}
+
+func TestApplyKeyBindsTarget(t *testing.T) {
+	_, _, s := drillSubmission(t)
+	k1, d1, _ := applyKey(s, "a")
+	k2, d2, _ := applyKey(s, "b")
+	if k1 != k2 || d1 == d2 || !strings.HasPrefix(k1, "staging-apply/sub-1/1") {
+		t.Fatalf("keys %s %s digests %s %s", k1, k2, d1, d2)
+	}
+}

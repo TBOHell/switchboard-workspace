@@ -1,7 +1,8 @@
 package staging
 
 // Host test: a real bwrap user-namespace overlay writes the changes folder,
-// then ReadChanges reads it with the production whiteout and xattr probes.
+// then ReadChanges reads it with the production whiteout and xattr probes,
+// and Apply writes it into the originals.
 // Runs only with SWITCHBOARD_HOST_TESTS=1 and bwrap on PATH.
 
 import (
@@ -11,6 +12,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/TBOHell/switchboard-workspace/internal/journal"
 )
 
 func TestHostReadChangesFromRealOverlay(t *testing.T) {
@@ -90,6 +93,37 @@ rm link; ln -s keep/a link2`
 	limits := Limits{MaxEntries: 100, MaxFileBytes: 1 << 20, MaxTotalBytes: 1 << 20}
 	if err := VerifyContent(upper, lower, sub, limits); err != nil {
 		t.Fatalf("untouched real changes folder: %v", err)
+	}
+
+	// Apply the sealed submission to the originals with the production
+	// probes; afterwards the real changes folder must describe no change.
+	jdir := filepath.Join(root, "journal")
+	if err := os.Mkdir(jdir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	j, err := journal.Open(filepath.Join(jdir, "journal.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	approval, err := Approve(sub, "owner", ApplyOperation, "p/originals", now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Apply(j, ApplyRequest{Submission: sub, Approval: approval, Target: "p/originals",
+		Upper: upper, Originals: lower, Limits: limits, Now: now})
+	if err != nil || res.Applied != len(sub.Changes) {
+		t.Fatalf("apply from a real overlay: %+v %v", res, err)
+	}
+	after, err := ReadChanges(upper, lower, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Changes) != 0 {
+		t.Fatalf("originals still differ after apply: %q", summary(after))
+	}
+	if got := readFile(t, filepath.Join(lower, "keep/a")); got != "a\nx\n" {
+		t.Fatalf("applied keep/a = %q", got)
 	}
 }
 

@@ -125,7 +125,7 @@ Also on 2026-12-15 the owner decided the apply-path questions ("Your recommendat
 2. A submission is accepted or rejected whole at first; per-file acceptance can come later.
 3. Git projects apply as a commit on a task branch through the Repository Manager; a submission that changes anything under `.git` is refused.
 4. Rejected changes folders are kept 7 days, then removed; they count against the 50 GiB free-disk floor.
-5. The approved research profile gets a short fixed read-only list of host `/etc` files for DNS and certificates. The list is part of the launcher, not something a caller can name, and no other `/etc` file is mounted. Built on `impl/launcher-etc` (see the sandbox manager specification); item 1's check is built on `impl/work-folder`; items 2 to 4 are not built yet.
+5. The approved research profile gets a short fixed read-only list of host `/etc` files for DNS and certificates. The list is part of the launcher, not something a caller can name, and no other `/etc` file is mounted. Built on `impl/launcher-etc` (see the sandbox manager specification); item 1's check is built on `impl/work-folder`; item 2 and the `.git` refusal of item 3 are built on `impl/apply-plain-files` as the plain-file apply handler (unit tests and one host test, not wired into Core); the Repository Manager commit path of item 3 and item 4 are not built yet.
 
 Also on 2026-12-15 the owner accepted ADR-0029, which amends item 7 for agent-operated applications only: the launcher may mount a system Flatpak app's own files folder (`/var/lib/flatpak/app/<id>/<arch>/<branch>/<commit>/files`) read-only. Nothing else under `/var` is allowed and `flatpak run` is never used.
 
