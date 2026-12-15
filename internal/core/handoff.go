@@ -204,8 +204,11 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 			stored.Session.EntryPackID != pack.PackID {
 			return agentops.HandoffLifecycleRecord{}, agentops.ErrHandoffConflict
 		}
-		if err := agentops.ValidateEntryPack(pack); err != nil || len(pack.StaleReferences) != 0 {
-			return agentops.HandoffLifecycleRecord{}, fmt.Errorf("stored continuation Entry Pack is invalid or stale: %w", err)
+		if err := agentops.ValidateEntryPack(pack); err != nil {
+			return agentops.HandoffLifecycleRecord{}, fmt.Errorf("stored continuation Entry Pack is invalid: %w", err)
+		}
+		if len(pack.StaleReferences) != 0 {
+			return agentops.HandoffLifecycleRecord{}, errors.New("stored continuation Entry Pack is stale")
 		}
 		if err := core.sessions.RegisterRequestedSession(ctx, principal.ID, stored.Session, pack); err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
