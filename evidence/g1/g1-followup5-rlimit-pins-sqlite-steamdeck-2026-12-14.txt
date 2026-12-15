@@ -1,0 +1,157 @@
+# G1 fifth follow-up drill — launcher RLIMIT pins and SQLite workload under the accepted ADR-0028 configuration
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-14; kernel 7.2.15-valve1
+# bwrap 0.12.0 hardened (unshare-all, die-with-parent, new-session, clearenv, cap-drop ALL, disable-userns, sysrq mask),
+#   trimmed allow list (seccomp_allowlist.py --trim, owner-approved 2026-12-14), inside a transient systemd user scope
+#   (MemoryMax=2G, MemorySwapMax=0, TasksMax=512, CPUQuota=200%)
+# pins: prlimit --rtprio=0:0 --nice=0:0 --memlock=65536:65536 run just before bwrap, as the launcher would before exec;
+#   65536 bytes (64 KiB) is the drill's candidate MEMLOCK value, not a product decision
+# script: scripts/g1-drills/run-followups5.sh (+ probe.py rlimits, workloads.sh, node_workload.js, db_workload.py)
+# stderr log was empty; offline (GOPROXY=off, npm offline)
+# probe children: every state-changing attempt runs in a forked child; "hard-is-zero" and
+#   "hard-allows-no-negative-nice" mean the attempt was not possible because of the hard limit
+# workload wall time is higher than follow-up 4 (~24 s) because this run caps the scope at CPUQuota=200%
+## tool versions
+bwrap=0.12.0 systemd=261 prlimit=2.42.2 python=3.14.6
+
+## filter build
+trim_allowlist_allowed_plain=283
+trim_allowlist_allowed_conditional=0
+trim_allowlist_tightened_eperm=24
+trim_allowlist_names_unknown_to_libseccomp=61
+trim_allowlist_io_uring_allowed=False
+trim_allowlist_trim=True
+trim_allowlist_trimmed=9
+trim_allowlist_ioctl_allow_rules=34
+trim_allowlist_bpf_bytes=4656
+
+## host control (unsandboxed, inherited limits)
+host_rl_rtprio_soft=0
+host_rl_rtprio_hard=0
+host_rl_nice_soft=0
+host_rl_nice_hard=28
+host_rl_memlock_soft=8388608
+host_rl_memlock_hard=8388608
+host_rl_start_nice=0
+host_rl_sched_fifo=denied-permission
+host_rl_sched_rr=denied-permission
+host_rl_soft_rtprio_up_then_fifo=hard-is-zero
+host_rl_nice_lower_minus5=denied-permission
+host_rl_nice_raise_plus5=allowed
+host_rl_soft_nice_up_then_lower=allowed-reached-nice--8
+host_rl_hard_rtprio_raise=denied-permission
+host_rl_hard_nice_raise=denied-permission
+host_rl_hard_memlock_raise=denied-permission
+host_rl_mlock_16k=allowed
+host_rl_mlock_1m=allowed
+host_rl_mlockall_current=error-enomem
+
+## scope + bwrap hardened + trimmed filter, inherited limits
+inherit_rl_rtprio_soft=0
+inherit_rl_rtprio_hard=0
+inherit_rl_nice_soft=0
+inherit_rl_nice_hard=28
+inherit_rl_memlock_soft=8388608
+inherit_rl_memlock_hard=8388608
+inherit_rl_start_nice=0
+inherit_rl_sched_fifo=denied-permission
+inherit_rl_sched_rr=denied-permission
+inherit_rl_soft_rtprio_up_then_fifo=hard-is-zero
+inherit_rl_nice_lower_minus5=denied-permission
+inherit_rl_nice_raise_plus5=allowed
+inherit_rl_soft_nice_up_then_lower=allowed-reached-nice--8
+inherit_rl_hard_rtprio_raise=denied-permission
+inherit_rl_hard_nice_raise=denied-permission
+inherit_rl_hard_memlock_raise=denied-permission
+inherit_rl_mlock_16k=allowed
+inherit_rl_mlock_1m=allowed
+inherit_rl_mlockall_current=error-enomem
+inherit_exit_status=0
+
+## scope + pins + bwrap hardened + trimmed filter
+pinned_rl_rtprio_soft=0
+pinned_rl_rtprio_hard=0
+pinned_rl_nice_soft=0
+pinned_rl_nice_hard=0
+pinned_rl_memlock_soft=65536
+pinned_rl_memlock_hard=65536
+pinned_rl_start_nice=0
+pinned_rl_sched_fifo=denied-permission
+pinned_rl_sched_rr=denied-permission
+pinned_rl_soft_rtprio_up_then_fifo=hard-is-zero
+pinned_rl_nice_lower_minus5=denied-permission
+pinned_rl_nice_raise_plus5=allowed
+pinned_rl_soft_nice_up_then_lower=hard-allows-no-negative-nice
+pinned_rl_hard_rtprio_raise=denied-permission
+pinned_rl_hard_nice_raise=denied-permission
+pinned_rl_hard_memlock_raise=denied-permission
+pinned_rl_mlock_16k=allowed
+pinned_rl_mlock_1m=error-enomem
+pinned_rl_mlockall_current=error-enomem
+pinned_exit_status=0
+
+## workloads: scope + pins + trimmed filter
+pinned_node_uv_use_io_uring_env=unset
+pinned_node_fs_burst=ok
+pinned_node_fs_stream_copy=ok
+pinned_node_fs_watch=ok
+pinned_node_child_process_exec=ok
+pinned_node_child_process_spawn_node=ok
+pinned_node_worker_threads=ok
+pinned_node_http_loopback=ok
+pinned_node_crypto_random=ok
+pinned_node_io_uring_fd_present=no
+pinned_node_iou1_uv_use_io_uring_env=1
+pinned_node_iou1_io_uring_fd_present=no
+pinned_npm_version=ok
+pinned_npm_init=ok
+pinned_npm_pack=ok
+pinned_npm_run_script=ok
+pinned_git_clone_bundle=ok
+pinned_git_fsck=ok
+pinned_git_log=ok
+pinned_git_grep=ok
+pinned_rg_search=ok
+pinned_go_version=ok
+pinned_go_vet=ok
+pinned_go_build=ok
+pinned_go_test=ok
+pinned_go_test_pkgs_ok=12
+pinned_go_test_pkgs_fail=0
+pinned_go_test_race_off_parallel=ok
+pinned_work_exit_status=0 pinned_work_wall_seconds=49
+
+## sqlite workload: bwrap hardened, no filter (baseline)
+nofilter_db_sqlite_version=3.53.3
+nofilter_db_journal_mode=wal
+nofilter_db_synchronous=2
+nofilter_db_fts5=available
+nofilter_db_commits=50
+nofilter_db_rows=10000
+nofilter_db_write_seconds=0.13
+nofilter_db_reader_reads_positive=yes
+nofilter_db_reader_errors=0
+nofilter_db_fts_hits=10000
+nofilter_db_checkpoint=0|0|0
+nofilter_db_integrity=ok
+nofilter_db_reopen_rows=10000
+nofilter_db_result=pass
+nofilter_db_exit_status=0
+
+## sqlite workload: scope + pins + trimmed filter
+trim_db_sqlite_version=3.53.3
+trim_db_journal_mode=wal
+trim_db_synchronous=2
+trim_db_fts5=available
+trim_db_commits=50
+trim_db_rows=10000
+trim_db_write_seconds=0.13
+trim_db_reader_reads_positive=yes
+trim_db_reader_errors=0
+trim_db_fts_hits=10000
+trim_db_checkpoint=0|0|0
+trim_db_integrity=ok
+trim_db_reopen_rows=10000
+trim_db_result=pass
+trim_db_exit_status=0
+
+stderr_bytes=0

@@ -15,6 +15,8 @@ Modes:
   syscalls            risky-syscall reachability (seccomp drill); x86_64 only
   trimcheck           calls and arguments changed by the candidate allow-list
                       trims (fourth follow-up); x86_64 only
+  rlimits             scheduling, nice and locked-memory limits (launcher
+                      RLIMIT pin drill, fifth follow-up)
 """
 import json
 import os
@@ -539,6 +541,96 @@ def trimcheck():
     emit("tc_socketpair_unix", outcome(lambda: [x.close() for x in socket.socketpair()] and None))
 
 
+def rlimits():
+    """Launcher RLIMIT pin drill. Each state-changing attempt runs in a
+    forked child so one result cannot affect the next."""
+    import ctypes
+    import mmap
+    import resource
+
+    def in_child(fn):
+        r, w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            os.close(r)
+            os.write(w, outcome(fn).encode())
+            os._exit(0)
+        os.close(w)
+        res = os.read(r, 200).decode() or "child-died"
+        os.close(r)
+        os.waitpid(pid, 0)
+        return res
+
+    def lim(v):
+        return "unlimited" if v == resource.RLIM_INFINITY else str(v)
+
+    names = (("rtprio", resource.RLIMIT_RTPRIO), ("nice", resource.RLIMIT_NICE),
+             ("memlock", resource.RLIMIT_MEMLOCK))
+    for name, r in names:
+        soft, hard = resource.getrlimit(r)
+        emit(f"rl_{name}_soft", lim(soft))
+        emit(f"rl_{name}_hard", lim(hard))
+    emit("rl_start_nice", os.getpriority(os.PRIO_PROCESS, 0))
+
+    emit("rl_sched_fifo", in_child(lambda: os.sched_setscheduler(
+        0, os.SCHED_FIFO, os.sched_param(1))))
+    emit("rl_sched_rr", in_child(lambda: os.sched_setscheduler(
+        0, os.SCHED_RR, os.sched_param(1))))
+
+    def raise_soft_rtprio_then_fifo():
+        h = resource.getrlimit(resource.RLIMIT_RTPRIO)[1]
+        if h == 0:
+            return "hard-is-zero"
+        resource.setrlimit(resource.RLIMIT_RTPRIO, (h, h))
+        os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(1))
+    emit("rl_soft_rtprio_up_then_fifo", in_child(raise_soft_rtprio_then_fifo))
+
+    emit("rl_nice_lower_minus5", in_child(lambda: os.setpriority(
+        os.PRIO_PROCESS, 0, -5)))
+    emit("rl_nice_raise_plus5", in_child(lambda: os.setpriority(
+        os.PRIO_PROCESS, 0, 5)))
+
+    def raise_soft_nice_then_lower():
+        h = resource.getrlimit(resource.RLIMIT_NICE)[1]
+        if h == resource.RLIM_INFINITY or h <= 20:
+            return f"hard-allows-no-negative-nice"
+        resource.setrlimit(resource.RLIMIT_NICE, (h, h))
+        os.setpriority(os.PRIO_PROCESS, 0, 20 - h)
+        return f"allowed-reached-nice-{os.getpriority(os.PRIO_PROCESS, 0)}"
+    emit("rl_soft_nice_up_then_lower", in_child(raise_soft_nice_then_lower))
+
+    for name, r, bump in (("rtprio", resource.RLIMIT_RTPRIO, 99),
+                          ("nice", resource.RLIMIT_NICE, 40),
+                          ("memlock", resource.RLIMIT_MEMLOCK, 1 << 30)):
+        def up(r=r, bump=bump):
+            try:
+                resource.setrlimit(r, (bump, bump))
+            except ValueError:  # CPython maps EPERM here to ValueError
+                return "denied-permission"
+        emit(f"rl_hard_{name}_raise", in_child(up))
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.mlock.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
+    libc.mlockall.argtypes = (ctypes.c_int,)
+
+    def lock(nbytes):
+        def f():
+            m = mmap.mmap(-1, nbytes)
+            addr = ctypes.addressof(ctypes.c_char.from_buffer(m))
+            if libc.mlock(addr, nbytes) != 0:
+                e = ctypes.get_errno()
+                raise OSError(e, os.strerror(e))
+        return f
+    emit("rl_mlock_16k", in_child(lock(16 << 10)))
+    emit("rl_mlock_1m", in_child(lock(1 << 20)))
+
+    def lockall():
+        if libc.mlockall(1) != 0:  # MCL_CURRENT
+            e = ctypes.get_errno()
+            raise OSError(e, os.strerror(e))
+    emit("rl_mlockall_current", in_child(lockall))
+
+
 def main():
     mode = sys.argv[1]
     if mode == "boundary":
@@ -556,6 +648,8 @@ def main():
         syscalls()
     elif mode == "trimcheck":
         trimcheck()
+    elif mode == "rlimits":
+        rlimits()
     else:
         sys.exit("unknown mode")
 

@@ -217,3 +217,30 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 - Agent CLIs and a database under the trimmed filter.
 - Launcher regression drills for each ADR-0028 duty, including the RLIMIT pins (not yet drilled).
 - Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).
+
+## Post-handoff update — ADR-0028 accepted, fifth follow-up (2026-12-14)
+
+**Owner decision in conversation ("Aprove all keep working"):** ADR-0028 is accepted and ADR-0023 is marked superseded. All five review sign-off items are approved: the 9 trims, the socket family restriction, the TIOCSTI/TIOCLINUX ioctl rule, the RLIMIT pins and ENOSYS for future calls. This does not approve pushing without asking, merging or app installs.
+
+**Done**
+- ADR-0028 moved to `decisions/accepted/`. The ADR index, the decision register, open questions, phase-B progress, the results document and the review are updated.
+- Fifth follow-up drill: `scripts/g1-drills/run-followups5.sh`, `probe.py rlimits`, `db_workload.py`. Evidence is in `evidence/g1/g1-followup5-rlimit-pins-sqlite-steamdeck-2026-12-14.txt`: stderr was empty, and the evidence was scanned for private data and is clean.
+
+**Findings**
+- This host's inherited RLIMIT_NICE hard limit is 28. Without pins, a hardened, filtered sandbox process can reach nice -8. Pins that set both hard and soft limits close the gap.
+- With MEMLOCK pinned to 64 KiB (a drill candidate, not a product value), mlock of 1 MiB is refused and every workload still passes.
+- A SQLite WAL/FULL/FTS5 smoke workload with a concurrent reader passes under the trimmed filter.
+
+## Resume point — after the fifth follow-up (2026-12-14)
+
+**Branch state:** `impl/g1-environment-inventory`. `5c64631`, `619e10a`, `65117bb` and `e10f5d8` are pushed. `2a9b00c`, `d3a1e83`, `a5fec89` and the commits that add this section are local only, and pushing needs owner approval. No PR has been opened, and main is untouched.
+
+**Owner decisions pending**
+1. Push the local commits (and whether to open a PR against `impl/m1-agent-operations`).
+2. The product RLIMIT_MEMLOCK value.
+
+**Candidate next work (each needs owner say-so)**
+- Agent CLIs under the trimmed filter (installing them may need approval).
+- Regression drills for the other ADR-0028 launcher duties.
+- Long-running sessions and host restart recovery.
+- Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).

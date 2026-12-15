@@ -3,6 +3,7 @@
 **Status:** Current summary. Detailed rationale is in decisions/accepted/; recommendations awaiting owner review are in decisions/proposed/. Acceptance is a product/architecture decision, not proof of implementation.
 
 ## Accepted
+- Managed sessions run under Bubblewrap in a transient systemd user scope; io_uring is blocked; the reviewed seccomp allow list is the starting filter; supersedes the ADR-0023 evaluation proposal (ADR-0028). Launcher and filter builder are not implemented yet.
 - Handoff artifact reviews are immutable and first-writer-wins per staging submission ID; exact retries are idempotent, conflicting reviews fail, and declined receipt does not block separate authorized artifact review (ADR-0027).
 - TBOHell/switchboard-workspace is the only active Switchboard repository; existing repos remain untouched.
 - One authoritative Local Core/Knowledge Store per Switchboard home; multiple interfaces use the same authority.
@@ -36,7 +37,6 @@
 - WAL with FULL synchronous durability for authoritative records; see ADR-0020.
 - Managed-session conversation capture/deletion lifecycle; see ADR-0021.
 - Local-first backup policy with user-selected destinations and no cloud default; see ADR-0022.
-- Rootless Podman then Bubblewrap evaluation; see ADR-0023 (G1 drills done). Proposed backend: Bubblewrap with a systemd user scope, io_uring blocked, reviewed seccomp allow list; see ADR-0028 (owner chose this in conversation; not yet accepted).
 - Remote inference is external and not locally sandboxed; local connector/egress is separately controlled; see ADR-0024.
 - Local API draft: Unix domain sockets + NDJSON; separate session-scoped broker endpoint for managed adapters/tools.
 - Permission selectors are typed objects; deny-wins restrictive intersection; approval is separate from permission.
@@ -51,7 +51,7 @@
 - Relational table map is a design proposal, not migration-ready DDL.
 
 ## Open/evidence-dependent
-Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox backend evidence; remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation; GUI toolkit; local model practicality.
+Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox launcher regression drills (RLIMIT pins done) and agent CLI runs under the filter; remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation; GUI toolkit; local model practicality.
 
 ## Status meanings
 - **Accepted:** owner-approved direction; implementation may be pending.

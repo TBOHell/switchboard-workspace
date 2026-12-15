@@ -1,6 +1,6 @@
 # G1 feasibility results — Steam Deck target host
 
-**Status:** Evidence recorded for owner review. No backend is selected. ADR-0023 stays Proposed. Final selection needs a new accepted ADR.
+**Status:** Evidence recorded. The backend is selected in [ADR-0028](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md), accepted 2026-12-14, which supersedes ADR-0023. Sections written before that date are kept as written.
 **Host:** Steam Deck, SteamOS 3.9.8, kernel 7.2.15-valve1, KDE Plasma Wayland Desktop Mode, ordinary user (uid 1000). See [inventory evidence](../../evidence/g1/g1-inventory-steamdeck-2026-12-14.txt).
 **Runtimes:** rootless Podman 6.0.2 (crun, pasta), Bubblewrap 0.12.0, Flatpak 1.18.4, systemd 261 (user manager, cgroup v2 delegation of cpu, memory and pids).
 **Raw evidence:** [g1-drills-steamdeck-2026-12-14.txt](../../evidence/g1/g1-drills-steamdeck-2026-12-14.txt), produced by [`scripts/g1-drills/run-drills.sh`](../../scripts/g1-drills/run-drills.sh).
@@ -194,7 +194,7 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
 - **IPv6:** the host has no IPv6 route.
 - **Alternate network namespaces:** creating a nested userns or netns was allowed in the baselines; any egress from one was not tested.
 - **Seccomp filters on agent CLIs and databases:** the third follow-up ran Node.js (including its io_uring path), npm offline, Go vet/build/test, git and ripgrep under every filter. No agent CLI, database or networked package install was tried, and nothing ran longer than about 25 seconds.
-- **A call-by-call review of the allow list:** now drafted in [the review](g1-seccomp-allowlist-review.md) and drilled in the fourth follow-up. Owner sign-off on its flagged items is still pending.
+- **A call-by-call review of the allow list:** now drafted in [the review](g1-seccomp-allowlist-review.md) and drilled in the fourth follow-up. The owner signed off on its flagged items on 2026-12-14.
 - **Gateway exit and Local Core survival:** there is no Gateway yet.
 - **Host restart recovery.**
 - **Secret broker scoping:** there is no broker yet.
@@ -226,7 +226,7 @@ Mean wall time to launch `/usr/bin/true`, 5 runs each:
 - **io_uring:** blocked.
 - **Filter:** the allow list is the starting filter, reviewed call by call. The owner signs off on the flagged items.
 
-These choices are recorded in [ADR-0028](../../decisions/proposed/ADR-0028-bubblewrap-sandbox-backend.md), which is **Proposed**. They do not bind until it is accepted. The recommendation below is kept as written before the decision.
+These choices are recorded in [ADR-0028](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md), which the owner **accepted** on 2026-12-14 together with every sign-off item in the allow-list review. ADR-0023 is superseded. The recommendation below is kept as written before the decision.
 
 ## Recommendation (for owner decision; not a selection)
 
@@ -253,13 +253,13 @@ Proposed follow-ups, each needing owner approval:
 1. ~~a bwrap seccomp-filter drill~~ — done, see below;
 2. ~~a `/proc/sysrq-trigger` masking drill~~ — done, see below;
 3. ~~a Podman userns-restriction drill~~ — done: `--sysctl` is rejected, a custom seccomp JSON profile works;
-4. ~~an allow-list version of the filter, and io_uring drills~~ — done, see below; io_uring is blocked (owner decision), and the allow-list review is drafted and drilled (fourth follow-up), with owner sign-off pending;
+4. ~~an allow-list version of the filter, and io_uring drills~~ — done, see below; io_uring is blocked (owner decision), and the allow-list review is drafted and drilled (fourth follow-up), and signed off by the owner;
 5. ~~real workloads under the filters~~ — done, see the third follow-up below; agent CLIs and databases remain;
 6. FreeCAD and VS Code installs and tests;
 7. Gateway and restart drills once those components exist;
-8. ~~a new ADR recording the backend choice~~ — drafted as ADR-0028 (Proposed);
-9. agent CLI and database runs under the trimmed filter;
-10. launcher regression drills for each ADR-0028 launcher duty, including the RLIMIT pins (not yet drilled).
+8. ~~a new ADR recording the backend choice~~ — ADR-0028, accepted 2026-12-14;
+9. agent CLI and database runs under the trimmed filter — SQLite done in the fifth follow-up; agent CLIs remain;
+10. launcher regression drills for each ADR-0028 launcher duty — RLIMIT pins done in the fifth follow-up; the other duties remain.
 
 ## Follow-up drills: seccomp filter, sysrq mask, nested userns
 
@@ -381,3 +381,30 @@ Findings:
 - **The base allow list never blocked TIOCSTI.** The EIO comes from the host's `legacy_tiocsti=0`.
 - **seccomp compares 64-bit arguments, but the kernel truncates int arguments to 32 bits.** Podman's default netlink rule (`protocol != NETLINK_AUDIT`) can be bypassed by setting high bits. The call reached the kernel under the base allow list and failed only because this kernel lacks audit. The trimmed filter masks to 32 bits. The ioctl rule does the same, and the high-bit TIOCSTI probe confirms it.
 - None of the trims, the ioctl rule or the socket restriction affected any workload.
+
+## Fifth follow-up drill: RLIMIT pins and SQLite (after ADR-0028 acceptance)
+
+Run on 2026-12-14 with the accepted configuration: bwrap hardened, the trimmed allow list, and a transient systemd user scope. The pins were set with `prlimit` just before bwrap, as the launcher would set them before exec. The MEMLOCK value of 64 KiB is a drill candidate, not a product decision. Evidence: [evidence/g1/g1-followup5-rlimit-pins-sqlite-steamdeck-2026-12-14.txt](../../evidence/g1/g1-followup5-rlimit-pins-sqlite-steamdeck-2026-12-14.txt). Script: `scripts/g1-drills/run-followups5.sh`.
+
+| Check | Host, unsandboxed | Sandbox, inherited limits | Sandbox with pins |
+| --- | --- | --- | --- |
+| RLIMIT_RTPRIO soft/hard | 0/0 | 0/0 | 0/0 |
+| RLIMIT_NICE soft/hard | 0/28 | 0/28 | 0/0 |
+| RLIMIT_MEMLOCK soft/hard | 8 MiB/8 MiB | 8 MiB/8 MiB | 64 KiB/64 KiB |
+| SCHED_FIFO / SCHED_RR | EPERM | EPERM | EPERM |
+| setpriority -5 | EPERM | EPERM | EPERM |
+| setpriority +5 | allowed | allowed | allowed |
+| raise soft NICE to hard, then lower nice | **reaches nice -8** | **reaches nice -8** | not possible (hard is 0) |
+| raise any hard limit | EPERM | EPERM | EPERM |
+| mlock 16 KiB / 1 MiB | allowed / allowed | allowed / allowed | allowed / **ENOMEM** |
+| mlockall(MCL_CURRENT) | ENOMEM | ENOMEM | ENOMEM |
+| Node (8), npm (4), git + rg (5), Go (5; 12 of 12 packages) | — | — | all ok (~49 s at CPUQuota=200%) |
+| SQLite: WAL, synchronous=FULL, 50 commits, concurrent reader, FTS5, checkpoint, integrity | — | — | pass (the bwrap-only baseline with no filter also passes) |
+
+Findings:
+- **The RLIMIT_NICE pin is needed on this host.** The desktop session hands out a NICE hard limit of 28. Without the pin, a sandboxed process with every other hardening step and the filter can raise its own soft limit and run at nice -8, ahead of the desktop and the Local Core. With the pin it cannot go below nice 0. The pin must set the hard limit as well as the soft limit, because setting only the soft limit leaves this gap open.
+- **RLIMIT_RTPRIO is already 0/0 on this host**, so real-time scheduling was refused with or without the pin. The pin guards against hosts or sessions that hand out a non-zero limit.
+- **The MEMLOCK pin works and affected no workload.** Node, npm, Go, git, ripgrep and SQLite passed with 64 KiB. The product value still needs choosing.
+- **SQLite runs unchanged under the trimmed filter**: WAL, FULL sync, a concurrent reader process, FTS5, checkpoint, integrity check and reopen all passed with zero reader errors. This is a smoke test, not the ADR-0020 durability or crash test.
+- Workload wall time was about 49 s, against about 24 s in follow-up 4. This run capped the scope at two CPUs, and follow-up 4 had no scope.
+
