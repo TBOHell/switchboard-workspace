@@ -38,4 +38,8 @@ r go_build sh -c 'cd repo && go build ./...'
 if (cd repo && go test -count=1 ./... >/tmp/gotest.out 2>&1); then echo "${P}_go_test=ok"; else echo "${P}_go_test=fail:$?"; fi
 echo "${P}_go_test_pkgs_ok=$(grep -c '^ok' /tmp/gotest.out)"
 echo "${P}_go_test_pkgs_fail=$(grep -c '^FAIL' /tmp/gotest.out)"
+# Name the failing packages (module-relative, no host paths) and send the
+# failure details to stderr, which the runners keep in a local raw log.
+echo "${P}_go_test_failed_pkgs=$(sed -n 's/^FAIL[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*/\1/p' /tmp/gotest.out | tr '\n' ' ' | sed 's/ $//')"
+grep -E '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:' /tmp/gotest.out >&2
 r go_test_race_off_parallel sh -c 'cd repo && go test -count=1 -p 4 -cpu 1,4 ./...'

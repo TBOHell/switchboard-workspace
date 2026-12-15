@@ -125,20 +125,20 @@ Defaulting:
 - Agent CLIs, databases and GUI apps have not yet been run under the trimmed list. Each needs its own run before it is supported.
 - The libseccomp version the product will ship or link against. The silent-drop behaviour must be checked again there, and the build-time guard should be kept.
 
-## Policy provenance (open before production)
+## Policy provenance
 
-The builder derives the filter from the host's Podman default profile (`/usr/share/containers/seccomp.json`) and the host's libseccomp. On the drill host on 2026-12-15 (libseccomp 2.6.0) the source profile's SHA-256 was `9b755202516aee4b45d9d411ab800c20fe4f7af97166a93b7f07d5b16c1a4ecd`. `seccomp_allowlist.py --expect-source-sha256=HEX` refuses to build if the source differs. Building twice from the same source produced byte-identical BPF.
+The policy is owned in the repository (owner decision 2026-12-15, "go with b"):
+- `policy/seccomp/agent-x86_64.json` is the source. It lists every allowed call by group, every refused call with its errno and reason, the argument rules, and a `never_allow` list that the compiler refuses to allow. It credits the Podman containers-common default profile (Apache-2.0), from which the allow list was first derived before this review.
+- `scripts/seccomp/build_policy.py` compiles it to BPF and libseccomp JSON. It refuses unknown names, duplicates, plain and conditional rules for the same call, refusals without a reason, and any `never_allow` call that is allowed. It checks every complement mask it generates.
+- `policy/seccomp/agent-x86_64.digests` pins the expected outputs. `scripts/seccomp/check_policy.sh` compiles, compares the digests and runs `scripts/seccomp/test_policy.py`, which loads the filter and checks allowed, ENOSYS, EPERM and EAFNOSUPPORT outcomes, the 64-bit (high bits set) forms, and SIGSYS for an x32 call.
 
-Reference digests for the `--trim` build from that source with libseccomp 2.6.0 (x86_64), recorded 2026-12-15. Two builds matched byte for byte:
+On the drill host with libseccomp 2.6.0 (x86_64), the compiled output is byte-identical to the `seccomp_allowlist.py --trim` build used in the drills:
 - BPF (4656 bytes): `235e195c122558f26a492689c598a8eea315980860a211ad8ec98bf7bf44bd1d`
 - JSON: `1b2b08423d5bfbf27151c0dc4091c7040478505e63f933f5a4ba368ed7ddb3e7`
 
-These describe one host and one libseccomp version. A different digest after a SteamOS update means the filter changed and needs review; it is not proof that the filter is wrong. `scripts/g1-drills/post-update-check.sh` rebuilds the filter and compares all three digests; any difference makes its result REVIEW.
+The JSON does not depend on libseccomp. The BPF bytes can differ on another libseccomp version, so a BPF difference there is reported, not failed; the behavioural test still has to pass. The Podman profile the drills read had SHA-256 `9b755202516aee4b45d9d411ab800c20fe4f7af97166a93b7f07d5b16c1a4ecd`. `build_policy.py --compare-podman=PROFILE` lists calls Podman allows that the policy has not reviewed; `scripts/g1-drills/post-update-check.sh` prints that comparison as information only.
 
-Still open before production; the drills do not settle these:
-- pin or own the source policy in the repository instead of reading it from the host;
-- make generation reproducible across hosts, not only repeatable on one host;
-- add behavioural tests in CI that load the generated filter and check allowed, ENOSYS, EPERM and EAFNOSUPPORT outcomes.
+Closed by this change: pinning the source policy, reproducible generation across hosts (the JSON), and behavioural tests in CI. Still open: the libseccomp version the product links against, and porting the compiler's guards into the Go launcher.
 
 ## Owner sign-off
 

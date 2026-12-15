@@ -24,7 +24,7 @@ The drills also showed that Node.js opens an io_uring ring by default on this ho
 
 1. **Backend.** Managed sessions run under Bubblewrap inside a transient systemd user scope. The Sandbox Manager interface stays backend-neutral, so another backend can be added later through a new ADR.
 2. **io_uring is blocked.** `io_uring_setup`, `io_uring_enter` and `io_uring_register` return ENOSYS. Runtimes fall back to their thread pools.
-3. **Seccomp filter.** The starting filter is the reviewed allow list (`seccomp_allowlist.py --trim`):
+3. **Seccomp filter.** The starting filter is the reviewed allow list. Since 2026-12-15 it is kept in the repository as `policy/seccomp/agent-x86_64.json` and compiled by `scripts/seccomp/build_policy.py`; the compiled output is byte-identical to the drill build (`seccomp_allowlist.py --trim`). Its rules:
    - default ENOSYS; foreign ABIs are killed;
    - 283 plain allows;
    - `clone` without `CLONE_NEWUSER`; `clone3` gets ENOSYS;
@@ -45,6 +45,8 @@ The drills also showed that Node.js opens an io_uring ring by default on this ho
    - it must refuse to mix unconditional and conditional rules for the same call (libseccomp silently drops the conditional rule);
    - it must compare int-typed arguments on their low 32 bits;
    - both behaviours must be covered by tests that check the resulting filter's behaviour, not only the libseccomp return codes.
+
+   `scripts/seccomp/build_policy.py` follows these rules and `scripts/seccomp/test_policy.py` checks the compiled filter's outcomes in CI. The Go launcher's own builder or loader must do the same when it is written.
 6. **Network.** Managed sessions use full network denial (loopback only) until the Gateway is designed and drilled.
 7. **Native apps** such as Flatpak are shown as *Partly enforced* at best. This ADR does not cover them. Owner decision 2026-12-15: Flatpak GUI apps stay outside the agent sandbox and are labelled *Partly enforced*; the launcher does not wrap `flatpak run`. The eighth follow-up mitigations are recorded for a later decision if agents need to drive GUI apps.
 
@@ -90,4 +92,6 @@ On 2026-12-15, after the eighth follow-up, the owner approved keeping Flatpak GU
 
 Also on 2026-12-15 the owner set the RLIMIT_MEMLOCK value to 64 KiB, soft and hard ("Go with 64 KiB"). This is the value the fifth to seventh follow-ups tested; no tested workload needed more. A tool that needs more gets a clear mlock error, and raising the limit for it needs an owner decision.
 
-Acceptance records the decision only. The launcher, the filter builder and the regression drills are not implemented yet.
+Also on 2026-12-15 the owner chose to own the seccomp policy in the repository ("go with b"). The policy is a readable file, `policy/seccomp/agent-x86_64.json`, with a credit note for the Podman containers-common default profile (Apache-2.0) it was first derived from. Podman's host profile is no longer an input; it is compared for information only. Policy changes need a review entry and owner approval.
+
+Acceptance records the decision only. The Go launcher and its regression tests are not implemented yet. The policy file, its compiler and a CI test of the compiled filter exist; they check the filter on its own, not the sandbox around it.

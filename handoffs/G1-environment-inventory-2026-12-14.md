@@ -364,6 +364,27 @@ Verification on this host: `go build ./...`, `go vet ./...`, `gofmt -l .` (clean
 - `post-update-check.sh` now rebuilds the filter and compares all three digests before it re-runs the drills. Any difference makes the result REVIEW. Negative control: a wrong reference BPF digest gave `policy_bpf_digest=DIFF` and exit 1.
 - CI `go` job: added `go test -race ./...`. It can't run on this host (no C compiler, and installing one is not approved), so its first result will come from CI.
 
-**Still open for finding 6, before production:** pinning or owning the source policy in the repository (this is an architecture decision for the owner), generation that is reproducible across hosts, and behavioural filter tests in CI.
+**Still open for finding 6, before production:** pinning or owning the source policy in the repository (this is an architecture decision for the owner), generation that is reproducible across hosts, and behavioural filter tests in CI. *(Superseded by the next section: the owner chose to own the policy.)*
 
 **Resume point:** unchanged. Candidate next work still needs owner say-so: host restart recovery (reboot), credentialed runs (Gateway design), FreeCAD and VS Code (installs), and pinning the seccomp source policy in the repository.
+
+## Post-handoff update — seccomp policy owned in the repository (2026-12-15)
+
+**Owner decision in conversation ("go with b"):** the seccomp policy becomes a readable file owned in this repository, with a credit note for Podman's Apache-2.0 profile (no licence file added). The builder becomes a compiler from that file. Podman's host profile is kept as a comparison reference only. Policy changes need review and owner approval. Recorded in ADR-0028 and in `docs/implementation/g1-seccomp-allowlist-review.md` ("Policy provenance").
+
+**Done**
+- `policy/seccomp/agent-x86_64.json`: 283 allowed calls (grouped), 24 refused with EPERM and a reason each, argument rules for `clone`, `ioctl` and `socket`, 22 never-allow names, default ENOSYS.
+- `scripts/seccomp/build_policy.py` compiles it (strict input checks; `--compare-podman` prints reference-only differences). Its BPF and JSON output are byte-identical to the approved drill build (`seccomp_allowlist.py --trim`), which is kept only to reproduce the drill evidence.
+- `scripts/seccomp/test_policy.py`: behavioural test that loads the filter and checks 29 cases (blocked namespaces, io_uring, clone3, TIOCSTI/TIOCLINUX and high-bit variants, socket families, x32 SIGSYS, plus allowed calls behaving as without the filter). A mutation that allows `unshare` makes it fail.
+- `policy/seccomp/agent-x86_64.digests` and `scripts/seccomp/check_policy.sh`: the JSON digest must always match; the BPF digest must match when libseccomp 2.6.0 is in use and is reported as unpinned otherwise. New CI job `seccomp-policy` runs the check on ubuntu-latest, read-only.
+- `post-update-check.sh` now runs `check_policy.sh` and reports the Podman profile digest as information only.
+- `post_update_compare.py`: the number of passing Go test packages is information only, because the cmd/sb tests added in `b67ea5d` raised it from 12 to 13 after the evidence was recorded (checked at `a5fec89`). All modes in a run must still pass the same number, otherwise it is a DIFF.
+- `workloads.sh` now prints `*_go_test_failed_pkgs` (module-relative package names) and sends the failure lines to the local raw log. The compare script treats an empty value as matching older evidence that lacks the key.
+
+**Finding — one unexplained trim-mode Go test failure.** One full `post-update-check.sh` run returned REVIEW: under the trimmed filter, 12 of 13 Go test packages passed while the other modes passed 13. So one package failed; `pkgs_fail=3` counts `FAIL` lines, and a failing package prints more than one. The raw logs were in a temporary directory and are gone, so the failing tests are unknown. Afterwards it did not reproduce: 3 direct `go test` runs under bwrap with the compiled filter, 6 host runs, and 3 complete fourth follow-up runs (all modes 13/13, 0 diffs against the evidence). A missing syscall would fail every time, so a timing or load flake is more likely, but this is not proven. Next time the evidence will name the packages.
+
+**Still open before production:** the libseccomp version the product will ship with, and porting the guards and tests to the Go launcher (not implemented). The policy tests cover the filter only, not the sandbox.
+
+Verification on this host: `gofmt -l .` clean, `go vet ./...` and `go test ./...` pass, `bash -n` on the changed scripts, the workflow YAML parses, `check_policy.sh --compare-podman` passes with matching digests, and the diff contains no host names, home paths, IPs or credentials. `go test -race` and the new CI job have not run here yet.
+
+**Resume point:** run `scripts/g1-drills/post-update-check.sh` after every SteamOS update. If the trim-mode Go test failure comes back, read `*_go_test_failed_pkgs` and the raw log before deciding whether it is the filter. Candidate next work still needs owner say-so: host restart recovery (reboot), credentialed runs (Gateway design), FreeCAD and VS Code (installs), and the Go launcher. PR #5 stays unmerged until the owner separately approves.

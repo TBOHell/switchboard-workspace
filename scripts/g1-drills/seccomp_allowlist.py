@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Build a G1 candidate allow-list seccomp policy for both backends.
 
+Superseded for production on 2026-12-15 by policy/seccomp/agent-x86_64.json
+and scripts/seccomp/build_policy.py, which produce byte-identical output. Kept
+so the G1 drill evidence can be reproduced; do not change the policy here.
+
 Usage: seccomp_allowlist.py PODMAN_DEFAULT_JSON OUT_BPF OUT_JSON [--trim]
                             [--expect-source-sha256=HEX]
 
