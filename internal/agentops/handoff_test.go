@@ -111,3 +111,29 @@ func TestDecodeHandoffRequiresSchemaFieldsAndArrayTypes(t *testing.T) {
 		t.Fatal("expected null evidence array to be rejected")
 	}
 }
+
+
+func TestHandoffDigestCanonicalizesEquivalentTimestampOffsets(t *testing.T) {
+	h := validHandoffFixture()
+	first, err := h.Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	zone := time.FixedZone("test-offset", 5*60*60)
+	h.CreatedAt = h.CreatedAt.In(zone)
+	fetchTime := time.Date(2026, 12, 14, 12, 30, 0, 0, time.UTC)
+	h.RepositoryState[0].FetchTime = &fetchTime
+	second, err := h.Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fetchTimeInOffset := fetchTime.In(zone)
+	h.RepositoryState[0].FetchTime = &fetchTimeInOffset
+	third, err := h.Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != second || first != third {
+		t.Fatalf("equivalent instants must produce canonical digests: %s %s %s", first, second, third)
+	}
+}
