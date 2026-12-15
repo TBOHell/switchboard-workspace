@@ -19,12 +19,18 @@ type Mount struct {
 
 // Spec is everything the caller chooses about one sandboxed command. Nothing
 // is inherited: the environment is exactly Env, the filesystem is the fixed
-// read-only system view plus Mounts, and there is no network but loopback.
+// read-only system view plus Mounts, and there is no network but loopback
+// unless Network is set.
 type Spec struct {
 	Command []string          // Command[0] must be an absolute path inside the sandbox
 	Env     map[string]string // the complete environment
 	Mounts  []Mount
 	WorkDir string // absolute path inside the sandbox
+
+	// Network shares the host network namespace (--share-net). It is off
+	// by default. Nothing mediates the shared network: no Gateway, no
+	// allowlist, and no /etc, so host DNS and certificate files are absent.
+	Network bool
 
 	// SeccompFD is the descriptor number bwrap reads the filter from. The
 	// launcher must pass exactly this descriptor and close every other
@@ -39,7 +45,8 @@ type Spec struct {
 }
 
 // fixedArgs are the ADR-0028 namespace, privilege and session flags. They are
-// not configurable. --share-net is never emitted, so only loopback exists.
+// not configurable. --share-net is emitted only for Spec.Network, directly
+// after --unshare-all (bwrap applies the flags in order).
 var fixedArgs = []string{
 	"--unshare-all",
 	"--unshare-user",
@@ -105,7 +112,11 @@ func Args(spec Spec) ([]string, error) {
 	if err := validate(spec); err != nil {
 		return nil, err
 	}
-	args := append([]string{}, fixedArgs...)
+	args := append([]string{}, fixedArgs[0])
+	if spec.Network {
+		args = append(args, "--share-net")
+	}
+	args = append(args, fixedArgs[1:]...)
 	names := make([]string, 0, len(spec.Env))
 	for k := range spec.Env {
 		names = append(names, k)

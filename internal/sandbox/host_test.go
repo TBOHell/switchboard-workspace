@@ -123,6 +123,19 @@ func probeMain(mode string) int {
 		return 0
 	case "noop":
 		return 0
+	case "write":
+		// Tries to create a file in the working directory (/work).
+		err := os.WriteFile("sb-probe-wrote", []byte("x"), 0o644)
+		var e syscall.Errno
+		switch {
+		case err == nil:
+			fmt.Println("write=ok")
+		case errors.As(err, &e):
+			fmt.Println("write=" + errnoName(e))
+		default:
+			fmt.Println("write=error")
+		}
+		return 0
 	}
 	return 2
 }
@@ -182,6 +195,10 @@ func errnoName(e syscall.Errno) string {
 		return "ENOSPC"
 	case syscall.ENOENT:
 		return "ENOENT"
+	case syscall.EROFS:
+		return "EROFS"
+	case syscall.EACCES:
+		return "EACCES"
 	}
 	return "errno" + strconv.Itoa(int(e))
 }
