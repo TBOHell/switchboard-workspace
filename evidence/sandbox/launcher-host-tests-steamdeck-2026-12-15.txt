@@ -1,0 +1,85 @@
+# Sandbox launcher slice 2 — host tests of internal/sandbox (Launcher.Run), each launcher duty with a negative control
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v -run TestHost ./internal/sandbox/
+#   (also passed 3 times in a row with -count=3; afterwards no sb-sandbox-* units and no probe processes remained)
+# chain under test: systemd-run --user --scope (MemoryMax, MemorySwapMax=0, TasksMax, CPUQuota, RuntimeMaxSec)
+#   -> prlimit --rtprio=0:0 --nice=0:0 --memlock=65536:65536 -> env -i -> bwrap (Args(Spec), --seccomp 3 from a sealed memfd)
+#   the launcher marks every inherited fd > 2 close-on-exec before starting the chain
+# probe: the test binary itself, bind-mounted read-only at /sb/probe; it reports from inside the sandbox
+# each neg_* run removes exactly one duty (or adds --share-net / a host bind) through test-only run options
+# privacy: values are fd kinds, env names, errno names and booleans only; no host paths, hostnames or IPs
+# full_env_exact: the spec's 4 variables plus PWD=/tmp, which bwrap sets after --chdir
+# cap-drop ALL has no negative control: removing it shows no difference for an unprivileged bwrap (sixth follow-up)
+# no_disable_userns keeps the filter, so CLONE_NEWUSER is still EPERM (defence in depth);
+#   no_seccomp_keeps_disable_userns shows --disable-userns alone gives ENOSPC; removing both gives ok
+## tool versions
+bwrap=0.12.0 systemd=261 go=go1.27.5
+## results
+full_fds_std_only=true value=[0=file 1=pipe 2=pipe]
+full_rlimit_rtprio=true value=0:0
+full_rlimit_nice=true value=0:0
+full_rlimit_memlock=true value=65536:65536
+full_new_session=true value=1
+full_env_exact=true value=5
+full_sysrq_masked=true value=true
+full_cap_eff_zero=true value=0000000000000000
+full_io_uring_blocked=true value=ENOSYS
+full_newuser_blocked=true value=EPERM
+full_loopback_only=true value=[lo]
+full_home_absent=true value=ENOENT
+full_runtime_absent=true value=ENOENT
+PASS TestHostFullLaunchHoldsEveryDuty
+neg_no_fd_sweep_expected=true value=[0=file 1=pipe 2=pipe 5=pipe 6=pipe]
+neg_no_seccomp_expected=true value=EFAULT
+neg_no_disable_userns_expected=true value=EPERM
+neg_no_disable_userns_no_seccomp_expected=true value=ok
+neg_no_seccomp_keeps_disable_userns_expected=true value=ENOSPC
+neg_no_sysrq_mask_expected=true value=false
+neg_no_new_session_expected=true value=0
+neg_no_clearenv_no_env_i_expected=true value=[DBUS_SESSION_BUS_ADDRESS INVOCATION_ID PATH PWD SB_PROBE_HOME SB_PROBE_RUNTIME SB_SANDBOX_PROBE XDG_RUNTIME_DIR]
+neg_no_clearenv_only_expected=true value=[PATH PWD SB_PROBE_HOME SB_PROBE_RUNTIME SB_SANDBOX_PROBE]
+neg_no_env_i_only_expected=true value=[PATH PWD SB_PROBE_HOME SB_PROBE_RUNTIME SB_SANDBOX_PROBE]
+neg_no_pins_expected=true value=map[memlock:8388608:8388608 nice:0:28 rtprio:0:0]
+neg_share_net_expected=true value=3
+neg_home_bound_expected=true value=present
+neg_runtime_bound_expected=true value=present
+PASS TestHostNegativeControls
+PASS TestHostNegativeControls/no_fd_sweep
+PASS TestHostNegativeControls/no_seccomp
+PASS TestHostNegativeControls/no_disable_userns
+PASS TestHostNegativeControls/no_disable_userns_no_seccomp
+PASS TestHostNegativeControls/no_seccomp_keeps_disable_userns
+PASS TestHostNegativeControls/no_sysrq_mask
+PASS TestHostNegativeControls/no_new_session
+PASS TestHostNegativeControls/no_clearenv_no_env_i
+PASS TestHostNegativeControls/no_clearenv_only
+PASS TestHostNegativeControls/no_env_i_only
+PASS TestHostNegativeControls/no_pins
+PASS TestHostNegativeControls/share_net
+PASS TestHostNegativeControls/home_bound
+PASS TestHostNegativeControls/runtime_bound
+full_survivors=0
+neg_no_die_with_parent_survivors=2
+PASS TestHostDieWithParent
+PASS TestHostDieWithParent/full
+PASS TestHostDieWithParent/neg_no_die_with_parent
+full_in_unit_scope=true
+full_memory_max=true
+full_swap_max=true
+full_pids_max=true
+full_cpu_max=true
+neg_no_scope_in_unit_scope=false
+neg_no_scope_memory_max=false
+neg_no_scope_swap_max=false
+neg_no_scope_pids_max=false
+neg_no_scope_cpu_max=false
+PASS TestHostScopeLimits
+PASS TestHostScopeLimits/full
+PASS TestHostScopeLimits/neg_no_scope
+timeout_unit_result=timeout took_s=2.1 load_after=not-found
+PASS TestHostRuntimeMaxEndsScope
+oom_unit_result=oom-kill exit=137 signal=0 load_after=not-found
+PASS TestHostMemoryMaxEndsScope
+cancel_survivors=0
+PASS TestHostCancelEndsSandbox
+package_ok

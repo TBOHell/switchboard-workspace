@@ -1,0 +1,253 @@
+package sandbox
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// Mount is one explicit bind mount into the sandbox.
+type Mount struct {
+	Source   string // absolute host path
+	Dest     string // absolute path inside the sandbox
+	ReadOnly bool
+}
+
+// Spec is everything the caller chooses about one sandboxed command. Nothing
+// is inherited: the environment is exactly Env, the filesystem is the fixed
+// read-only system view plus Mounts, and there is no network but loopback.
+type Spec struct {
+	Command []string          // Command[0] must be an absolute path inside the sandbox
+	Env     map[string]string // the complete environment
+	Mounts  []Mount
+	WorkDir string // absolute path inside the sandbox
+
+	// SeccompFD is the descriptor number bwrap reads the filter from. The
+	// launcher must pass exactly this descriptor and close every other
+	// inherited one except stdin, stdout and stderr.
+	SeccompFD int
+
+	// Host paths that must never be mounted, nor any path that contains
+	// them: the user's home directory and the user runtime directory (where
+	// the session bus, Wayland, PipeWire and agent sockets live).
+	HostHome       string
+	HostRuntimeDir string
+}
+
+// fixedArgs are the ADR-0028 namespace, privilege and session flags. They are
+// not configurable. --share-net is never emitted, so only loopback exists.
+var fixedArgs = []string{
+	"--unshare-all",
+	"--unshare-user",
+	"--disable-userns",
+	"--assert-userns-disabled",
+	"--die-with-parent",
+	"--new-session",
+	"--clearenv",
+	"--cap-drop", "ALL",
+}
+
+// systemArgs give a read-only /usr with the usual merged-/usr symlinks, a
+// fresh /proc and /dev, a private /tmp, and mask /proc/sysrq-trigger.
+var systemArgs = []string{
+	"--ro-bind", "/usr", "/usr",
+	"--symlink", "usr/bin", "/bin",
+	"--symlink", "usr/bin", "/sbin",
+	"--symlink", "usr/lib", "/lib",
+	"--symlink", "usr/lib64", "/lib64",
+	"--proc", "/proc",
+	"--dev", "/dev",
+	"--ro-bind", "/dev/null", "/proc/sysrq-trigger",
+	"--tmpfs", "/tmp",
+}
+
+// reservedDests may not be mount destinations, nor may anything below them,
+// because a mount there would replace part of the fixed system view.
+var reservedDests = []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/proc", "/dev"}
+
+// deniedHostSources may not be mount sources, nor anything below them.
+var deniedHostSources = []string{"/proc", "/sys", "/dev", "/run", "/var/run", "/boot"}
+
+// deniedEnv names reach host services or change how programs load code.
+var deniedEnv = map[string]bool{
+	"SSH_AUTH_SOCK":            true,
+	"GPG_AGENT_INFO":           true,
+	"DBUS_SESSION_BUS_ADDRESS": true,
+	"DBUS_SYSTEM_BUS_ADDRESS":  true,
+	"WAYLAND_DISPLAY":          true,
+	"DISPLAY":                  true,
+	"XAUTHORITY":               true,
+	"XDG_RUNTIME_DIR":          true,
+	"PULSE_SERVER":             true,
+	"PIPEWIRE_REMOTE":          true,
+	"SYSTEMD_EXEC_PID":         true,
+	"NOTIFY_SOCKET":            true,
+	"LISTEN_FDS":               true,
+	"LISTEN_PID":               true,
+}
+
+var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// Args returns the bwrap argument list (without the bwrap path itself) for
+// spec, or an error if any part of spec is unsafe or malformed. Validation
+// refuses; it never drops or rewrites a requested item.
+//
+// The path checks are lexical. bwrap follows symlinks in mount sources, so
+// the caller must pass sources that are already fully resolved (for example
+// with filepath.EvalSymlinks) or a link inside a workspace could reach a
+// refused path. Launcher.Run resolves every mount source, the host home and
+// the runtime directory, then runs Args again on the resolved spec.
+func Args(spec Spec) ([]string, error) {
+	if err := validate(spec); err != nil {
+		return nil, err
+	}
+	args := append([]string{}, fixedArgs...)
+	names := make([]string, 0, len(spec.Env))
+	for k := range spec.Env {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, k := range names {
+		args = append(args, "--setenv", k, spec.Env[k])
+	}
+	args = append(args, systemArgs...)
+	for _, m := range spec.Mounts {
+		flag := "--bind"
+		if m.ReadOnly {
+			flag = "--ro-bind"
+		}
+		args = append(args, flag, m.Source, m.Dest)
+	}
+	args = append(args,
+		"--seccomp", strconv.Itoa(spec.SeccompFD),
+		"--chdir", spec.WorkDir,
+		"--")
+	return append(args, spec.Command...), nil
+}
+
+func validate(spec Spec) error {
+	if len(spec.Command) == 0 {
+		return errors.New("no command")
+	}
+	for _, a := range spec.Command {
+		if strings.ContainsRune(a, 0) {
+			return errors.New("command argument contains NUL")
+		}
+	}
+	if err := cleanAbs("command path", spec.Command[0]); err != nil {
+		return err
+	}
+	if err := cleanAbs("work directory", spec.WorkDir); err != nil {
+		return err
+	}
+	if spec.SeccompFD < 3 {
+		return fmt.Errorf("seccomp descriptor %d would collide with standard streams", spec.SeccompFD)
+	}
+	if err := cleanAbs("host home", spec.HostHome); err != nil {
+		return err
+	}
+	if spec.HostHome == "/" {
+		return errors.New("host home is /")
+	}
+	if err := cleanAbs("host runtime directory", spec.HostRuntimeDir); err != nil {
+		return err
+	}
+	if spec.HostRuntimeDir == "/" {
+		return errors.New("host runtime directory is /")
+	}
+	for k, v := range spec.Env {
+		if !envName.MatchString(k) {
+			return fmt.Errorf("environment name %q is not valid", k)
+		}
+		if deniedEnv[k] || strings.HasPrefix(k, "LD_") {
+			return fmt.Errorf("environment variable %s is not allowed in the sandbox", k)
+		}
+		if strings.ContainsRune(v, 0) {
+			return fmt.Errorf("environment variable %s contains NUL", k)
+		}
+	}
+	dests := map[string]bool{}
+	for i, m := range spec.Mounts {
+		if err := cleanAbs(fmt.Sprintf("mount %d source", i), m.Source); err != nil {
+			return err
+		}
+		if err := cleanAbs(fmt.Sprintf("mount %d destination", i), m.Dest); err != nil {
+			return err
+		}
+		if m.Dest == "/" || m.Dest == "/tmp" {
+			return fmt.Errorf("mount %d replaces %s", i, m.Dest)
+		}
+		for _, r := range reservedDests {
+			if within(m.Dest, r) {
+				return fmt.Errorf("mount %d destination %s is inside reserved %s", i, m.Dest, r)
+			}
+		}
+		if dests[m.Dest] {
+			return fmt.Errorf("mount destination %s used twice", m.Dest)
+		}
+		dests[m.Dest] = true
+		if m.Source == "/" {
+			return fmt.Errorf("mount %d source is the host root", i)
+		}
+		for _, d := range deniedHostSources {
+			if within(m.Source, d) {
+				return fmt.Errorf("mount %d source %s is inside %s", i, m.Source, d)
+			}
+		}
+		// A mount of home, the runtime directory, or any directory that
+		// contains them would expose credentials and session sockets.
+		if within(spec.HostHome, m.Source) {
+			return fmt.Errorf("mount %d source contains the home directory", i)
+		}
+		// Hidden top-level entries of home hold keys, tokens and app
+		// configuration (.ssh, .gnupg, .config, .local and the like).
+		if within(m.Source, spec.HostHome) && m.Source != spec.HostHome {
+			first, _, _ := strings.Cut(strings.TrimPrefix(m.Source, spec.HostHome+"/"), "/")
+			if strings.HasPrefix(first, ".") {
+				return fmt.Errorf("mount %d source is inside a hidden home entry", i)
+			}
+		}
+		if within(m.Source, spec.HostRuntimeDir) || within(spec.HostRuntimeDir, m.Source) {
+			return fmt.Errorf("mount %d source overlaps the runtime directory", i)
+		}
+	}
+	if !within(spec.WorkDir, "/tmp") && !mountedAt(spec.Mounts, spec.WorkDir) {
+		return fmt.Errorf("work directory %s is not inside a mount or /tmp", spec.WorkDir)
+	}
+	return nil
+}
+
+// cleanAbs requires an absolute, already-clean path without NUL.
+func cleanAbs(what, p string) error {
+	if p == "" {
+		return fmt.Errorf("%s is empty", what)
+	}
+	if strings.ContainsRune(p, 0) {
+		return fmt.Errorf("%s contains NUL", what)
+	}
+	if !filepath.IsAbs(p) || filepath.Clean(p) != p {
+		return fmt.Errorf("%s %q is not a clean absolute path", what, p)
+	}
+	return nil
+}
+
+// within reports whether p equals dir or is below it. Both must be clean.
+func within(p, dir string) bool {
+	if dir == "/" {
+		return true
+	}
+	return p == dir || strings.HasPrefix(p, dir+"/")
+}
+
+func mountedAt(mounts []Mount, p string) bool {
+	for _, m := range mounts {
+		if within(p, m.Dest) {
+			return true
+		}
+	}
+	return false
+}

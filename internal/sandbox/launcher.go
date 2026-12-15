@@ -1,0 +1,514 @@
+//go:build linux && amd64
+
+package sandbox
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+// seccompFD is the descriptor number the filter has in the launched chain:
+// it is the first and only entry of exec.Cmd.ExtraFiles.
+const seccompFD = 3
+
+// MemlockPin is the RLIMIT_MEMLOCK soft and hard limit (64 KiB, ADR-0028).
+const MemlockPin = 65536
+
+// Linux resource numbers the syscall package does not name.
+const (
+	rlimitMemlock = 8
+	rlimitNice    = 13
+	rlimitRtprio  = 14
+)
+
+// x86_64 memfd_create and its flags and seals (not in package syscall).
+const (
+	sysMemfdCreate   = 319
+	mfdCloexec       = 0x1
+	mfdAllowSealing  = 0x2
+	fAddSeals        = 1033
+	fGetSeals        = 1034
+	sealSeal         = 0x1
+	sealShrink       = 0x2
+	sealGrow         = 0x4
+	sealWrite        = 0x8
+	filterSealsFixed = sealSeal | sealShrink | sealGrow | sealWrite
+)
+
+// Tools are the absolute paths of the host programs in the launch chain.
+type Tools struct {
+	SystemdRun string
+	Systemctl  string
+	Prlimit    string
+	Env        string
+	Bwrap      string
+}
+
+// DefaultTools are the system copies. They are never looked up on PATH.
+var DefaultTools = Tools{
+	SystemdRun: "/usr/bin/systemd-run",
+	Systemctl:  "/usr/bin/systemctl",
+	Prlimit:    "/usr/bin/prlimit",
+	Env:        "/usr/bin/env",
+	Bwrap:      "/usr/bin/bwrap",
+}
+
+func (t Tools) validate() error {
+	for _, p := range []struct{ name, path string }{
+		{"systemd-run", t.SystemdRun}, {"systemctl", t.Systemctl},
+		{"prlimit", t.Prlimit}, {"env", t.Env}, {"bwrap", t.Bwrap},
+	} {
+		if err := cleanAbs(p.name+" path", p.path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Limits are the systemd scope limits for one launch. All are required;
+// there are no defaults. Swap is always disabled (MemorySwapMax=0).
+type Limits struct {
+	MemoryMax       uint64        // bytes
+	TasksMax        uint64        // processes and threads
+	CPUQuotaPercent uint64        // 100 = one CPU
+	RuntimeMax      time.Duration // whole seconds, at least one
+}
+
+func (l Limits) validate() error {
+	switch {
+	case l.MemoryMax == 0:
+		return errors.New("MemoryMax is required")
+	case l.MemoryMax < 1<<20:
+		return errors.New("MemoryMax is below 1 MiB")
+	case l.TasksMax == 0:
+		return errors.New("TasksMax is required")
+	case l.CPUQuotaPercent == 0:
+		return errors.New("CPUQuotaPercent is required")
+	case l.RuntimeMax < time.Second:
+		return errors.New("RuntimeMax must be at least one second")
+	case l.RuntimeMax%time.Second != 0:
+		return errors.New("RuntimeMax must be whole seconds")
+	}
+	return nil
+}
+
+func (l Limits) properties() []string {
+	return []string{
+		"-p", "MemoryMax=" + strconv.FormatUint(l.MemoryMax, 10),
+		"-p", "MemorySwapMax=0",
+		"-p", "TasksMax=" + strconv.FormatUint(l.TasksMax, 10),
+		"-p", "CPUQuota=" + strconv.FormatUint(l.CPUQuotaPercent, 10) + "%",
+		"-p", "RuntimeMaxSec=" + strconv.FormatInt(int64(l.RuntimeMax/time.Second), 10),
+	}
+}
+
+// Launch is one sandboxed command. Spec.SeccompFD is set by the launcher.
+// Nil streams read from or write to /dev/null.
+type Launch struct {
+	Spec   Spec
+	Limits Limits
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+
+// Result describes how the command and its scope ended.
+type Result struct {
+	ExitCode int            // -1 when ended by a signal
+	Signal   syscall.Signal // 0 unless ended by a signal
+	// Unit is the transient scope name; UnitResult is systemd's Result for
+	// it ("success", "timeout", "oom-kill", ...). A scope that ended
+	// cleanly is unloaded at once, which is reported as "success".
+	Unit       string
+	UnitResult string
+}
+
+// Launcher starts commands in the ADR-0028 sandbox.
+type Launcher struct {
+	Tools  Tools
+	Filter *Filter
+}
+
+// NewLauncher loads and checks the embedded agent filter and uses the
+// system tools.
+func NewLauncher() (*Launcher, error) {
+	f, err := LoadAgentFilter()
+	if err != nil {
+		return nil, err
+	}
+	return &Launcher{Tools: DefaultTools, Filter: f}, nil
+}
+
+// Run starts l.Spec in a new systemd user scope, waits for it, and reports
+// the result. The chain is:
+//
+//	systemd-run --user --scope … -- prlimit … -- env -i -- bwrap ARGS
+//
+// Before starting, every inherited descriptor above 2 is marked
+// close-on-exec, so the chain receives only stdin, stdout, stderr and the
+// sealed filter on descriptor 3. Cancelling ctx kills the chain; bwrap's
+// --die-with-parent then ends the sandbox.
+//
+// Run's checks are configuration checks. Enforcement on a given host is
+// shown only by the opt-in host tests.
+func (l *Launcher) Run(ctx context.Context, launch Launch) (Result, error) {
+	return l.run(ctx, launch, runOptions{})
+}
+
+// runOptions remove one launcher duty at a time. They exist only so the
+// host tests can run negative controls; Run never sets them.
+type runOptions struct {
+	skipSweep    bool
+	skipScope    bool
+	skipPins     bool
+	skipEnvClear bool
+	editArgs     func([]string) []string
+	started      func(pid int)
+}
+
+func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Result, error) {
+	if l.Filter == nil {
+		return Result{}, errors.New("no seccomp filter")
+	}
+	if err := l.Tools.validate(); err != nil {
+		return Result{}, err
+	}
+	if err := launch.Limits.validate(); err != nil {
+		return Result{}, err
+	}
+	spec := launch.Spec
+	spec.SeccompFD = seccompFD
+	// Refuse on the paths as given, then again after resolving symlinks,
+	// and launch only with the resolved paths.
+	if _, err := Args(spec); err != nil {
+		return Result{}, err
+	}
+	resolved, err := resolveSpec(spec)
+	if err != nil {
+		return Result{}, err
+	}
+	bargs, err := Args(resolved)
+	if err != nil {
+		return Result{}, fmt.Errorf("after resolving symlinks: %w", err)
+	}
+	if opts.editArgs != nil {
+		bargs = opts.editArgs(bargs)
+	}
+	unit, err := newUnitName()
+	if err != nil {
+		return Result{}, err
+	}
+	filterFile, err := sealedFile("sb-seccomp", l.Filter.Bytes())
+	if err != nil {
+		return Result{}, err
+	}
+	defer filterFile.Close()
+
+	if !opts.skipSweep {
+		if err := sweepDescriptors(); err != nil {
+			return Result{}, err
+		}
+	}
+
+	argv := chainArgs(l.Tools, unit, launch.Limits, bargs, opts)
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = launcherEnv(os.Getenv)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = launch.Stdin, launch.Stdout, launch.Stderr
+	cmd.ExtraFiles = []*os.File{filterFile}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	cmd.WaitDelay = 5 * time.Second
+	if err := cmd.Start(); err != nil {
+		return Result{}, err
+	}
+	filterFile.Close()
+	if opts.started != nil {
+		opts.started(cmd.Process.Pid)
+	}
+	waitErr := cmd.Wait()
+
+	res := Result{ExitCode: -1}
+	if !opts.skipScope {
+		res.Unit = unit
+	}
+	if ps := cmd.ProcessState; ps != nil {
+		if ws, ok := ps.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+			res.Signal = ws.Signal()
+		} else {
+			res.ExitCode = ps.ExitCode()
+		}
+	} else if waitErr != nil {
+		return res, waitErr
+	}
+	if opts.skipScope {
+		return res, nil
+	}
+	ur, err := l.finishUnit(unit)
+	res.UnitResult = ur
+	if err != nil {
+		return res, err
+	}
+	return res, nil
+}
+
+// chainArgs builds the full argv. It is pure so it can be checked exactly.
+func chainArgs(t Tools, unit string, lim Limits, bwrapArgs []string, opts runOptions) []string {
+	var argv []string
+	if !opts.skipScope {
+		argv = append(argv, t.SystemdRun, "--user", "--scope", "--quiet",
+			"--unit="+unit)
+		argv = append(argv, lim.properties()...)
+		argv = append(argv, "--")
+	}
+	if !opts.skipPins {
+		argv = append(argv, t.Prlimit,
+			"--rtprio=0:0", "--nice=0:0",
+			fmt.Sprintf("--memlock=%d:%d", MemlockPin, MemlockPin), "--")
+	}
+	if !opts.skipEnvClear {
+		argv = append(argv, t.Env, "-i", "--")
+	}
+	argv = append(argv, t.Bwrap)
+	return append(argv, bwrapArgs...)
+}
+
+// launcherEnv is the environment for the chain's first program: only what
+// systemd-run needs to reach the user manager. env -i and bwrap --clearenv
+// remove it before the sandboxed command starts.
+func launcherEnv(getenv func(string) string) []string {
+	env := []string{"PATH=/usr/bin:/bin"}
+	for _, k := range []string{"XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
+		if v := getenv(k); v != "" && !strings.ContainsRune(v, 0) {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
+}
+
+var unitNamePattern = regexp.MustCompile(`^sb-sandbox-[0-9a-f]{16}$`)
+
+func newUnitName() (string, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	name := "sb-sandbox-" + hex.EncodeToString(b[:])
+	if !unitNamePattern.MatchString(name) {
+		return "", fmt.Errorf("bad unit name %q", name)
+	}
+	return name, nil
+}
+
+// unitState is the part of `systemctl show` the launcher reads.
+type unitState struct {
+	LoadState   string
+	ActiveState string
+	Result      string
+}
+
+func parseShow(out string) unitState {
+	var s unitState
+	sc := bufio.NewScanner(strings.NewReader(out))
+	for sc.Scan() {
+		k, v, ok := strings.Cut(sc.Text(), "=")
+		if !ok {
+			continue
+		}
+		switch k {
+		case "LoadState":
+			s.LoadState = v
+		case "ActiveState":
+			s.ActiveState = v
+		case "Result":
+			s.Result = v
+		}
+	}
+	return s
+}
+
+// settled reports whether systemd has finished with the scope. A scope
+// that ended cleanly is garbage-collected and reads as not-found.
+func (s unitState) settled() bool {
+	if s.LoadState != "loaded" {
+		return true
+	}
+	return s.ActiveState == "inactive" || s.ActiveState == "failed"
+}
+
+// unitResult maps a settled state to the reported result.
+func (s unitState) unitResult() string {
+	if s.LoadState != "loaded" {
+		return "success"
+	}
+	if s.Result == "" {
+		return "unknown"
+	}
+	return s.Result
+}
+
+// finishUnit waits briefly for the scope to settle, reads its Result, and
+// clears a failed scope so it does not stay loaded.
+func (l *Launcher) finishUnit(unit string) (string, error) {
+	scope := unit + ".scope"
+	var st unitState
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		out, err := l.systemctl("show", "--property=LoadState,ActiveState,Result", "--", scope)
+		if err != nil {
+			return "unknown", fmt.Errorf("reading scope state: %w", err)
+		}
+		st = parseShow(out)
+		if st.settled() || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !st.settled() {
+		return "unknown", fmt.Errorf("scope %s did not settle (ActiveState=%s)", scope, st.ActiveState)
+	}
+	if st.LoadState == "loaded" {
+		if _, err := l.systemctl("reset-failed", "--", scope); err != nil {
+			return st.unitResult(), fmt.Errorf("clearing scope: %w", err)
+		}
+	}
+	return st.unitResult(), nil
+}
+
+func (l *Launcher) systemctl(args ...string) (string, error) {
+	cmd := exec.Command(l.Tools.Systemctl, append([]string{"--user"}, args...)...)
+	cmd.Env = launcherEnv(os.Getenv)
+	out, err := cmd.Output()
+	return string(out), err
+}
+
+// resolveSpec returns spec with the home, runtime directory and mount
+// sources resolved through symlinks. Mount sources must exist. Home and the
+// runtime directory are kept as given when they do not exist.
+func resolveSpec(spec Spec) (Spec, error) {
+	out := spec
+	var err error
+	if out.HostHome, err = resolveOptional(spec.HostHome); err != nil {
+		return Spec{}, fmt.Errorf("resolving host home: %w", err)
+	}
+	if out.HostRuntimeDir, err = resolveOptional(spec.HostRuntimeDir); err != nil {
+		return Spec{}, fmt.Errorf("resolving runtime directory: %w", err)
+	}
+	out.Mounts = make([]Mount, len(spec.Mounts))
+	for i, m := range spec.Mounts {
+		src, err := filepath.EvalSymlinks(m.Source)
+		if err != nil {
+			return Spec{}, fmt.Errorf("mount %d source: %w", i, err)
+		}
+		m.Source = src
+		out.Mounts[i] = m
+	}
+	return out, nil
+}
+
+func resolveOptional(p string) (string, error) {
+	r, err := filepath.EvalSymlinks(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return p, nil
+	}
+	return r, err
+}
+
+// sealedFile returns a read-only memfd holding data, sealed against any
+// change and positioned at offset 0.
+func sealedFile(name string, data []byte) (*os.File, error) {
+	cname, err := syscall.BytePtrFromString(name)
+	if err != nil {
+		return nil, err
+	}
+	fd, _, errno := syscall.Syscall(sysMemfdCreate, uintptr(unsafe.Pointer(cname)), mfdCloexec|mfdAllowSealing, 0)
+	if errno != 0 {
+		return nil, fmt.Errorf("memfd_create: %w", errno)
+	}
+	f := os.NewFile(fd, "memfd:"+name)
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if _, _, errno := syscall.Syscall(syscall.SYS_FCNTL, fd, fAddSeals, filterSealsFixed); errno != 0 {
+		f.Close()
+		return nil, fmt.Errorf("sealing filter: %w", errno)
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// sweepDescriptors marks every open descriptor above 2 close-on-exec, so
+// nothing this process inherited or opened without O_CLOEXEC reaches the
+// chain. Go opens its own descriptors close-on-exec already.
+func sweepDescriptors() error {
+	fds, err := openDescriptors()
+	if err != nil {
+		return err
+	}
+	for _, fd := range fds {
+		if fd <= 2 {
+			continue
+		}
+		flags, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_GETFD, 0)
+		if errno == syscall.EBADF {
+			continue // closed since listing
+		}
+		if errno != 0 {
+			return fmt.Errorf("fcntl(%d, F_GETFD): %w", fd, errno)
+		}
+		if flags&syscall.FD_CLOEXEC != 0 {
+			continue
+		}
+		if _, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_SETFD, flags|syscall.FD_CLOEXEC); errno != 0 && errno != syscall.EBADF {
+			return fmt.Errorf("fcntl(%d, F_SETFD): %w", fd, errno)
+		}
+	}
+	return nil
+}
+
+// openDescriptors lists /proc/self/fd with raw syscalls, so listing does not
+// itself create runtime descriptors. The listing descriptor is excluded.
+func openDescriptors() ([]int, error) {
+	dfd, err := syscall.Open("/proc/self/fd", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, fmt.Errorf("listing descriptors: %w", err)
+	}
+	defer syscall.Close(dfd)
+	var fds []int
+	buf := make([]byte, 4096)
+	for {
+		n, err := syscall.ReadDirent(dfd, buf)
+		if err != nil {
+			return nil, fmt.Errorf("listing descriptors: %w", err)
+		}
+		if n <= 0 {
+			break
+		}
+		var names []string
+		_, _, names = syscall.ParseDirent(buf[:n], -1, names)
+		for _, name := range names {
+			fd, err := strconv.Atoi(name)
+			if err != nil || fd == dfd {
+				continue
+			}
+			fds = append(fds, fd)
+		}
+	}
+	return fds, nil
+}
