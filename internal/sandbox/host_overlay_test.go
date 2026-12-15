@@ -5,11 +5,14 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // overlayHostLayout makes an original holding f ("orig") and gone, and an
@@ -274,4 +277,142 @@ func TestHostSessionFolderOverlay(t *testing.T) {
 		t.Fatalf("sessions folder: %d entries, %v", len(ents), err)
 	}
 	assertOriginal(t, lower)
+}
+
+// diskWatchRun runs the fill probe on a session overlay at /w, writing
+// fillMiB in 16 MiB files, with the disk watcher set to dl (nil for none).
+// onBreach runs inside the watcher's report, while the scope is frozen;
+// the run's context is cancelled after it returns.
+func (h hostFixture) diskWatchRun(t *testing.T, s SessionFolder, lower string, fillMiB int, dl *DiskLimits, onBreach func(Breach)) (Result, string, error) {
+	t.Helper()
+	l := *h.l
+	l.WritableRoots = []string{s.Dir()}
+	spec := h.spec("fill")
+	spec.Env["SB_PROBE_FILL_MIB"] = strconv.Itoa(fillMiB)
+	spec.Overlays = []Overlay{s.Overlay(lower, "/w")}
+	spec.WorkDir = "/w"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var out strings.Builder
+	launch := Launch{Spec: spec, Limits: hostLimits(), Stdout: &out, Stderr: &out}
+	if dl != nil {
+		launch.Disk = &DiskWatch{Session: s, Limits: *dl, OnBreach: func(b Breach) {
+			onBreach(b)
+			cancel()
+		}}
+	}
+	res, err := l.Run(ctx, launch)
+	return res, strings.TrimSpace(out.String()), err
+}
+
+func newHostSession(t *testing.T) SessionFolder {
+	t.Helper()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := filepath.Join(base, "work")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSessionFolder(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := RemoveSessionFolder(s); err != nil {
+			t.Errorf("remove session folder: %v", err)
+		}
+	})
+	return s
+}
+
+func freezerState(h hostFixture, unit string) string {
+	out, _ := h.l.systemctl("show", "--property=FreezerState", "--value", "--", unit+".scope")
+	return strings.TrimSpace(out)
+}
+
+func sbUnits(h hostFixture) int {
+	out, _ := h.l.systemctl("list-units", "--all", "--plain", "--no-legend", "sb-sandbox-*")
+	return len(strings.Fields(out)) / 4
+}
+
+// TestHostDiskWatcherPausesSession writes 512 MiB into a session overlay
+// with a 32 MiB test cap. The watcher must freeze the scope before the
+// writer finishes, and the folder must not grow while frozen. The control
+// run without a watcher writes everything.
+func TestHostDiskWatcherPausesSession(t *testing.T) {
+	h := newHostFixture(t)
+	lower, _, _, _ := overlayHostLayout(t)
+	const fill, capMiB = 512, 32
+	dl := DiskLimits{SessionCap: capMiB << 20, FreeFloor: 0, Interval: 50 * time.Millisecond}
+
+	s := newHostSession(t)
+	var fsType syscall.Statfs_t
+	syscall.Statfs(s.Dir(), &fsType)
+	t.Logf("session folder file system type 0x%x", fsType.Type)
+	var frozen string
+	var grew int64 = -1
+	res, out, err := h.diskWatchRun(t, s, lower, fill, &dl, func(b Breach) {
+		frozen = freezerState(h, b.Unit)
+		a, _ := sessionUsage(s)
+		time.Sleep(500 * time.Millisecond)
+		c, _ := sessionUsage(s)
+		grew = c - a
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := res.DiskBreach
+	if b == nil {
+		t.Fatalf("no breach; probe: %q", out)
+	}
+	t.Logf("breach reason=%s paused=%t used_mib=%d cap_mib=%d overshoot_mib=%d freezer=%s growth_while_frozen=%d unit_result=%s probe=%q",
+		b.Reason, b.Paused, b.Used>>20, capMiB, (b.Used>>20)-capMiB, frozen, grew, res.UnitResult, out)
+	if b.Reason != "session cap" || !b.Paused || frozen != "frozen" || grew != 0 {
+		t.Fatalf("breach %+v, freezer %q, growth while frozen %d", b, frozen, grew)
+	}
+	if strings.Contains(out, "fill=done") {
+		t.Fatalf("writer finished despite the pause: %q", out)
+	}
+	if b.Used >= fill<<20 {
+		t.Fatalf("paused only after %d MiB", b.Used>>20)
+	}
+	if n := sbUnits(h); n != 0 {
+		t.Fatalf("%d sandbox units left after a paused session", n)
+	}
+	assertOriginal(t, lower)
+
+	// Control: the same write with no watcher runs to the end.
+	s2 := newHostSession(t)
+	res, out, err = h.diskWatchRun(t, s2, lower, fill, nil, nil)
+	if err != nil || res.ExitCode != 0 || res.DiskBreach != nil {
+		t.Fatalf("control: %+v %v", res, err)
+	}
+	used, err := sessionUsage(s2)
+	t.Logf("control probe=%q used_mib=%d", out, used>>20)
+	if out != fmt.Sprintf("fill=done mib=%d", fill) || err != nil || used < fill<<20 {
+		t.Fatalf("control: probe %q, used %d, %v", out, used, err)
+	}
+}
+
+// TestHostDiskWatcherRefusesStart sets a free floor above the disk's size:
+// the launcher must refuse before any scope exists.
+func TestHostDiskWatcherRefusesStart(t *testing.T) {
+	h := newHostFixture(t)
+	lower, _, _, _ := overlayHostLayout(t)
+	s := newHostSession(t)
+	before := sbUnits(h)
+	dl := DiskLimits{SessionCap: 1 << 30, FreeFloor: 1 << 62, Interval: time.Second}
+	_, out, err := h.diskWatchRun(t, s, lower, 16, &dl, func(Breach) {})
+	t.Logf("refused=%t floor_reason=%t probe=%q", err != nil, err != nil && strings.Contains(err.Error(), "free floor"), out)
+	if err == nil || !strings.Contains(err.Error(), "free floor") || out != "" {
+		t.Fatalf("start below the floor: %v, probe %q", err, out)
+	}
+	if n := sbUnits(h); n != before {
+		t.Fatalf("units %d -> %d", before, n)
+	}
+	if ents, _ := os.ReadDir(s.Changes()); len(ents) != 0 {
+		t.Fatalf("changes folder has %d entries", len(ents))
+	}
 }

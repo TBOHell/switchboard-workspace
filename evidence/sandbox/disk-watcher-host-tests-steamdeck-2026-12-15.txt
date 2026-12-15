@@ -1,0 +1,41 @@
+# Disk watcher: per-session cap and free-space floor (ADR-0028 overlay decision), Partly enforced
+# host: Steam Deck (x86_64), Desktop Mode, bubblewrap 0.12.0, kernel 7.2, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v ./internal/sandbox/
+#   (whole package, unit and host tests: 314 PASS, 0 FAIL, 0 SKIP; afterwards 0 sb-sandbox-* units remained).
+#   The lines below are the disk-watcher tests from that run.
+# Evidence class: launcher host test (the Go launcher built the bwrap command through Run, in a systemd user scope)
+#   plus unit tests of the watcher on the same host.
+# Label: Partly enforced. The watcher polls; a session can write more between two checks. A hard cap needs a disk
+#   quota, which needs root. The test folders were on tmpfs (statfs type 0x01021994); the real work folder is on
+#   the home file system, which was not tested here.
+# setup: temporary folders only. A private work folder with one session folder; the overlay's lower layer is a
+#   temporary original. The probe writes 16 MiB files into /w until it reaches the requested size.
+
+## TestHostDiskWatcherPausesSession
+# Test limits: cap 32 MiB, free floor 0, interval 50 ms; the probe writes 512 MiB. The watcher froze the scope on
+# the first breach. Inside the breach report the scope's FreezerState was read and the changes folder was measured
+# twice 500 ms apart. The context was then cancelled; the run ended and the launcher stopped the scope.
+# Control: the same 512 MiB write in a new session with no watcher.
+=== RUN   TestHostDiskWatcherPausesSession
+    session folder file system type 0x1021994
+    breach reason=session cap paused=true used_mib=83 cap_mib=32 overshoot_mib=51 freezer=frozen growth_while_frozen=0 unit_result=success probe=""
+    control probe="fill=done mib=512" used_mib=512
+--- PASS: TestHostDiskWatcherPausesSession (1.26s)
+
+## TestHostDiskWatcherRefusesStart
+# Free floor set to 4 EiB (above any disk). The launcher refused before bwrap started: no probe output, no new
+# sandbox unit, the changes folder stayed empty.
+=== RUN   TestHostDiskWatcherRefusesStart
+    refused=true floor_reason=true probe=""
+--- PASS: TestHostDiskWatcherRefusesStart (0.02s)
+
+## Unit tests (same run)
+--- PASS: TestDiskLimitsValidate
+--- PASS: TestCheck
+--- PASS: TestWatchDiskPausesOnceOverCap
+--- PASS: TestWatchDiskRetriesPause
+--- PASS: TestWatchDiskReportsFailedPauseAtEnd
+--- PASS: TestWatchDiskQuiet
+--- PASS: TestCheckFreeSpace
+--- PASS: TestSessionUsage
+--- PASS: TestSessionUsageUnreadableFolders

@@ -126,6 +126,12 @@ type Launch struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
+
+	// Disk, if set, has the disk watcher check a session folder before
+	// the start and every Disk.Limits.Interval while the command runs,
+	// pausing (freezing) the scope on a breach. Partly enforced: see
+	// DiskLimits.
+	Disk *DiskWatch
 }
 
 // Result describes how the command and its scope ended.
@@ -137,6 +143,8 @@ type Result struct {
 	// cleanly is unloaded at once, which is reported as "success".
 	Unit       string
 	UnitResult string
+	// DiskBreach is set when the disk watcher paused the session.
+	DiskBreach *Breach
 }
 
 // Launcher starts commands in the ADR-0028 sandbox.
@@ -246,6 +254,14 @@ type runOptions struct {
 	skipEnvClear bool
 	editArgs     func([]string) []string
 	started      func(pid int)
+	diskMeter    diskMeter
+}
+
+func (o runOptions) meter() diskMeter {
+	if o.diskMeter != nil {
+		return o.diskMeter
+	}
+	return hostMeter{}
 }
 
 func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Result, error) {
@@ -257,6 +273,17 @@ func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Res
 	}
 	if err := launch.Limits.validate(); err != nil {
 		return Result{}, err
+	}
+	if launch.Disk != nil {
+		if opts.skipScope {
+			return Result{}, errors.New("the disk watcher needs the scope")
+		}
+		if err := launch.Disk.Limits.validate(); err != nil {
+			return Result{}, err
+		}
+		if b := check(opts.meter(), launch.Disk.Session, launch.Disk.Limits); b != nil {
+			return Result{}, fmt.Errorf("refusing to start: %s", b)
+		}
 	}
 	spec, mountFiles, err := l.prepare(launch.Spec)
 	if err != nil {
@@ -305,9 +332,40 @@ func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Res
 	if opts.started != nil {
 		opts.started(cmd.Process.Pid)
 	}
+	var watched chan *Breach
+	stopWatch := func() {}
+	if launch.Disk != nil {
+		wctx, cancel := context.WithCancel(context.Background())
+		ticker := time.NewTicker(launch.Disk.Limits.Interval)
+		watched = make(chan *Breach, 1)
+		w := *launch.Disk
+		if report := w.OnBreach; report != nil {
+			w.OnBreach = func(b Breach) { b.Unit = unit; report(b) }
+		}
+		go func() {
+			watched <- watchDisk(wctx, opts.meter(), w, ticker.C, func() error {
+				_, err := l.systemctl("freeze", "--", unit+".scope")
+				return err
+			})
+		}()
+		stopWatch = func() { cancel(); ticker.Stop() }
+	}
 	waitErr := cmd.Wait()
+	stopWatch()
+	var breach *Breach
+	if watched != nil {
+		breach = <-watched
+		if breach != nil {
+			breach.Unit = unit
+		}
+		if breach != nil && breach.Paused {
+			// A frozen scope whose leader has gone is stopped here so it
+			// does not stay loaded; stopping thaws it first.
+			l.systemctl("stop", "--", unit+".scope")
+		}
+	}
 
-	res := Result{ExitCode: -1}
+	res := Result{ExitCode: -1, DiskBreach: breach}
 	if !opts.skipScope {
 		res.Unit = unit
 	}
