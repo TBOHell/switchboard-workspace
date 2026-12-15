@@ -20,10 +20,10 @@ func (s *testPrincipalSource) CurrentPrincipal(context.Context) (Principal, erro
 }
 
 type testSessionRepository struct {
-	managed        map[string]ManagedSession
-	registerErrs   []error
-	registerCalls  int
-	registered     map[string]agentops.EntryPack
+	managed       map[string]ManagedSession
+	registerErrs  []error
+	registerCalls int
+	registered    map[string]agentops.EntryPack
 }
 
 func (r *testSessionRepository) GetManagedSession(_ context.Context, sessionID string) (ManagedSession, error) {
@@ -86,17 +86,17 @@ func (f *testPackFactory) BuildContinueEntryPack(_ context.Context, handoff agen
 		projectSourceVersion = "source-v2"
 	}
 	project := agentops.ProjectSnapshot{
-		ProjectID: handoff.Handoff.ProjectID,
+		ProjectID:    handoff.Handoff.ProjectID,
 		Instructions: []agentops.InstructionSource{},
 		StartCard: &agentops.StartCard{
 			Source: agentops.SourceRef{
 				ID: "start-card", Kind: "start_card", Locator: "records/START_HERE.md", Version: "start-v1",
 			},
-			BuiltAt: createdAt.Add(-time.Hour),
+			BuiltAt:   createdAt.Add(-time.Hour),
 			BuiltFrom: []agentops.VersionStamp{{SourceID: "decision-current", Version: sourceVersion}},
 		},
 		Routes: []agentops.RouteDefinition{{
-			Source: agentops.SourceRef{ID: "route-implementation", Kind: "route", Locator: "records/routes/implementation.md", Version: "route-v1"},
+			Source:   agentops.SourceRef{ID: "route-implementation", Kind: "route", Locator: "records/routes/implementation.md", Version: "route-v1"},
 			TaskType: "implementation", NextStep: "Continue the approved task",
 		}},
 		Handoffs: []agentops.HandoffReference{{
@@ -117,16 +117,16 @@ func (f *testPackFactory) BuildContinueEntryPack(_ context.Context, handoff agen
 		ProjectID: handoff.Handoff.ProjectID, TaskID: handoff.Handoff.TaskID,
 		TaskType: "implementation", Objective: "Continue the handed-off task",
 		RoleID: "developer", AdapterID: "test-adapter", Mode: agentops.TaskModeContinue,
-		RequestedCapability: agentops.CapabilityWriter,
+		RequestedCapability:   agentops.CapabilityWriter,
 		ContinuationHandoffID: handoff.Handoff.HandoffID, RequestedAt: createdAt,
 	}
 	role := agentops.RoleDefinition{ID: "developer", Version: "1", SupportedTaskTypes: []string{"implementation"}}
 	adapter := agentops.AdapterDescriptor{
 		ID: "test-adapter", Version: "1", Provider: "test", Runtime: "test",
 		ExecutionLocation: agentops.ExecutionLocalProcess, ModelBoundary: agentops.ModelBoundaryLocalRequired,
-		SupportedRoles: []string{"developer"},
+		SupportedRoles:        []string{"developer"},
 		SupportedCapabilities: []agentops.CapabilityLevel{agentops.CapabilityWriter},
-		Conformance: agentops.ConformancePassed,
+		Conformance:           agentops.ConformancePassed,
 	}
 	return agentops.BuildEntryPack(project, request, role, adapter)
 }
@@ -222,18 +222,18 @@ func newHandoffCoreFixture(t *testing.T) *handoffCoreFixture {
 	}
 	handoff := agentops.Handoff{
 		SchemaVersion: agentops.HandoffSchemaVersion,
-		HandoffID: "handoff-1", ProjectID: "project-1", TaskID: "task-1",
+		HandoffID:     "handoff-1", ProjectID: "project-1", TaskID: "task-1",
 		CreatedAt: base.Add(time.Minute),
-		Actor: agentops.HandoffActor{Kind: "human", ID: "sender-owner", SessionID: "sender-session"},
+		Actor:     agentops.HandoffActor{Kind: "human", ID: "sender-owner", SessionID: "sender-session"},
 		Objective: "Continue the implementation task",
 		Completed: []string{"Initial implementation completed"},
 		ChangedArtifacts: []agentops.HandoffArtifact{{
-			Reference: "staging:submission:" + submissionID,
+			Reference:  "staging:submission:" + submissionID,
 			ChangeType: "proposed", Digest: candidateDigest,
 		}},
-		SourceVersions: []agentops.VersionStamp{{SourceID: "decision-current", Version: "source-v1"}},
+		SourceVersions:  []agentops.VersionStamp{{SourceID: "decision-current", Version: "source-v1"}},
 		RepositoryState: []agentops.HandoffRepositoryState{},
-		Evidence: []string{}, OpenQuestions: []string{}, NextAction: "Review and continue",
+		Evidence:        []string{}, OpenQuestions: []string{}, NextAction: "Review and continue",
 	}
 	record, err := core.Publish(context.Background(), "sender-session", "recipient-selector", handoff)
 	if err != nil {
