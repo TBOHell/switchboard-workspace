@@ -159,3 +159,26 @@ Run on the target host on 2026-12-14 under the same drill-only approval. No back
 **Open questions for the owner:** unchanged (ADR-0023 order, backend, io_uring, allow-list adoption and review). The drills now give a concrete reason to deny io_uring: common tooling reaches it and nothing tested breaks without it.
 
 **Next action:** owner review; then draft the backend-selection ADR.
+
+## Resume point — end of the 2026-12-14 drill session
+
+**Branch state:** `impl/g1-environment-inventory`. Commits are `5c64631`, `619e10a`, `65117bb`, `e10f5d8` (pushed) and `2a9b00c` plus this handoff commit (local only, push needs owner approval). No PR opened. Main untouched.
+
+**Approvals in force:** the owner approved running G1 feasibility drills on the Steam Deck target host. That approval does **not** cover the ADR-0023 evaluation order, a backend choice, installing apps (FreeCAD, VS Code), merging, or pushing without asking.
+
+**Where things stand**
+- Results: `docs/implementation/g1-feasibility-results.md` covers the inventory, both baselines, the three follow-up drills, bypasses, the untested list and a non-binding recommendation (bwrap + systemd user scope looks the better fit, with conditions).
+- Drill scripts: `scripts/g1-drills/`. `run-followups3.sh` is the latest. It binds Node and Go from the owner's home read-only at `/opt/node` and `/opt/go`, so home paths stay out of evidence.
+- Evidence: `evidence/g1/`. Raw stderr logs stay outside the repo. Every evidence file is scanned for private data before commit.
+- Host toolchain: python3, git and rg are in `/usr/bin`; node 26 and go 1.27 are in the user's local directory. There is no C compiler, so seccomp BPF is built through libseccomp from Python with ctypes.
+
+**Owner decisions pending**
+1. ADR-0023 evaluation order (open item 5).
+2. Backend: bwrap or rootless Podman.
+3. Deny io_uring or not. Node.js uses it by default; nothing tested broke when it was denied.
+4. Adopt the allow list as the starting filter, and who reviews it call by call.
+
+**Candidate next work (each needs owner say-so)**
+- Push `2a9b00c` and this commit; open a PR against `impl/m1-agent-operations`.
+- Draft the backend-selection ADR once decisions 1–2 are made.
+- Further drills: agent CLIs and a database under the filters, Krita with the sysrq mask, a call-by-call allow-list review, FreeCAD and VS Code (install needs approval).
