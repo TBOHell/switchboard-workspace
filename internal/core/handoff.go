@@ -69,7 +69,10 @@ type HandoffReviewAuthorization struct {
 }
 
 // HandoffReviewAuthorizer evaluates the reviewer against the exact project,
-// handoff, submission and candidate digest. Implementations must fail closed.
+// task, handoff, submission and candidate digest. Implementations must resolve
+// the reviewer's trusted managed session and delegate to agentops.ResolvePermission
+// using PermissionHandoffReview and resource handoff:<HandoffID>. Broad capability
+// lists and wildcard resources/operations are not valid review authority.
 type HandoffReviewAuthorizer interface {
 	AuthorizeHandoffReview(ctx context.Context, request HandoffReviewAuthorization) error
 }
