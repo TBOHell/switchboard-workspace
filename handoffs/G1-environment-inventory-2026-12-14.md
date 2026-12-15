@@ -291,7 +291,7 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 
 ## Resume point — after the seventh follow-up (2026-12-15)
 
-**Branch state:** `impl/g1-environment-inventory`. Everything up to `eca4864` is pushed. The commit that adds the seventh follow-up is local only, and pushing it needs owner approval. No PR has been opened, and main is untouched.
+**Branch state:** `impl/g1-environment-inventory`. Everything up to `4d23927` (the seventh follow-up) is pushed; the owner approved that push with the third "Push and continue". No PR has been opened, and main is untouched.
 
 **Owner decisions pending**
 1. Push the local commit (and whether to open a PR against `impl/m1-agent-operations`).
@@ -301,4 +301,33 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 - Host restart recovery (needs a reboot of this device).
 - Credentialed agent runs, which depend on the Gateway design.
 - Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).
+- Porting the launcher-duty checks into Go tests once the launcher exists.
+
+## Post-handoff update — eighth follow-up (2026-12-15)
+
+**Owner decision in conversation ("Aprove all pushes keep working"):** standing approval to push `impl/g1-environment-inventory`. It does not cover merging to main, opening PRs or installing apps.
+
+**Done**
+- Eighth follow-up drill: `scripts/g1-drills/run-followups8.sh` and `seccomp_stack.py` (a libseccomp ctypes helper that stacks an io_uring ENOSYS filter before exec). Evidence is in `evidence/g1/g1-followup8-krita-flatpak-steamdeck-2026-12-15.txt`, scanned for private data and clean. Nothing was installed; the already-installed Krita Flatpak was used.
+- The results document, ADR-0028 evidence, open questions, phase-B progress and the decision register are updated.
+
+**Findings**
+- Flatpak's bwrap gives seccomp (mode 2), no new privileges, zero capabilities, nested-userns denial and, with `--unshare=network`, loopback only.
+- Gaps: io_uring allowed; sysrq not masked (EACCES only); no new session; inherited fds and about 106 host env vars pass through by default; RLIMITs inherited (nice hard 28); the sandbox moves to its own `app-flatpak-*.scope`, so the launcher's `MemoryMax` is not enforced; without `--die-with-parent` it outlives its launcher.
+- Mitigations that worked: outer-side fd closing and `env -i`, `flatpak run --clear-env --die-with-parent`, the stacked io_uring filter, RLIMIT pins on the outer side, and `systemctl --user set-property --runtime` on the app scope about 0.3 s after launch (then the cap held; the app scope ended `oom-kill` and needed `reset-failed`).
+- Headless export fails offscreen (Gtk needs a display) and works with `--socket=x11`, which exposes the X server.
+
+## Resume point — after the eighth follow-up (2026-12-15)
+
+**Branch state:** `impl/g1-environment-inventory`, pushed under the standing approval. No PR has been opened, and main is untouched.
+
+**Owner decisions pending**
+1. How Flatpak apps fit ADR-0028: wrap `flatpak run` with the mitigations above (and accept the ~0.3 s cap race and X11 exposure), or keep GUI apps outside the agent sandbox labelled *Partly enforced*.
+2. The product RLIMIT_MEMLOCK value.
+3. Whether to open a PR against `impl/m1-agent-operations`.
+
+**Candidate next work (each needs owner say-so)**
+- Host restart recovery (needs a reboot of this device).
+- Credentialed agent runs, which depend on the Gateway design.
+- FreeCAD and VS Code (installing them needs approval).
 - Porting the launcher-duty checks into Go tests once the launcher exists.

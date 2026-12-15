@@ -71,7 +71,7 @@ Each rating applies only to the flags, versions and host listed above.
 | `/usr` read-only | E (EROFS) | E | E (runtime is read-only) | E |
 | Root and `/etc` writes | P (root tmpfs is writable but ephemeral; `/etc` absent) | E (read-only rootfs) | — | — |
 | `/sys` hidden | E (not mounted) | P (visible, read-only) | E | E |
-| `/proc/sysrq-trigger` | E (visible, but opening it for write fails with EACCES because of host file permissions; no write was attempted) | E (same; with the follow-up mask it is `/dev/null`) | E (same EACCES; `/dev/null` with a mask mount) | P (visible; not re-tested in the follow-up) |
+| `/proc/sysrq-trigger` | E (visible, but opening it for write fails with EACCES because of host file permissions; no write was attempted) | E (same; with the follow-up mask it is `/dev/null`) | E (same EACCES; `/dev/null` with a mask mount) | E (visible; opening for write fails with EACCES in default and tightened modes, eighth follow-up; Flatpak has no mask option) |
 | Device nodes | E (14 minimal entries; no dri, kvm, input, snd, hidraw or disks) | E (same set) | P (19 entries incl. `/dev/dri`) | P (18 entries; `/dev/dri` still visible) |
 
 ### Process
@@ -174,7 +174,7 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
 
    Podman's default profile is weaker on this host: it allows keyctl, ptrace, process_vm_readv, personality, nested userns and the x32 ABI. It does block io_uring.
 3. **Both baselines allow nested user namespaces.** bwrap's `--disable-userns` closes this, and the follow-up filter blocks it a second time. For Podman, `--sysctl user.max_user_namespaces=0` is rejected by Podman itself (exit 125, "sysctl is not allowed"). The second follow-up drill showed a custom seccomp JSON profile does close it: Podman started normally and unshare and clone with NEWUSER were denied.
-4. **`/proc/sysrq-trigger` is visible in every unmasked profile.** Opening it for write fails with EACCES everywhere, including the unsandboxed control, so the host's file permissions are what protect it. No write was ever attempted. A `/dev/null` bind over it works in both bwrap and Podman and is cheap defence in depth. The Krita Flatpak was not re-tested.
+4. **`/proc/sysrq-trigger` is visible in every unmasked profile.** Opening it for write fails with EACCES everywhere, including the unsandboxed control, so the host's file permissions are what protect it. No write was ever attempted. A `/dev/null` bind over it works in both bwrap and Podman and is cheap defence in depth. The Krita Flatpak was re-tested in the eighth follow-up: same EACCES, no mask, and `flatpak run` offers no way to add one.
 5. **Workspace disk use is unbounded.** No per-sandbox quota is available on this ext4 home without root setup.
 6. **Disk I/O cannot be limited.** The io controller is not delegated.
 7. **Podman containers outlive their client.** Switchboard must name containers and reap them with `podman rm -f` when a session ends or Core restarts. Killing the client is not cleanup.
@@ -184,6 +184,8 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
    - exposes `/dev/dri` and its own app data.
 
    It can be classed as network-controlled when unshared. It is not credential- or IPC-controlled.
+
+   The eighth follow-up added three gaps that break ADR-0028 duties: the sandboxed process leaves the launcher's systemd scope for Flatpak's own app scope, so the scope's limits do not apply; Flatpak's seccomp filter allows io_uring; and there is no new session. Mitigations measured there: close fds and use `env -i` plus `--clear-env` on the launcher side, stack an io_uring-deny filter before `flatpak run`, cap the app scope with `set-property` after launch, and pass `--die-with-parent`.
 9. **Shared host network is unsafe.** bwrap `--share-net` reaches host loopback services and abstract sockets.
 
 ## Not tested (must be retested or designed)
@@ -470,3 +472,37 @@ Findings:
 - **An OOM ends the whole session with SIGTERM (143), not SIGKILL.** The kernel kills the largest process, then the scope's default `OOMPolicy=stop` makes systemd stop the unit. The launcher should report the end reason from the unit Result, not from the exit code.
 - **`RuntimeMaxSec` works on a transient scope** and is a usable wall-time limit for sessions.
 - **Memory stayed well under the limit over 20 minutes** of repeated builds, with no growth trend (last sample 140 MiB).
+
+## Eighth follow-up drill: the Krita Flatpak against the ADR-0028 launcher duties
+
+Run on 2026-12-15. Evidence: [evidence/g1/g1-followup8-krita-flatpak-steamdeck-2026-12-15.txt](../../evidence/g1/g1-followup8-krita-flatpak-steamdeck-2026-12-15.txt). Script: `scripts/g1-drills/run-followups8.sh`, plus the new `seccomp_stack.py`.
+
+Flatpak runs its own bwrap and seccomp filter. `flatpak run` has no option for a systemd scope, a cgroup or a seccomp filter, so the ADR-0028 bwrap flags cannot be passed. The drill measured what `flatpak run` options give, and whether the launcher's outer layer still holds when it wraps `flatpak run`. That outer layer is the scope, the RLIMIT pins, closed fds and a minimal env. The probe ran with the app's own `python3`.
+
+| Duty | Default | Tightened | Tightened + outer layer | Mitigation measured |
+| --- | --- | --- | --- | --- |
+| Inherited fds | **leak** (7, 8) | **leak** (7, 8) | 0 | close on the launcher side |
+| Environment | 109 vars, 106 unexpected, incl. bus address and USER | 106 / 103 | 31 / 27 (Flatpak adds its own) | `--clear-env` gives the same 31 / 27 |
+| Session bus | connects | connects (filtered proxy) | path visible, connect not-found | — |
+| Network | full host network | only `lo`; host loopback, abstract socket and external TCP all fail | same | — |
+| Home | canary next to the work dir visible | canary hidden (only the bound dir's parents exist) | same | — |
+| seccomp / NNP / caps / nested userns | mode 2 / 1 / all zero / denied | same | same | — |
+| io_uring | **allowed** | **allowed** | **allowed** | stacked filter: **ENOSYS** |
+| sysrq | EACCES, not masked | EACCES, not masked | same | none possible |
+| New session | **no** | **no** | **no** | none in `flatpak run` |
+| RLIMIT pins | rtprio 0, nice hard 28, memlock 8 MiB | same | pins apply (0 / 0 / 64 KiB) | — |
+| Scope placement | — | — | **leaves our scope** for `app-flatpak-org.kde.krita-N.scope` | — |
+| Scope MemoryMax=2G (ask 2560 MiB) | — | — | **all 2560 MiB allocated**, unit result success | `set-property` on the app scope 0.29 s after launch: unit result oom-kill, no allocation completed |
+| kill -9 the outer process | — | — | **sandbox survives** | `--die-with-parent`: sandbox gone, 0 processes left |
+| Headless export (8×8 PNG→JPEG) | — | — | offscreen: exit 1 (Gtk needs a display) | `--socket=x11`: exit 0, valid JPEG, 2.2 s |
+
+Under the tightened profile, Flatpak's own filter gives clone3 ENOSYS, keyctl EPERM, ptrace and add_key denied, bpf EINVAL, perf EPERM, personality EPERM, mount denied, x32 SIGSYS and TIOCSTI EPERM. It allows process_vm_readv, userfaultfd and io_uring. With `seccomp_stack.py` wrapped around `flatpak run`, io_uring_setup returns ENOSYS. Everything else stays the same, Flatpak's own bwrap still starts, and the filter stacks with Flatpak's. The host bwrap is not setuid, so the no_new_privs bit the stacked filter sets does not break it.
+
+Findings:
+- **The scope does not contain a Flatpak app.** `flatpak run` moves the sandbox into its own transient app scope. This happened with the session env, with `env -i`, and without a working session bus. The launcher's MemoryMax, TasksMax and CPUQuota therefore do not apply. Capping the app scope with `systemctl --user set-property --runtime` works: the unit ended in oom-kill at 2G. But the limit only applies about 0.3 s after launch, and the drill gave it a 2 s head start. An app that allocates at once can pass the limit before the cap lands.
+- **Flatpak allows io_uring,** which goes against the owner's "Block it" decision for sandboxed processes. A launcher-side stacked filter closes the gap without breaking Flatpak.
+- **There is no new session.** TIOCSTI is already EPERM under Flatpak's filter, so the main reason for `--new-session` is covered, but the process still shares the launcher's session.
+- **Without `--die-with-parent`, killing the launcher leaves the app running.** With it, nothing is left.
+- **Headless export needs a display socket.** Krita's Gtk layer exits without one, even with `QT_QPA_PLATFORM=offscreen`. With X11 shared, the tightened profile is otherwise unchanged. Sharing X11 gives the app the X server, which is a known input-snooping and injection channel.
+- **sysrq stays protected only by host file permissions,** as in the other unmasked profiles.
+- **Flatpak apps can reach "Partly enforced" at most,** and only with launcher work around `flatpak run`: close fds, `env -i`, `--clear-env`, `--die-with-parent`, the stacked io_uring filter, and a post-launch scope cap with a race. Whether Switchboard runs Flatpak apps this way, or keeps GUI apps outside the agent sandbox, is an owner decision.
