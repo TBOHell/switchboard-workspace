@@ -1,0 +1,37 @@
+# Per-session changes folders and cleanup (ADR-0028 overlay decision)
+# host: Steam Deck (x86_64), Desktop Mode, bubblewrap 0.12.0, kernel 7.2, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v ./internal/sandbox/
+#   (whole package, unit and host tests: 303 PASS, 0 FAIL, 0 SKIP; afterwards 0 sb-sandbox-* units remained).
+#   The lines below are the session-folder tests from that run.
+# Evidence class: launcher host test (the Go launcher built the bwrap command through Run) plus unit tests of the
+#   session-folder code on the same host.
+# setup: temporary folders only. A private work folder; NewSessionFolder made sessions/<id>/changes and
+#   sessions/<id>/overlay. The overlay's lower layer is a temporary original holding f ("orig") and gone.
+
+## TestHostSessionFolderOverlay
+# The session held its lock while a disk overlay from SessionFolder.Overlay ran with the session folder as the only
+# writable root. The probe changed f, added g and deleted gone inside /w; the changes landed in the session's changes
+# folder and the original was unchanged. The kernel left its own folder (overlay/work) at mode 000. Removal was
+# refused while the lock was held (ErrSessionInUse); after Release it removed the whole session, including the
+# mode-000 folder, and the sessions folder was empty. The original was checked again afterwards.
+=== RUN   TestHostSessionFolderOverlay
+    kernel work folder mode ---------- (0000)
+--- PASS: TestHostSessionFolderOverlay
+
+## Unit tests (same run)
+--- PASS: TestNewSessionFolderLayout
+--- PASS: TestNewSessionFolderRefusals
+    --- PASS: TestNewSessionFolderRefusals/relative_work
+    --- PASS: TestNewSessionFolderRefusals/unclean_work
+    --- PASS: TestNewSessionFolderRefusals/missing_work
+    --- PASS: TestNewSessionFolderRefusals/work_symlink
+    --- PASS: TestNewSessionFolderRefusals/work_not_private
+    --- PASS: TestNewSessionFolderRefusals/sessions_symlink
+    --- PASS: TestNewSessionFolderRefusals/sessions_not_private
+    --- PASS: TestNewSessionFolderRefusals/sessions_file
+--- PASS: TestRemoveSessionFolder
+--- PASS: TestRemoveSessionFolderRefusals
+    --- PASS: TestRemoveSessionFolderRefusals/bad_id
+    --- PASS: TestRemoveSessionFolderRefusals/missing
+    --- PASS: TestRemoveSessionFolderRefusals/session_symlink
+    --- PASS: TestRemoveSessionFolderRefusals/in_use

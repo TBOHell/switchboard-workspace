@@ -317,3 +317,11 @@ Branch `impl/profile-overlays` (from `impl/launcher-overlays`). The owner approv
 Unit evidence: the profile table (changes mode per profile), the standard refusal, the `--ro-bind-fd` lines before each overlay.
 
 Host evidence, on the drill host only: [evidence/sandbox/profile-overlays-host-tests-steamdeck-2026-12-15.txt](../evidence/sandbox/profile-overlays-host-tests-steamdeck-2026-12-15.txt). Writes in read-only, research and high-risk sessions succeeded and the original stayed unwritten; standard was refused with nothing started; a 4 GiB RAM write ended with oom-kill and nothing on disk (256 MiB control passed); no descriptor above 2 reached the command, and with the fix removed (control) the probe wrote the original. The whole package passed three runs in a row with nothing left behind. See [the handoff](../handoffs/profile-overlays-2026-12-15.md).
+
+## Per-session changes folders and cleanup — 2026-12-15
+
+Branch `impl/profile-overlays`. Owner direction: "push and continue wokring" (next slice after the profile switch). New `internal/sandbox/session_folder.go`: `NewSessionFolder` makes `<work>/sessions/<id>/{changes,overlay}` (private, owner-checked, no symlinks), `SessionFolder.Overlay` gives the disk overlay for a session, `Lock` holds the session while it runs, and `RemoveSessionFolder` removes a finished session without following symlinks, including the kernel's mode-000 overlay folder. Nothing calls it yet; standard sessions stay refused until the disk watcher exists.
+
+Unit evidence: layout and modes, refusals (relative, unclean, missing, symlinked or non-private work folder; symlinked, non-private or file `sessions`), bad ids, a symlinked session folder, removal leaving symlink targets and other sessions alone, read-only and mode-000 folders removed, lock blocking removal.
+
+Host evidence, on the drill host only: [evidence/sandbox/session-folders-host-tests-steamdeck-2026-12-15.txt](../evidence/sandbox/session-folders-host-tests-steamdeck-2026-12-15.txt). A real disk overlay through a session folder put the changes in its changes folder, left the original unwritten, left the kernel's folder at mode 000, and removal (refused while locked) then took the whole session. See [the handoff](../handoffs/session-folders-2026-12-15.md).

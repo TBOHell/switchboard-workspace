@@ -4,6 +4,7 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -214,4 +215,63 @@ func TestHostOverlayDescriptorsClosed(t *testing.T) {
 			t.Logf("fixed: fdescape=none; control: %s original_written=true", out)
 		})
 	}
+}
+
+// A session folder carries a real disk overlay: the changes land in its
+// changes folder, a second lock and a removal are refused while the
+// session holds its lock, and removal afterwards takes everything,
+// including the mode-000 folder the kernel leaves in the overlay's work
+// folder.
+func TestHostSessionFolderOverlay(t *testing.T) {
+	h := newHostFixture(t)
+	lower, _, _, _ := overlayHostLayout(t)
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := filepath.Join(base, "work")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSessionFolder(work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := s.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := h.overlayRun(t, s.Overlay(lower, "/w"), s.Dir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "before=orig change=ok add=ok delete=ok after=new gone=ENOENT"; out != want {
+		t.Fatalf("probe: %q, want %q", out, want)
+	}
+	assertOriginal(t, lower)
+	if readOr(filepath.Join(s.Changes(), "f")) != "new" || readOr(filepath.Join(s.Changes(), "g")) != "added" {
+		t.Fatal("session changes folder does not hold the changes")
+	}
+	kernel := filepath.Join(s.OverlayWork(), "work")
+	info, err := os.Lstat(kernel)
+	if err != nil {
+		t.Fatalf("kernel work folder: %v", err)
+	}
+	t.Logf("kernel work folder mode %v", info.Mode().Perm())
+	if err := RemoveSessionFolder(s); !errors.Is(err, ErrSessionInUse) {
+		t.Fatalf("remove while the session holds its lock: %v", err)
+	}
+	if err := lock.Release(); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveSessionFolder(s); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if _, err := os.Lstat(s.Dir()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("session folder still there: %v", err)
+	}
+	if ents, err := os.ReadDir(filepath.Join(work, "sessions")); err != nil || len(ents) != 0 {
+		t.Fatalf("sessions folder: %d entries, %v", len(ents), err)
+	}
+	assertOriginal(t, lower)
 }
