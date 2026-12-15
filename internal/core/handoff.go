@@ -123,7 +123,7 @@ func (authorizer *PermissionGrantHandoffReviewAuthorizer) AuthorizeHandoffReview
 	}
 	decision, err := agentops.ResolvePermission(session, grants, agentops.AuthorizationRequest{
 		SessionID: session.SessionID, ProjectID: request.ProjectID,
-		Resource: agentops.PermissionResource{Kind: "handoff", ID: request.HandoffID},
+		Resource:  agentops.PermissionResource{Kind: "handoff", ID: request.HandoffID},
 		Operation: agentops.PermissionHandoffReview, At: authorizer.now().UTC(),
 	})
 	if err != nil {
