@@ -250,6 +250,17 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 	if err != nil || strings.TrimSpace(sessionID) == "" || strings.TrimSpace(sessionID) != sessionID {
 		return agentops.HandoffLifecycleRecord{}, errors.New("Core could not allocate a canonical continuation session ID")
 	}
+	// Detect a collision with any already-managed session before committing the
+	// handoff's one-way continuation transition. The repository must return
+	// ErrSessionMissing for an unused ID; unknown lookup failures fail closed.
+	if _, lookupErr := core.sessions.GetManagedSession(ctx, sessionID); lookupErr == nil {
+		return agentops.HandoffLifecycleRecord{}, ErrSessionIDConflict
+	} else if !errors.Is(lookupErr, ErrSessionMissing) {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return agentops.HandoffLifecycleRecord{}, ctxErr
+		}
+		return agentops.HandoffLifecycleRecord{}, fmt.Errorf("check continuation session ID availability: %w", lookupErr)
+	}
 	continued, err := core.lifecycle.StartContinuation(ctx, handoffID, digest, principal.ID, sessionID, pack)
 	if err != nil {
 		return agentops.HandoffLifecycleRecord{}, err
