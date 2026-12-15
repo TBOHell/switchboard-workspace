@@ -160,6 +160,7 @@ func TestArgsRefusals(t *testing.T) {
 		{"mount runtime dir", func(s *Spec) { s.Mounts[0].Source = testRuntime }},
 		{"mount inside run", func(s *Spec) { s.Mounts[0].Source = "/run/dbus" }},
 		{"mount var run", func(s *Spec) { s.Mounts[0].Source = "/var/run" }},
+		{"mount removable media", func(s *Spec) { s.Mounts[1].Source = "/run/media/user/card" }},
 		{"mount proc", func(s *Spec) { s.Mounts[0].Source = "/proc/1" }},
 		{"mount sys", func(s *Spec) { s.Mounts[0].Source = "/sys" }},
 		{"mount dev", func(s *Spec) { s.Mounts[0].Source = "/dev/dri" }},
@@ -277,5 +278,25 @@ func TestArgsMountsPinnedDescriptors(t *testing.T) {
 	}
 	if strings.Contains(joined, testHome+"/projects/demo") {
 		t.Errorf("a pinned mount still names its path: %s", joined)
+	}
+}
+
+// The owner kept /opt, /srv, /mnt and /media allowed as read-only sources
+// (2026-12-15); removable media under /run/media stays refused with the rest
+// of /run.
+func TestArgsAllowsOtherTopLevelReadOnlySources(t *testing.T) {
+	for _, src := range []string{"/opt/tools", "/srv/data", "/mnt/disk/project", "/media/disk/project"} {
+		t.Run(src, func(t *testing.T) {
+			s := baseSpec()
+			s.Mounts[1].Source = src
+			s.Mounts[1].Access = ReadOnly
+			got, err := Args(s)
+			if err != nil {
+				t.Fatalf("refused %s: %v", src, err)
+			}
+			if !strings.Contains(strings.Join(got, " "), "--ro-bind "+src+" /opt/toolchain") {
+				t.Fatalf("%s not mounted read-only: %q", src, got)
+			}
+		})
 	}
 }

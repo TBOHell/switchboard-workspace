@@ -26,7 +26,7 @@ Recorded in ADR-0028, `docs/specifications/sandbox-manager.md` (new section), `s
 
 1. Resolved (owner, "Aprove all"): the work folder is `~/Switchboard/work`, not overlapping Switchboard storage.
 2. Resolved (owner, "Aprove all"): 2 GiB per-session disk cap; 50 GiB free-disk floor refuses new disk sessions and pauses running ones.
-3. Still open from the hardening handoff: keep `/opt`, `/srv`, `/mnt`, `/media` allowed read-only; which non-sandbox review item is next; research DNS and certificates.
+3. From the hardening handoff: writable roots are settled by the overlay decision (only `~/Switchboard/work` is written); `/opt`, `/srv`, `/mnt`, `/media` stay allowed read-only and `/run/media` stays refused (owner, "your recomendations"; tests added). Still open: which non-sandbox review item is next; research DNS and certificates.
 
 ## Next action
 
