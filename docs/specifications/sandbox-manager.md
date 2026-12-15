@@ -48,7 +48,25 @@ Settings approved by the owner on 2026-12-15 for the bwrap backend. Every profil
 - Refused sources, checked in both directions (a source inside one of these, and a source that contains one): `/proc`, `/sys`, `/dev`, `/run`, `/var`, `/boot`, `/etc`, `/root`, `/tmp/.X11-unix`, `/tmp/.ICE-unix`, the host home itself, its hidden entries and the runtime directory. A home under `/var` (for example `/var/home/<user>`) is allowed for its project folders.
 - The launcher opens each source once (`O_PATH`), checks the opened object (its real path, and that it is the same file as the path it resolved), and hands bwrap the descriptor (`--bind-fd` / `--ro-bind-fd`). bwrap never looks the path up again, so swapping a path component for a symlink after the check does not change what is mounted. The descriptors are closed before the agent starts.
 
-The high-risk copy keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.
+### Copy-on-write work folders (decided 2026-12-15, not built yet)
+
+The owner chose overlays over copies (ADR-0028). The table above describes what the launcher does today; the decided target is:
+
+| Profile | Work folder | Changes stored in |
+|---|---|---|
+| Read-only inspection | overlay on the project | RAM (`--tmp-overlay`), discarded at exit |
+| Standard scoped task | overlay on the task folder | disk, per-session folder under the Switchboard work folder |
+| Approved research | overlay on the project | RAM (`--tmp-overlay`), discarded at exit |
+| High-risk / untrusted input | overlay on the input (replaces the throwaway copy) | RAM (`--tmp-overlay`), discarded at exit |
+
+- Originals are never written by a sandbox. The changes folder is the session's diff (new and edited files, plus deletion markers) and is the input to review and apply.
+- RAM changes count against the session's memory cap (swap is off). Disk changes need a Core watcher: a per-session cap and a free-disk floor before starting a session (proposed 2 GiB and 50 GiB, not decided).
+- Editing part of a large file copies the whole file into the changes folder.
+- The original must not change while an overlay sits on it; Core pauses Live monitoring for it or refuses to start the session.
+- The overlay's internal work folder is left with mode 000; cleanup must restore permissions before removing it.
+- The Switchboard work folder is scratch: the Asset Registry never catalogues it.
+
+The high-risk copy (current behaviour, until the overlay replaces it) keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.
 
 Restart recovery runs on every Switchboard start, before any session: `Startup` runs `Recover`, reports each cleanup to an audit callback, then runs a canary sandbox. Only then does it return the readiness token that `RunProfile` requires.
 

@@ -1,0 +1,32 @@
+# Sandbox overlay drill: copy-on-write work folders (decision input for writable roots)
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15
+# tool versions: bwrap=0.12.0 systemd=261
+# method: hand-run bwrap commands (not the Go launcher). Temporary folders were created with mktemp and
+#   removed afterwards; no sb-ovl-drill-* units remained. Paths are omitted; sizes and exit codes only.
+# Evidence class: host drill. The Go launcher does not build overlay mounts yet; nothing here is a claim
+#   about the launcher.
+
+## 1. Disk-backed overlay (--overlay-src ORIG --overlay UPPER WORK /task)
+# inside the sandbox: edit a.txt, create b.txt, delete a 50 MB file big.bin
+inside_listing=a.txt,b.txt
+inside_a.txt=changed
+original_listing_after=a.txt,big.bin
+original_a.txt_after=original
+upper_entries=a.txt(8 bytes),b.txt(4 bytes),big.bin(character device 0:0 = overlay deletion marker)
+upper_size=8.0K
+# The original was not written. The upper folder held only the changes, including a deletion marker,
+#   so it is a complete record of what the session changed.
+# cleanup finding: the overlay WORK folder leaves an inner "work" directory with mode 000 owned by the
+#   user; a plain rm -rf fails with Permission denied. chmod -R u+rwx first, then remove.
+
+## 2. RAM-backed overlay (--overlay-src ORIG --tmp-overlay /task) under a memory-capped scope
+# scope: systemd-run --user --scope -p MemoryMax=<cap> -p MemorySwapMax=0 (the launcher's swap setting)
+# inside: dd if=/dev/urandom of=/task/blob bs=1M count=<N>
+cap=256M write=150MB exit=0 result=success
+cap=256M write=400MB exit=137 result=oom-kill
+cap=1G   write=400MB exit=0 (negative control: the same write passes when the cap is larger)
+original_listing_after=a.txt (unchanged in all runs)
+available_memory_after=7.6Gi (released when the sandbox exited)
+# Writes to a --tmp-overlay count against the scope's MemoryMax; with swap off they cannot spill to disk.
+# --tmp-overlay requires at least one --overlay-src (bwrap refuses it otherwise).
+# The tmpfs upper layer is private to the sandbox's mount namespace and is gone when the sandbox exits.
