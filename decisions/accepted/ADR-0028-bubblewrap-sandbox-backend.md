@@ -72,8 +72,9 @@ Sandbox Manager (launcher, filter builder, scope management), the session status
 - `evidence/g1/` baseline and follow-up files 1 to 4 for 2026-12-14, Steam Deck target host.
 - `scripts/g1-drills/`: the drill scripts, the filter builders and the probe.
 - Fifth follow-up (after acceptance): `evidence/g1/g1-followup5-rlimit-pins-sqlite-steamdeck-2026-12-14.txt`. It is the first regression drill for the RLIMIT pin duty. It found that the host's inherited RLIMIT_NICE hard limit (28) lets a fully hardened, filtered process reach nice -8; the pins stop that. Implementation note, not a change to the decision: the pins work only if they set the hard limit as well as the soft limit.
+- Sixth follow-up: `evidence/g1/g1-followup6-launcher-duties-steamdeck-2026-12-14.txt`. It is the regression drill for every other launcher duty, each run once fully configured and once with that duty removed as a negative control. 13 of 14 controls change their probe result. Implementation notes, not changes to the decision: bwrap passes inherited file descriptors straight into the sandbox, so the launcher must close or mark close-on-exec every fd except the ones it means to pass. `--cap-drop ALL` has no observable effect for an unprivileged bwrap and is kept as defence in depth. With `--new-session` the sandbox sees session id 1 (bwrap's init calls setsid); the sandbox environment also carries `PWD` (set by bwrap) and, for Python, `LC_CTYPE` (locale coercion).
 
-Still needed: agent CLI runs (a SQLite workload passed in the fifth follow-up), long-running sessions, host restart recovery, and Gateway drills.
+Still needed: porting the launcher-duty checks into the Go launcher's test suite, agent CLI runs (a SQLite workload passed in the fifth follow-up), long-running sessions, host restart recovery, and Gateway drills.
 
 ## Owner approval
 

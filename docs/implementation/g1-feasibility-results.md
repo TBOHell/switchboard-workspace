@@ -259,7 +259,7 @@ Proposed follow-ups, each needing owner approval:
 7. Gateway and restart drills once those components exist;
 8. ~~a new ADR recording the backend choice~~ — ADR-0028, accepted 2026-12-14;
 9. agent CLI and database runs under the trimmed filter — SQLite done in the fifth follow-up; agent CLIs remain;
-10. launcher regression drills for each ADR-0028 launcher duty — RLIMIT pins done in the fifth follow-up; the other duties remain.
+10. ~~launcher regression drills for each ADR-0028 launcher duty~~ — done: RLIMIT pins in the fifth follow-up, every other duty in the sixth, each with a negative control. These need porting into the Go launcher's test suite when it exists.
 
 ## Follow-up drills: seccomp filter, sysrq mask, nested userns
 
@@ -407,4 +407,34 @@ Findings:
 - **The MEMLOCK pin works and affected no workload.** Node, npm, Go, git, ripgrep and SQLite passed with 64 KiB. The product value still needs choosing.
 - **SQLite runs unchanged under the trimmed filter**: WAL, FULL sync, a concurrent reader process, FTS5, checkpoint, integrity check and reopen all passed with zero reader errors. This is a smoke test, not the ADR-0020 durability or crash test.
 - Workload wall time was about 49 s, against about 24 s in follow-up 4. This run capped the scope at two CPUs, and follow-up 4 had no scope.
+
+## Sixth follow-up drill: launcher-duty regression checks with negative controls
+
+Run on 2026-12-14 with the accepted configuration (bwrap hardened, trimmed allow list, transient scope, RLIMIT pins). Each ADR-0028 launcher duty (decision items 4 and 6) has a probe. Each negative control removes exactly that one duty and keeps the rest, to show the probe would catch a regression. Evidence: [evidence/g1/g1-followup6-launcher-duties-steamdeck-2026-12-14.txt](../../evidence/g1/g1-followup6-launcher-duties-steamdeck-2026-12-14.txt). Script: `scripts/g1-drills/run-followups6.sh`.
+
+| Duty | Probe | Full config | Negative control (duty removed) | Caught? |
+| --- | --- | --- | --- | --- |
+| Close inherited fds | fds above 2 | none | launcher fds 7, 8 visible | yes |
+| BPF passed by fd | seccomp mode; fd 9 after start | mode 2; fd 9 not visible | no `--seccomp`: mode 0, io_uring allowed | yes |
+| io_uring blocked | io_uring_setup | ENOSYS | no filter: allowed | yes |
+| No nested user namespaces | unshare(CLONE_NEWUSER) | EPERM | without `--disable-userns`: still EPERM (filter); without the filter: ENOSPC (`--disable-userns`); without both: allowed | yes, two independent layers |
+| Mask sysrq | /proc/sysrq-trigger is /dev/null | yes | no | yes |
+| New session | session leader inside the pid namespace | yes (sid 1) | no (sid 0, leader outside) | yes |
+| Explicit env only | variables beyond PATH, HOME, PWD, LC_CTYPE | 0 | 81, incl. session bus, runtime dir, display | yes |
+| No home mount | host home visible | no | `--ro-bind` home: yes | yes |
+| No credential sockets | runtime dir; session bus, Wayland, PipeWire, drill socket | not visible | runtime dir bound: all visible and connectable | yes |
+| Network: loopback only | interfaces; host loopback port; host abstract socket; external TCP 443 | lo only; refused; refused; ENETUNREACH | `--share-net`: host interfaces, all three allowed | yes |
+| RLIMIT pins | hard rtprio/nice/memlock | 0 / 0 / 64 KiB | 0 / 28 / 8 MiB | yes (rtprio already 0 on this host) |
+| Die with parent | sandbox processes left after SIGKILL of the parent | 0 of 4 | 3 of 4 survive | yes |
+| Scope limits | the sandbox's cgroup, read from the host | run-*.scope; 2 GiB, swap 0, 512 pids, 200000/100000 cpu | not in a scope; all limits `max` | yes |
+| Drop capabilities | CapInh/Prm/Eff/Bnd/Amb | all zero | without `--cap-drop ALL`: all still zero | **no observable difference** |
+
+Findings:
+- **Every duty is observable from inside or beside the sandbox, and 13 of 14 negative controls flip their probe.** These checks are ready to become launcher regression tests.
+- **`--cap-drop ALL` has no observable effect for unprivileged bwrap here.** bwrap already starts the command with an empty capability set inside its user namespace. ADR-0028 should keep the flag as defence in depth (it matters if bwrap is ever setuid or run with capabilities), but a test cannot tell it from its absence on this host.
+- **bwrap passes inherited fds straight into the sandbox.** Closing them is the launcher's job, as ADR-0028 already says. bwrap does close the seccomp fd 9 after loading it.
+- **The userns block has two layers**: the filter returns EPERM and `--disable-userns` returns ENOSPC. Each holds when the other is removed.
+- **`--new-session` is visible as session id 1.** bwrap calls setsid() in its pid-1 init, so the command is not itself a session leader. Without the flag, the leader is outside the pid namespace and getsid reports 0. TIOCSTI was not tested, because the drill had no terminal.
+- The allowed environment needs PWD (set by bwrap `--chdir`) and LC_CTYPE (Python's PEP 538 locale coercion, set by the interpreter, not passed in). The Go launcher's allow-list test should expect PWD and no LC_CTYPE.
+- Writing the probe turned up two probe bugs, both fixed before this run: the probe's own config fd was counted as a leak, and a "session leader" check that cannot pass under a pid namespace.
 

@@ -244,3 +244,32 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 - Regression drills for the other ADR-0028 launcher duties.
 - Long-running sessions and host restart recovery.
 - Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).
+
+## Post-handoff update — sixth follow-up (2026-12-14)
+
+**Owner decision in conversation ("Push and continue"):** the commits up to `670fa96` were pushed to `origin/impl/g1-environment-inventory`. That approval covered that one push only.
+
+**Done**
+- Sixth follow-up drill: `scripts/g1-drills/run-followups6.sh`, plus the `probe.py launcher` and `probe.py hold` modes. Evidence is in `evidence/g1/g1-followup6-launcher-duties-steamdeck-2026-12-14.txt`. It was scanned for private data and is clean. Its 220 bytes of stderr are two bash "Killed" notices from the scope-check cleanup.
+- Each launcher duty ran fully configured and with that duty removed (negative control). The results document, ADR-0028, open questions, phase-B progress and the decision register are updated.
+
+**Findings**
+- 13 of 14 negative controls change their probe result. `--cap-drop ALL` shows no difference for an unprivileged bwrap. It is kept as defence in depth.
+- bwrap passes inherited fds into the sandbox; it closes only the seccomp fd after loading it. The launcher must close every other fd itself.
+- With `--new-session` the sandbox sees session id 1. Without it, it sees 0.
+- The sandbox environment after `--clearenv` holds PATH and HOME (set by the launcher), PWD (set by bwrap), and for Python, LC_CTYPE (locale coercion).
+- The user-namespace block has two layers. The filter returns EPERM and `--disable-userns` returns ENOSPC.
+
+## Resume point — after the sixth follow-up (2026-12-14)
+
+**Branch state:** `impl/g1-environment-inventory`. Everything up to `670fa96` is pushed. The commit that adds the sixth follow-up is local only, and pushing it needs owner approval. No PR has been opened, and main is untouched.
+
+**Owner decisions pending**
+1. Push the local commit (and whether to open a PR against `impl/m1-agent-operations`).
+2. The product RLIMIT_MEMLOCK value.
+
+**Candidate next work (each needs owner say-so)**
+- Agent CLIs under the trimmed filter (installing them may need approval).
+- Long-running sessions and host restart recovery.
+- Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).
+- Porting the launcher-duty checks into Go tests once the launcher exists.

@@ -17,6 +17,8 @@ Modes:
                       trims (fourth follow-up); x86_64 only
   rlimits             scheduling, nice and locked-memory limits (launcher
                       RLIMIT pin drill, fifth follow-up)
+  launcher CFG        one check per ADR-0028 launcher duty (sixth follow-up)
+  hold SECONDS [TAG]  sleep; TAG only marks the command line for the runner
 """
 import json
 import os
@@ -631,6 +633,131 @@ def rlimits():
     emit("rl_mlockall_current", in_child(lockall))
 
 
+def forked(fn):
+    """Run fn in a forked child and return its outcome string, so a
+    state-changing attempt cannot affect later checks."""
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(r)
+        os.write(w, outcome(fn).encode())
+        os._exit(0)
+    os.close(w)
+    res = os.read(r, 200).decode() or "child-died"
+    os.close(r)
+    os.waitpid(pid, 0)
+    return res
+
+
+def launcher(cfg):
+    """One observation per ADR-0028 launcher duty. Prints booleans, counts
+    and outcome codes only; host paths come from CFG and are never printed."""
+    import ctypes
+    import errno
+    import resource
+    import stat
+
+    libc = ctypes.CDLL(None, use_errno=True)
+
+    # Inherited file descriptors (0-2 expected). Listing /proc/self/fd opens
+    # one fd of its own; it resolves to the fd directory and is skipped.
+    extra = []
+    for name in os.listdir("/proc/self/fd"):
+        fd = int(name)
+        if fd <= 2:
+            continue
+        try:
+            target = os.readlink(f"/proc/self/fd/{fd}")
+        except OSError:
+            continue  # the listing's own fd, already closed
+        if target.startswith("/proc/") and target.endswith("/fd"):
+            continue
+        kind = ("socket" if target.startswith("socket:") else
+                "pipe" if target.startswith("pipe:") else
+                "anon" if target.startswith("anon_inode:") else "file")
+        extra.append((fd, kind))
+    emit("lc_extra_fds", len(extra))
+    emit("lc_extra_fd_numbers", ",".join(str(f) for f, _ in sorted(extra)) or "none")
+    emit("lc_extra_fd_kinds", ",".join(k for _, k in sorted(extra)) or "none")
+
+    # Process status: seccomp, no_new_privs, capabilities.
+    st = {}
+    with open("/proc/self/status") as fh:
+        for line in fh:
+            k, _, v = line.partition(":")
+            st[k] = v.strip()
+    emit("lc_seccomp_mode", st.get("Seccomp", "absent"))
+    emit("lc_no_new_privs", st.get("NoNewPrivs", "absent"))
+    for cap in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb"):
+        emit(f"lc_{cap.lower()}", "zero" if int(st.get(cap, "0"), 16) == 0 else "nonzero")
+
+    # io_uring_setup (x86_64 syscall 425).
+    def iou():
+        params = ctypes.create_string_buffer(120)
+        fd = libc.syscall(425, 1, params)
+        if fd < 0:
+            e = ctypes.get_errno()
+            raise OSError(e, os.strerror(e))
+        os.close(fd)
+    emit("lc_io_uring_setup", forked(iou))
+
+    # User namespace creation (CLONE_NEWUSER).
+    def userns():
+        if libc.unshare(0x10000000) != 0:
+            e = ctypes.get_errno()
+            raise OSError(e, os.strerror(e))
+    emit("lc_unshare_newuser", forked(userns))
+
+    # sysrq mask: /proc/sysrq-trigger should be /dev/null (char 1,3).
+    try:
+        s = os.stat("/proc/sysrq-trigger")
+        emit("lc_sysrq_is_devnull", stat.S_ISCHR(s.st_mode) and os.major(s.st_rdev) == 1
+             and os.minor(s.st_rdev) == 3)
+    except FileNotFoundError:
+        emit("lc_sysrq_is_devnull", "absent")
+
+    # New session. bwrap calls setsid() in its pid-1 init, so with
+    # --new-session the session id is 1 inside the pid namespace; without it
+    # the session leader is outside the namespace and getsid reports 0.
+    try:
+        emit("lc_session_inside_sandbox", os.getsid(0) != 0)
+    except OSError as e:
+        emit("lc_session_inside_sandbox", "error-" + errno.errorcode.get(e.errno, "?").lower())
+
+    # Environment: names only, never values.
+    allowed = set(cfg["allowed_env"])
+    names = set(os.environ)
+    emit("lc_env_count", len(names))
+    emit("lc_env_unexpected_count", len(names - allowed))
+    for n in ("DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR",
+              "WAYLAND_DISPLAY", "DISPLAY", "USER"):
+        emit(f"lc_env_has_{n.lower()}", n in names)
+
+    # Home directory and credential sockets.
+    emit("lc_host_home_visible", exists(cfg["host_home"]))
+    emit("lc_runtime_dir_visible", exists(cfg["runtime_dir"]))
+    for label, path in sorted(cfg["sockets"].items()):
+        emit(f"lc_sock_{label}_visible", exists(path))
+        if exists(path) == "yes":
+            emit(f"lc_sock_{label}_connect", unix_connect(path))
+    emit("lc_host_abstract_socket_connect", unix_connect(cfg["abstract_socket"], abstract=True))
+
+    # Network: interfaces and a host loopback listener.
+    emit("lc_net_ifaces", ",".join(sorted(n for _, n in socket.if_nameindex())))
+    emit("lc_host_loopback_listener", tcp("127.0.0.1", cfg["host_port"]))
+    emit("lc_external_tcp", tcp(cfg["external_ip"], 443))
+
+    # RLIMIT pins (hard limits).
+    for name, res in (("rtprio", resource.RLIMIT_RTPRIO), ("nice", resource.RLIMIT_NICE),
+                      ("memlock", resource.RLIMIT_MEMLOCK)):
+        emit(f"lc_rl_{name}_hard", resource.getrlimit(res)[1])
+
+
+def hold(seconds):
+    time.sleep(seconds)
+    emit("hold_done", True)
+
+
 def main():
     mode = sys.argv[1]
     if mode == "boundary":
@@ -650,6 +777,12 @@ def main():
         trimcheck()
     elif mode == "rlimits":
         rlimits()
+    elif mode == "launcher":
+        with open(sys.argv[2]) as fh:
+            cfg = json.load(fh)
+        launcher(cfg)  # after close, so the config fd is not counted
+    elif mode == "hold":
+        hold(float(sys.argv[2]))
     else:
         sys.exit("unknown mode")
 
