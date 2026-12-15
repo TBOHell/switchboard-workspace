@@ -36,9 +36,15 @@ type ManagedSession struct {
 }
 
 type ManagedSessionRepository interface {
+	// GetManagedSession returns ErrSessionMissing only when the ID is not
+	// registered or reserved; other lookup failures must remain distinguishable.
 	GetManagedSession(ctx context.Context, sessionID string) (ManagedSession, error)
-	// RegisterRequestedSession must be idempotent for the same session ID,
-	// Entry Pack ID and owner. A conflicting reuse must fail.
+	// ReserveContinuationSessionID atomically reserves a globally unique session
+	// ID for one owner/handoff pair. Repeating the same reservation is idempotent;
+	// a different handoff or an existing session must return ErrSessionIDConflict.
+	ReserveContinuationSessionID(ctx context.Context, ownerID, handoffID, sessionID string) error
+	// RegisterRequestedSession promotes that reservation and must be idempotent
+	// for the same session ID, Entry Pack ID and owner. A conflicting reuse fails.
 	RegisterRequestedSession(ctx context.Context, ownerID string, session agentops.SessionLifecycle, pack agentops.EntryPack) error
 }
 
@@ -314,16 +320,17 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 	if err != nil || strings.TrimSpace(sessionID) == "" || strings.TrimSpace(sessionID) != sessionID {
 		return agentops.HandoffLifecycleRecord{}, errors.New("Core could not allocate a canonical continuation session ID")
 	}
-	// Detect a collision with any already-managed session before committing the
-	// handoff's one-way continuation transition. The repository must return
-	// ErrSessionMissing for an unused ID; unknown lookup failures fail closed.
-	if _, lookupErr := core.sessions.GetManagedSession(ctx, sessionID); lookupErr == nil {
-		return agentops.HandoffLifecycleRecord{}, ErrSessionIDConflict
-	} else if !errors.Is(lookupErr, ErrSessionMissing) {
+	// Reserve the ID atomically before the lifecycle's one-way transition. A
+	// read-then-write check alone would leave a collision race with another
+	// session creator. The same handoff may safely retry this reservation.
+	if err := core.sessions.ReserveContinuationSessionID(ctx, principal.ID, handoffID, sessionID); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return agentops.HandoffLifecycleRecord{}, ctxErr
 		}
-		return agentops.HandoffLifecycleRecord{}, fmt.Errorf("check continuation session ID availability: %w", lookupErr)
+		if errors.Is(err, ErrSessionIDConflict) {
+			return agentops.HandoffLifecycleRecord{}, ErrSessionIDConflict
+		}
+		return agentops.HandoffLifecycleRecord{}, fmt.Errorf("reserve continuation session ID: %w", err)
 	}
 	continued, err := core.lifecycle.StartContinuation(ctx, handoffID, digest, principal.ID, sessionID, pack)
 	if err != nil {
