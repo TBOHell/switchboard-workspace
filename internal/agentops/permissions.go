@@ -27,6 +27,7 @@ const (
 	PermissionGitPush           PermissionOperation = "git.push"
 	PermissionGitWorktreeCreate PermissionOperation = "git.worktree.create"
 	PermissionGitWorktreeRemove PermissionOperation = "git.worktree.remove"
+	PermissionHandoffReview     PermissionOperation = "handoff.review"
 )
 
 type PermissionResource struct {
@@ -181,7 +182,7 @@ func validatePermissionResource(resource PermissionResource) error {
 		return errors.New("permission resource requires an exact, canonical kind and ID; wildcards are not supported")
 	}
 	switch resource.Kind {
-	case "file", "asset", "knowledge_record", "tool", "network_destination", "git_repository":
+	case "file", "asset", "knowledge_record", "tool", "network_destination", "git_repository", "handoff":
 		return nil
 	default:
 		return fmt.Errorf("unsupported permission resource kind %q", resource.Kind)
@@ -194,7 +195,7 @@ func validPermissionOperation(operation PermissionOperation) bool {
 		PermissionKnowledgeRead, PermissionKnowledgeWrite, PermissionToolInvoke,
 		PermissionNetworkRequest, PermissionGitInspect, PermissionGitFetch,
 		PermissionGitBranch, PermissionGitCommit, PermissionGitPush,
-		PermissionGitWorktreeCreate, PermissionGitWorktreeRemove:
+		PermissionGitWorktreeCreate, PermissionGitWorktreeRemove, PermissionHandoffReview:
 		return true
 	default:
 		return false
@@ -217,6 +218,8 @@ func validatePermissionTarget(resource PermissionResource, operation PermissionO
 	case PermissionGitInspect, PermissionGitFetch, PermissionGitBranch, PermissionGitCommit, PermissionGitPush,
 		PermissionGitWorktreeCreate, PermissionGitWorktreeRemove:
 		expectedKind = "git_repository"
+	case PermissionHandoffReview:
+		expectedKind = "handoff"
 	}
 	if resource.Kind != expectedKind {
 		return fmt.Errorf("operation %q requires a %q resource, got %q", operation, expectedKind, resource.Kind)
