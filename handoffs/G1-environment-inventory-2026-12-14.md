@@ -40,3 +40,12 @@ No Podman/Bubblewrap choice, API/transport choice, durable store, IPC authentica
 ## Next action
 
 Run `bash scripts/g1-inventory.sh` directly on the target Linux machine as the ordinary Switchboard user and retain the output with the G1 evidence. Then proceed to controlled, per-dimension feasibility drills; do not infer enforcement from this inventory.
+
+
+## Post-handoff update — target-host inventory captured
+
+The owner confirmed the target host: a Steam Deck running SteamOS 3.9.8, which will run Switchboard as a windowed application in Desktop Mode (KDE, Wayland). `scripts/g1-inventory.sh` was run there directly as the ordinary user (uid 1000) at 2026-12-15T00:57:38Z. The output is retained at [evidence/g1/g1-inventory-steamdeck-2026-12-14.txt](../evidence/g1/g1-inventory-steamdeck-2026-12-14.txt).
+
+Observed presence only: Podman 6.0.2, Bubblewrap 0.12.0 and Flatpak 1.18.4 are installed; user and network namespaces are visible (max_user_namespaces=59068); cgroup v2 lists cpu, memory, io and pids controllers; enabled LSMs are capability, landlock, lockdown, yama and bpf. This is not enforcement evidence.
+
+**Next action:** run the controlled per-dimension G1 feasibility drills on this host in a Desktop Mode session. No backend is selected.

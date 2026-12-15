@@ -233,3 +233,5 @@ PR [#4 — Harden Core handoff authorization and continuation recovery](https://
 G1 preparation adds a read-only target-host inventory helper at `scripts/g1-inventory.sh`, with usage and evidence limits in [G1 environment inventory](../docs/implementation/g1-environment-inventory.md). CI checks the script's Bash syntax. This is environment collection only: it does not create namespaces, run containers, probe isolation, or select a sandbox backend. Target-host G1 evidence has not yet been collected.
 
 The local API/transport baseline and ADR-0023 sandbox evaluation order remain owner-review items. No implementation choice is inferred from this preparation work.
+
+Target-host inventory was captured on the owner-confirmed Switchboard host (Steam Deck, SteamOS 3.9.8, Desktop Mode windowed use) and retained at [evidence/g1/g1-inventory-steamdeck-2026-12-14.txt](../evidence/g1/g1-inventory-steamdeck-2026-12-14.txt). It is presence/configuration data only; the G1 feasibility drills have not been run.
