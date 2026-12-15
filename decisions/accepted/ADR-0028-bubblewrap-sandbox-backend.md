@@ -80,7 +80,9 @@ Sandbox Manager (launcher, filter builder, scope management), the session status
 
 - Launcher host tests: `evidence/sandbox/launcher-host-tests-steamdeck-2026-12-15.txt`. The Go launcher (`Launcher.Run`) ran on the drill host through the chain systemd user scope → `prlimit` pins → `env -i` → bwrap, with the filter on fd 3 from a sealed memfd. Every duty held in the full launch, and each of the 14 negative controls, die-with-parent, the scope limits, `RuntimeMaxSec` (Result `timeout`) and `MemoryMax` (Result `oom-kill`) changed or ended as expected; the failed scopes were gone after the launcher's `reset-failed`. Implementation note: bwrap adds `PWD` to the explicit environment.
 
-Still needed: credentialed agent runs through the Gateway, host restart recovery, and Gateway drills.
+- Recovery host tests: `evidence/sandbox/recover-host-tests-steamdeck-2026-12-15.txt`. Each scope records its launcher's pid and process start time in its Description. With the owner alive, `Launcher.Recover` left the scope running. After the launcher was killed (and, with `--die-with-parent` removed, the sandbox outlived it), `Recover` killed the scope and cleared it, while a scope owned by the running test process was left alone. Treating a live owner as dead killed its sandbox, so the owner check is what protects live sandboxes.
+
+Still needed: credentialed agent runs through the Gateway, a host reboot drill (transient scopes are not expected to survive a reboot; untested), and Gateway drills.
 
 ## Owner approval
 

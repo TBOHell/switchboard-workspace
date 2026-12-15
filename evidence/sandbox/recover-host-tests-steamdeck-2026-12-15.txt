@@ -1,0 +1,27 @@
+# Sandbox launcher slice 3 — host tests of restart recovery (Launcher.Recover), with a negative control
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v -run TestHostRecover ./internal/sandbox/
+#   (the whole host suite, slice 2 tests included, also passed 3 times in a row with -count=3;
+#    afterwards no sb-sandbox-* units and no probe processes remained)
+# owner marker: every scope's Description is "switchboard-sandbox owner=<launcher pid>:<launcher start time>",
+#   the start time being field 22 of /proc/<pid>/stat, so a reused pid does not count as the owner
+# scenario: a launcher subprocess (the test binary in launcher mode) starts a hold sandbox without
+#   --die-with-parent, so killing the launcher with SIGKILL leaves the sandbox running in its scope,
+#   which is what a launcher crash leaves behind; the test process holds a second sandbox of its own
+# owner_alive_*: Recover while both owners live; both scopes must be left running
+# owner_dead_*: Recover after the launcher subprocess is SIGKILLed; its scope must be killed and
+#   cleared (unit not-found), the test process's own scope left running
+# second_pass: a further Recover must not see the orphan at all
+# neg_ignore_owner: the same recovery of one live scope with the owner treated as dead kills it,
+#   so the owner check is what keeps live sandboxes running
+# privacy: values are action names, counts, systemd load states and booleans only
+## tool versions
+bwrap=0.12.0 systemd=261 go=go1.27.5
+## results
+owner_alive_action=left-running own_scope_action=left-running owner_alive_survivors=3
+after_owner_death_survivors=2 orphan_load=loaded
+owner_dead_action=killed own_scope_action=left-running owner_dead_survivors=0 orphan_load_after=not-found own_alive=true
+second_pass_orphan_action=absent
+neg_ignore_owner_action=killed survivors=0
+PASS TestHostRecoverEndsOrphanedScopes
+PASS TestHostRecoverNegativeIgnoreOwner

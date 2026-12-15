@@ -163,6 +163,10 @@ func NewLauncher() (*Launcher, error) {
 // sealed filter on descriptor 3. Cancelling ctx kills the chain; bwrap's
 // --die-with-parent then ends the sandbox.
 //
+// The scope's Description names this process as its owner (pid and start
+// time), so Recover in a later launcher can tell a scope whose launcher
+// died from one that is still held.
+//
 // Run's checks are configuration checks. Enforcement on a given host is
 // shown only by the opt-in host tests.
 func (l *Launcher) Run(ctx context.Context, launch Launch) (Result, error) {
@@ -224,7 +228,11 @@ func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Res
 		}
 	}
 
-	argv := chainArgs(l.Tools, unit, launch.Limits, bargs, opts)
+	owner, err := selfOwner()
+	if err != nil {
+		return Result{}, err
+	}
+	argv := chainArgs(l.Tools, unit, owner, launch.Limits, bargs, opts)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Env = launcherEnv(os.Getenv)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = launch.Stdin, launch.Stdout, launch.Stderr
@@ -265,11 +273,11 @@ func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Res
 }
 
 // chainArgs builds the full argv. It is pure so it can be checked exactly.
-func chainArgs(t Tools, unit string, lim Limits, bwrapArgs []string, opts runOptions) []string {
+func chainArgs(t Tools, unit string, owner Owner, lim Limits, bwrapArgs []string, opts runOptions) []string {
 	var argv []string
 	if !opts.skipScope {
 		argv = append(argv, t.SystemdRun, "--user", "--scope", "--quiet",
-			"--unit="+unit)
+			"--unit="+unit, "--description="+owner.description())
 		argv = append(argv, lim.properties()...)
 		argv = append(argv, "--")
 	}
