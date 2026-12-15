@@ -22,7 +22,7 @@ func testEntryInputs() (ProjectSnapshot, EntryRequest, RoleDefinition, AdapterDe
 	project := ProjectSnapshot{
 		ProjectID:    "project-1",
 		Instructions: []InstructionSource{{Source: instruction, Scope: "project"}},
-		StartCard:    &StartCard{Source: card, BuiltAt: now.Add(-2 * time.Hour), BuiltFrom: []VersionStamp{{SourceID: decision.ID, Version: "git:decision0"}}},
+		StartCard:    &StartCard{Source: card, BuiltAt: now.Add(-2 * time.Hour), BuiltFrom: []VersionStamp{{SourceID: decision.ID, Version: "git:decision1"}}},
 		Routes:       []RouteDefinition{{Source: routeSource, TaskType: "implementation", NextStep: "Inspect the implementation route and complete its first task", RequiredSourceIDs: []string{required.ID}, RequiredEvidence: []string{"tests"}, StopConditions: []string{"missing authority"}}},
 		Handoffs: []HandoffReference{
 			{Source: oldHandoff, TaskID: "task-1", CreatedAt: now.Add(-3 * time.Hour)},
@@ -68,14 +68,26 @@ func TestBuildEntryPackSelectsMinimalProjectContext(t *testing.T) {
 	if selected["decision-other"] || selected["decision-unscoped"] || selected["handoff-old"] || selected["handoff-other"] {
 		t.Fatal("unrelated/unscoped decision or unrelated/stale handoff was loaded")
 	}
-	if len(pack.StaleReferences) != 1 || pack.StaleReferences[0].SourceID != "decision-1" {
-		t.Fatalf("stale source detection incorrect: %#v", pack.StaleReferences)
+	if len(pack.StaleReferences) != 0 {
+		t.Fatalf("fresh fixture unexpectedly contains stale sources: %#v", pack.StaleReferences)
 	}
 	if len(pack.Repositories) != 1 || !pack.Repositories[0].Dirty {
 		t.Fatal("repository observation not carried into entry pack")
 	}
 	if !strings.Contains(pack.PermissionNote, "grants no permission") || !strings.Contains(pack.SandboxNote, "must remain blocked") {
 		t.Fatal("entry pack overstates capability or local sandbox enforcement")
+	}
+}
+
+func TestBuildEntryPackDetectsStaleSourceVersion(t *testing.T) {
+	project, request, role, adapter := testEntryInputs()
+	project.StartCard.BuiltFrom[0].Version = "git:decision0"
+	pack, err := BuildEntryPack(project, request, role, adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pack.StaleReferences) != 1 || pack.StaleReferences[0].SourceID != "decision-1" {
+		t.Fatalf("stale source detection incorrect: %#v", pack.StaleReferences)
 	}
 }
 
