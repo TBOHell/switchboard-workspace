@@ -207,3 +207,52 @@ func TestNonWorktreePermissionsRejectConfigurationDigest(t *testing.T) {
 		t.Fatal("unrelated Git operation must reject worktree configuration binding")
 	}
 }
+
+
+// Handoff review is an exact session/project/resource/operation grant. No
+// wildcard or project-wide capability can substitute for this concrete grant.
+func TestHandoffReviewPermissionRequiresExactScopeAndRejectsWildcards(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	session := SessionLifecycle{SessionID: "review-session", ProjectID: "project-1", State: SessionRunning}
+	request := AuthorizationRequest{
+		SessionID: session.SessionID,
+		ProjectID: session.ProjectID,
+		Resource: PermissionResource{Kind: "handoff", ID: "handoff-1"},
+		Operation: PermissionHandoffReview,
+		At: now,
+	}
+	grant := PermissionGrant{
+		GrantID: "review-handoff-1",
+		SessionID: session.SessionID,
+		ProjectID: session.ProjectID,
+		Resource: request.Resource,
+		Operation: PermissionHandoffReview,
+		ApprovedAt: now.Add(-time.Minute),
+	}
+	decision, err := ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || !decision.Allowed {
+		t.Fatalf("exact handoff review grant should allow: %#v %v", decision, err)
+	}
+
+	request.Resource.ID = "handoff-2"
+	decision, err = ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || decision.Allowed {
+		t.Fatalf("grant for another handoff must deny: %#v %v", decision, err)
+	}
+	request.Resource.ID = "handoff-1"
+	request.ProjectID = "project-2"
+	decision, err = ResolvePermission(session, []PermissionGrant{grant}, request)
+	if err != nil || decision.Allowed {
+		t.Fatalf("grant for another project must deny: %#v %v", decision, err)
+	}
+	request.ProjectID = session.ProjectID
+	request.Resource.ID = "*"
+	if _, err := ResolvePermission(session, nil, request); err == nil {
+		t.Fatal("wildcard handoff resource must be rejected")
+	}
+	request.Resource.ID = "handoff-1"
+	request.Operation = PermissionOperation("*")
+	if _, err := ResolvePermission(session, nil, request); err == nil {
+		t.Fatal("wildcard handoff review operation must be rejected")
+	}
+}
