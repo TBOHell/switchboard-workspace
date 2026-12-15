@@ -207,3 +207,20 @@ Initial provider-neutral lifecycle added in `internal/agentops/handoff_lifecycle
 
 
 **M1.7 integrated verification:** GitHub Actions run [49421668851](https://github.com/TBOHell/switchboard-workspace/actions/runs/49421668851) passed the complete Go package suite and integrated M0 checks, including handoff lifecycle, staging verifier, and existing project-record/repository tests. Hosted offline isolation was skipped because the runner cannot create an unprivileged network namespace.
+
+
+## M1.7 — Core handoff boundary hardening
+
+PR [#4](https://github.com/TBOHell/switchboard-workspace/pull/4) adds the trusted Core orchestration boundary and addresses two independent read-only audits of PR #3:
+- Continuation retries reconcile from the stored Requested session and exact Entry Pack; stale context and handoff digest mismatch block continuation.
+- Session IDs are atomically reserved before the lifecycle transition.
+- Review uses exact ADR-0025 session/project/handoff/operation grants; wildcard authority and sender self-review are rejected.
+- Recipient lookup is project/task scoped and disallows self-recipient selection.
+- Core reads through the lifecycle service; lifecycle clock injection and canonical UTC handoff digest behavior are covered.
+- Core and lifecycle regression tests cover retries, stale context, authorization scope, self-review, session collision, receipt/review separation, contradictory retries and Staging deadline propagation.
+- ADR-0027 records immutable first-writer-wins review disposition per submission ID. Declined receipt blocks continuation but not independent authorized artifact review.
+- Future apply must atomically revalidate BaseDigest against the current target base; no apply path is implemented.
+
+**Verification on `56777a7c9aed5491c4ae126bc721e72b4592c0c5`:** [Phase B integrated verification](https://github.com/TBOHell/switchboard-workspace/actions/runs/49429512770) and [Phase A schema/traceability validation](https://github.com/TBOHell/switchboard-workspace/actions/runs/49429520447) passed. CI ran the race-enabled Go suite with cgo and a C compiler available. Hosted offline-isolation verification was skipped because the runner cannot create an unprivileged network namespace; no host-level sandbox enforcement is claimed.
+
+The lifecycle store remains in-memory and non-durable. IPC transport/authentication, apply, adapter launch and sandbox enforcement remain out of scope. See [M1.7 Core hardening handoff](../handoffs/M1.7-core-boundary-hardening-2026-12-14.md).
