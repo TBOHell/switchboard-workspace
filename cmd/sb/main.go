@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -14,37 +15,51 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		usage()
-		os.Exit(2)
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// run dispatches one command. Only commands that initialise the home ("check"
+// and "serve") call home.Ensure; "status" is read-only and never creates
+// directories or changes permissions.
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 {
+		usage(stderr)
+		return 2
+	}
+	command := args[0]
+	if command != "check" && command != "serve" && command != "status" {
+		usage(stderr)
+		return 2
 	}
 	root, err := home.Resolve()
 	if err != nil {
-		fatal(err)
+		return fatal(stderr, err)
 	}
-	if err := home.Ensure(root); err != nil {
-		fatal(err)
-	}
-	switch os.Args[1] {
-	case "check":
-		fmt.Printf("Switchboard Core home: %s\nStatus: ready (M0 foundation only)\nNetwork: not used\n", root)
-	case "serve":
-		if err := serve(root); err != nil {
-			fatal(err)
+	if command == "status" {
+		if err := home.Inspect(root); err != nil {
+			return fatal(stderr, err)
 		}
-	case "status":
 		resp, err := healthipc.Check(filepath.Join(root, "runtime", "core.sock"))
 		if err != nil {
-			fatal(fmt.Errorf("Core unavailable: %w", err))
+			return fatal(stderr, fmt.Errorf("Core unavailable: %w", err))
 		}
-		fmt.Printf("Core: %s\nNetwork used: %t\n", resp.State, resp.NetworkUsed)
-	default:
-		usage()
-		os.Exit(2)
+		fmt.Fprintf(stdout, "Core: %s\nNetwork used: %t\n", resp.State, resp.NetworkUsed)
+		return 0
 	}
+	if err := home.Ensure(root); err != nil {
+		return fatal(stderr, err)
+	}
+	if command == "check" {
+		fmt.Fprintf(stdout, "Switchboard Core home: %s\nStatus: ready (M0 foundation only)\nNetwork: not used\n", root)
+		return 0
+	}
+	if err := serve(root, stdout); err != nil {
+		return fatal(stderr, err)
+	}
+	return 0
 }
 
-func serve(root string) error {
+func serve(root string, stdout io.Writer) error {
 	lock, err := instance.Acquire(filepath.Join(root, "runtime", "core.lock"))
 	if err != nil {
 		return err
@@ -61,15 +76,15 @@ func serve(root string) error {
 	defer server.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	fmt.Printf("Switchboard Core listening on local socket. Home: %s\n", root)
+	fmt.Fprintf(stdout, "Switchboard Core listening on local socket. Home: %s\n", root)
 	return server.Serve(ctx)
 }
 
-func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sb check | serve | status")
+func usage(stderr io.Writer) {
+	fmt.Fprintln(stderr, "usage: sb check | serve | status")
 }
 
-func fatal(err error) {
-	fmt.Fprintln(os.Stderr, "switchboard:", err)
-	os.Exit(1)
+func fatal(stderr io.Writer, err error) int {
+	fmt.Fprintln(stderr, "switchboard:", err)
+	return 1
 }

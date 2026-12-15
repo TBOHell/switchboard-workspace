@@ -2,6 +2,12 @@
 """Build a G1 candidate allow-list seccomp policy for both backends.
 
 Usage: seccomp_allowlist.py PODMAN_DEFAULT_JSON OUT_BPF OUT_JSON [--trim]
+                            [--expect-source-sha256=HEX]
+
+--expect-source-sha256 refuses to build unless the source profile's SHA-256
+matches HEX. The source is read from the host, so without it a SteamOS update
+can change the generated filter silently. The digest seen on the drill host on
+2026-12-15 is recorded in docs/implementation/g1-seccomp-allowlist-review.md.
 
 Source: the host's Podman default profile (an allow list whose default
 action is ENOSYS). It is resolved for x86_64 with no capabilities, which
@@ -16,7 +22,8 @@ Then:
 Outputs: classic BPF for `bwrap --seccomp FD`, and an OCI/Podman JSON
 profile for `podman run --security-opt seccomp=FILE`. Native arch only;
 foreign ABIs (x32, i386) are killed (BPF) or not listed (JSON).
-With --trim (fourth follow-up, candidate review trims, not owner-approved):
+With --trim (fourth follow-up; the trims, socket families and ioctl rule were
+approved by the owner on 2026-12-14, see ADR-0028 and the review sign-off):
   - every name in TRIM is dropped from the allow list (ENOSYS default);
   - ioctl TIOCSTI and TIOCLINUX get EPERM so the guard does not depend on
     the host's dev.tty.legacy_tiocsti sysctl;
@@ -26,11 +33,13 @@ With --trim (fourth follow-up, candidate review trims, not owner-approved):
   low 32 bits only, since the kernel truncates them. libseccomp drops a
   conditional rule silently when the same call also has an unconditional
   rule, so "allow except X" is written as a set of masked allow rules.
-This is a drill candidate, not a reviewed production profile.
+This is a drill builder, not the production policy source: it still depends on
+the host's source profile and libseccomp (see the review's open items).
 """
 import ctypes
 import ctypes.util
 import errno
+import hashlib
 import json
 import os
 import sys
@@ -119,8 +128,14 @@ def resolve(profile):
 def main():
     src, out_bpf, out_json = sys.argv[1:4]
     trim = "--trim" in sys.argv[4:]
-    with open(src) as fh:
-        profile = json.load(fh)
+    expect = [a.split("=", 1)[1].lower() for a in sys.argv[4:]
+              if a.startswith("--expect-source-sha256=")]
+    with open(src, "rb") as fh:
+        raw = fh.read()
+    if expect and hashlib.sha256(raw).hexdigest() != expect[-1]:
+        sys.exit("source profile SHA-256 does not match --expect-source-sha256; "
+                 "review the changed profile before building")
+    profile = json.loads(raw)
     plain, cond = resolve(profile)
     tighten = set(TIGHTEN)
     plain -= tighten | NEVER

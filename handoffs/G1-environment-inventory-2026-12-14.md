@@ -2,7 +2,7 @@
 
 **Branch:** `impl/g1-environment-inventory`  
 **Base:** `impl/m1-agent-operations`  
-**PR:** opening approved by the owner on 2026-12-15 (against `impl/m1-agent-operations`)  
+**PR:** #5 against `impl/m1-agent-operations` (open; merging needs separate owner approval)  
 **Main:** untouched
 
 ## Purpose
@@ -341,3 +341,18 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 - Two failed `run-*` scopes left over from the 2026-12-14 baseline drill (the intended 512 MiB OOM) were cleared with `reset-failed`.
 
 **Resume point:** run `scripts/g1-drills/post-update-check.sh` after every SteamOS update. Owner decisions later on 2026-12-15 ("Go with 64 KiB and open the PR"): RLIMIT_MEMLOCK is 64 KiB soft and hard (ADR-0028), and a PR against `impl/m1-agent-operations` is approved. Merging it still needs separate owner approval. No G1 owner decisions are pending. Candidate next work is unchanged from the previous resume point.
+
+## Post-handoff update — second-pass review of PR #5 (2026-12-15)
+
+The owner supplied an independent second-pass review of PR #5 at `646ea38`. Each finding was checked again at `21d0b8b`:
+
+1. **Unbounded gzip drain in backup Restore (High): fixed.** Restore now accepts at most 64 KiB of zero padding after the tar end-of-archive marker, rejects any non-zero or oversized trailing data, and still reads to the end of the stream so gzip checks its CRC. `TestRestoreBoundsDataAfterArchive` covers no trailer, record padding, padding at the limit, one byte over, 64 MiB of zeros and a non-zero trailer, and checks that a failed restore leaves nothing behind. Three of its cases fail on the old code.
+2. **`sb status` mutated the home (Medium): fixed.** Only `check` and `serve` call `home.Ensure`. `status` uses a new read-only `home.Inspect`, which rejects a missing, symlinked, foreign-owned or non-private home without creating anything or changing permissions. Covered by `cmd/sb/main_test.go`.
+3. **PR #5 title and description outdated (Medium): open.** The PR cannot be edited from this host; updated text was given to the owner to paste.
+4. **Stale approval records (Medium):** (A) the Flatpak decision was already recorded as decided in `f26800e`; the only change now is that the header references PR #5. (B) The `seccomp_allowlist.py` header said the trims were not owner-approved; it now cites the 2026-12-14 sign-off.
+5. **Workflow-wide `contents: write` (Medium): fixed.** The workflow default is `contents: read`. A separate `format` job, which runs only on pushes to `impl/**`, has `contents: write`; the verification job is read-only and checks out without persisted credentials.
+6. **Host-derived seccomp policy (Medium): partly addressed, still open before production.** The source profile's SHA-256 is recorded in the allow-list review, `--expect-source-sha256` refuses a changed source, and two builds on this host were byte-identical. Pinning or owning the source, digests for the generated artefacts, cross-host reproducibility and CI behavioural tests remain open.
+
+Also noted by the review and still true: CI skips the offline-isolation check when a runner cannot create a network namespace, and that is not a pass. CI does not run the G1 drills.
+
+Verification on this host: `go build ./...`, `go vet ./...`, `gofmt -l .` (clean), `go test ./...` and `scripts/verify.sh` all passed. `go test -race` could not run because there is no C compiler here, and none was installed.

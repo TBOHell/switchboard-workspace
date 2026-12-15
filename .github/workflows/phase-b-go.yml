@@ -7,22 +7,24 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Read-only by default. Only the formatting job, which runs on pushes to
+# impl/** branches and never on pull requests, may write repository contents.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  go:
+  format:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/impl/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Check G1 inventory script syntax
-        run: bash -n scripts/g1-inventory.sh
       - uses: actions/setup-go@v5
         with:
           go-version: "1.23.x"
           cache: false
-      - name: Format Go sources and commit formatting on implementation pushes
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/impl/')
+      - name: Format Go sources and commit formatting
         shell: bash
         run: |
           gofmt -w $(find . -type f -name '*.go' -not -path './.git/*')
@@ -35,6 +37,21 @@ jobs:
             git rebase "origin/${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+
+  go:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check G1 inventory script syntax
+        run: bash -n scripts/g1-inventory.sh
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+          cache: false
       - name: Run integrated M0 verification
         run: scripts/verify.sh
       - name: Verify offline mode where network namespaces are available

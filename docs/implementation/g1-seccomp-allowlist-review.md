@@ -125,6 +125,16 @@ Defaulting:
 - Agent CLIs, databases and GUI apps have not yet been run under the trimmed list. Each needs its own run before it is supported.
 - The libseccomp version the product will ship or link against. The silent-drop behaviour must be checked again there, and the build-time guard should be kept.
 
+## Policy provenance (open before production)
+
+The builder derives the filter from the host's Podman default profile (`/usr/share/containers/seccomp.json`) and the host's libseccomp. On the drill host on 2026-12-15 (libseccomp 2.6.0) the source profile's SHA-256 was `9b755202516aee4b45d9d411ab800c20fe4f7af97166a93b7f07d5b16c1a4ecd`. `seccomp_allowlist.py --expect-source-sha256=HEX` refuses to build if the source differs. Building twice from the same source produced byte-identical BPF.
+
+Still open before production; the drills do not settle these:
+- pin or own the source policy in the repository instead of reading it from the host;
+- record digests for the generated BPF and JSON, and the libseccomp version used to build them;
+- make generation reproducible across hosts, not only repeatable on one host;
+- add behavioural tests in CI that load the generated filter and check allowed, ENOSYS, EPERM and EAFNOSUPPORT outcomes.
+
 ## Owner sign-off
 
 The owner approved all five items in conversation on 2026-12-14 ("Aprove all keep working").
