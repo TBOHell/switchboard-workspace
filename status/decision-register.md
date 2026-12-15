@@ -3,7 +3,7 @@
 **Status:** Current summary. Detailed rationale is in decisions/accepted/; recommendations awaiting owner review are in decisions/proposed/. Acceptance is a product/architecture decision, not proof of implementation.
 
 ## Accepted
-- Managed sessions run under Bubblewrap in a transient systemd user scope; io_uring is blocked; the reviewed seccomp allow list is the starting filter; supersedes the ADR-0023 evaluation proposal (ADR-0028). Launcher and filter builder are not implemented yet. Flatpak GUI apps stay outside the agent sandbox, labelled Partly enforced (owner, 2026-12-15).
+- Managed sessions run under Bubblewrap in a transient systemd user scope; io_uring is blocked; the reviewed seccomp allow list is the starting filter; supersedes the ADR-0023 evaluation proposal (ADR-0028). Launcher and filter builder are not implemented yet. Flatpak GUI apps stay outside the agent sandbox, labelled Partly enforced (owner, 2026-12-15). RLIMIT_MEMLOCK is 64 KiB soft and hard (owner, 2026-12-15).
 - Handoff artifact reviews are immutable and first-writer-wins per staging submission ID; exact retries are idempotent, conflicting reviews fail, and declined receipt does not block separate authorized artifact review (ADR-0027).
 - TBOHell/switchboard-workspace is the only active Switchboard repository; existing repos remain untouched.
 - One authoritative Local Core/Knowledge Store per Switchboard home; multiple interfaces use the same authority.

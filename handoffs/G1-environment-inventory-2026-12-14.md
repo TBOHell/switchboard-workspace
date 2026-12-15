@@ -2,7 +2,7 @@
 
 **Branch:** `impl/g1-environment-inventory`  
 **Base:** `impl/m1-agent-operations`  
-**PR:** not opened yet  
+**PR:** opening approved by the owner on 2026-12-15 (against `impl/m1-agent-operations`)  
 **Main:** untouched
 
 ## Purpose
@@ -340,4 +340,4 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 - `scripts/g1-drills/post-update-check.sh` with `post_update_compare.py`: re-runs the fourth and sixth follow-ups and compares them key by key with the committed evidence. Baseline run: `RESULT=PASS` (204 + 500 keys matched, 0 diffs, no new failed scopes). Documented in the results document and in the ADR-0028 Consequences.
 - Two failed `run-*` scopes left over from the 2026-12-14 baseline drill (the intended 512 MiB OOM) were cleared with `reset-failed`.
 
-**Resume point:** run `scripts/g1-drills/post-update-check.sh` after every SteamOS update. Pending owner decisions are now the RLIMIT_MEMLOCK product value and whether to open a PR against `impl/m1-agent-operations`. Candidate next work is unchanged from the previous resume point.
+**Resume point:** run `scripts/g1-drills/post-update-check.sh` after every SteamOS update. Owner decisions later on 2026-12-15 ("Go with 64 KiB and open the PR"): RLIMIT_MEMLOCK is 64 KiB soft and hard (ADR-0028), and a PR against `impl/m1-agent-operations` is approved. Merging it still needs separate owner approval. No G1 owner decisions are pending. Candidate next work is unchanged from the previous resume point.

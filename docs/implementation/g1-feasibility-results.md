@@ -406,7 +406,7 @@ Run on 2026-12-14 with the accepted configuration: bwrap hardened, the trimmed a
 Findings:
 - **The RLIMIT_NICE pin is needed on this host.** The desktop session hands out a NICE hard limit of 28. Without the pin, a sandboxed process with every other hardening step and the filter can raise its own soft limit and run at nice -8, ahead of the desktop and the Local Core. With the pin it cannot go below nice 0. The pin must set the hard limit as well as the soft limit, because setting only the soft limit leaves this gap open.
 - **RLIMIT_RTPRIO is already 0/0 on this host**, so real-time scheduling was refused with or without the pin. The pin guards against hosts or sessions that hand out a non-zero limit.
-- **The MEMLOCK pin works and affected no workload.** Node, npm, Go, git, ripgrep and SQLite passed with 64 KiB. The product value still needs choosing.
+- **The MEMLOCK pin works and affected no workload.** Node, npm, Go, git, ripgrep and SQLite passed with 64 KiB. Owner decision 2026-12-15: 64 KiB is the product value (ADR-0028).
 - **SQLite runs unchanged under the trimmed filter**: WAL, FULL sync, a concurrent reader process, FTS5, checkpoint, integrity check and reopen all passed with zero reader errors. This is a smoke test, not the ADR-0020 durability or crash test.
 - Workload wall time was about 49 s, against about 24 s in follow-up 4. This run capped the scope at two CPUs, and follow-up 4 had no scope.
 

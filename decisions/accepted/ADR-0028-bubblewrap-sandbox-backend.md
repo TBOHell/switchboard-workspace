@@ -38,7 +38,7 @@ The drills also showed that Node.js opens an io_uring ring by default on this ho
    - close every inherited fd except the ones it passes on purpose;
    - supply the seccomp BPF through an fd (`--seccomp`);
    - bind `/dev/null` over `/proc/sysrq-trigger`;
-   - set RLIMIT_RTPRIO=0 and RLIMIT_NICE=0, and set RLIMIT_MEMLOCK explicitly;
+   - set RLIMIT_RTPRIO=0 and RLIMIT_NICE=0, and set RLIMIT_MEMLOCK to 64 KiB (soft and hard; owner decision 2026-12-15);
    - place the process in a systemd user scope with cpu, memory and pids limits;
    - pass only an explicit environment and explicit bind mounts; no home directory mount and no inherited credential sockets.
 5. **Filter build rules.** When the product builds its filter:
@@ -87,5 +87,7 @@ The owner approved the following in conversation on 2026-12-14 ("Aprove all keep
 4. Marking ADR-0023 superseded.
 
 On 2026-12-15, after the eighth follow-up, the owner approved keeping Flatpak GUI apps outside the agent sandbox, labelled *Partly enforced* ("go with your recomendations"). Wrapping `flatpak run` was not adopted.
+
+Also on 2026-12-15 the owner set the RLIMIT_MEMLOCK value to 64 KiB, soft and hard ("Go with 64 KiB"). This is the value the fifth to seventh follow-ups tested; no tested workload needed more. A tool that needs more gets a clear mlock error, and raising the limit for it needs an owner decision.
 
 Acceptance records the decision only. The launcher, the filter builder and the regression drills are not implemented yet.
