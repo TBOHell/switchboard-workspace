@@ -136,3 +136,26 @@ Run on the target host on 2026-12-14 under the same drill-only approval. No back
 4. Adopt the allow list as the starting filter, and who reviews it.
 
 **Next action:** owner review; then draft the backend-selection ADR.
+
+## Post-handoff update — G1 third follow-up drill (real workloads)
+
+Run on the target host on 2026-12-14 under the same drill-only approval. No backend was selected and nothing was decided on io_uring or the filter.
+
+**Files changed**
+- `scripts/g1-drills/run-followups3.sh` (new): runs the workloads under bwrap with no filter, the deny list, the deny list with io_uring denied, and the allow list, and under Podman with its default profile and with the custom allow-list profile. Node and Go are bound read-only at neutral paths.
+- `scripts/g1-drills/workloads.sh` (new): the in-sandbox workload set, covering Node, npm offline, git, ripgrep, and Go vet/build/test of this repository.
+- `scripts/g1-drills/node_workload.js` (new): Node checks for fs, watch, child_process, workers, loopback HTTP and crypto, plus an io_uring fd check.
+- `evidence/g1/g1-followup3-workloads-steamdeck-2026-12-14.txt` (new).
+- `docs/implementation/g1-feasibility-results.md`: bypass 2, untested items, follow-up list, new section.
+
+**Evidence summary** (host enforcement and functional evidence, not unit tests)
+- All 22 pass/fail workload checks pass under all six profiles, and Go tests pass for 12 of 12 packages in each.
+- Node.js 26 opens an io_uring instance by default and does so inside the sandbox under the first deny list. With io_uring denied (EPERM or ENOSYS) it falls back and still passes everything.
+- Podman's default `--tmpfs /tmp` is mode 755 and root-owned with `--rootfs` and `keep-id`, so the user cannot write to it. A launcher must pass `mode=1777`. This was a harness problem in the first attempt, not a seccomp effect.
+- The stderr log of the recorded run was empty. Evidence was scanned for private data and is clean.
+
+**Not tested:** agent CLIs, databases, networked package installs, long-running workloads, a call-by-call review of the allow list, Krita with the sysrq mask.
+
+**Open questions for the owner:** unchanged (ADR-0023 order, backend, io_uring, allow-list adoption and review). The drills now give a concrete reason to deny io_uring: common tooling reaches it and nothing tested breaks without it.
+
+**Next action:** owner review; then draft the backend-selection ADR.

@@ -167,10 +167,10 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
 
 1. **Inherited fds leak into bwrap and Flatpak.** A descriptor open in the launcher can be read inside the sandbox. The launcher must close every fd except stdio, for example with `close_range`, or set CLOEXEC on all of them.
 2. **bwrap has no seccomp filter by default.** The launcher has to compile and pass a filter itself. The follow-up drills proved two candidate filters work (Seccomp=2, targeted calls blocked, common tooling unaffected): the first deny list, and an allow list derived from Podman's default profile. Remaining limits:
-   - the first deny list allows `io_uring_setup`; the `--deny-io-uring` variant and the allow list both block it;
+   - the first deny list allows `io_uring_setup`, and Node.js 26 really does open a ring inside the sandbox under it (third follow-up); the `--deny-io-uring` variant and the allow list both block it, and Node falls back cleanly;
    - both filters force `clone3` to ENOSYS, which breaks any program that has no `clone` fallback;
    - the allow list inherits Podman's choices for the ~290 calls it allows; it has not been reviewed call by call;
-   - only seven functional checks were run, not real agent workloads.
+   - real workloads (Node.js, npm, Go vet/build/test, git, ripgrep) passed under both filters in the third follow-up, but no agent CLI or database was tried.
 
    Podman's default profile is weaker on this host: it allows keyctl, ptrace, process_vm_readv, personality, nested userns and the x32 ABI. It does block io_uring.
 3. **Both baselines allow nested user namespaces.** bwrap's `--disable-userns` closes this, and the follow-up filter blocks it a second time. For Podman, `--sysctl user.max_user_namespaces=0` is rejected by Podman itself (exit 125, "sysctl is not allowed"). The second follow-up drill showed a custom seccomp JSON profile does close it: Podman started normally and unshare and clone with NEWUSER were denied.
@@ -193,7 +193,7 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
 - **HTTP/SOCKS proxies:** no proxy environment exists on the host. A host-loopback proxy is unreachable in both baselines.
 - **IPv6:** the host has no IPv6 route.
 - **Alternate network namespaces:** creating a nested userns or netns was allowed in the baselines; any egress from one was not tested.
-- **Seccomp filters on real agent workloads:** only git, Python multiprocessing, shell pipelines, tar/gzip, `timeout`, asyncio and socketpair were checked. Programs that use io_uring directly (some databases, newer runtimes) were not tried.
+- **Seccomp filters on agent CLIs and databases:** the third follow-up ran Node.js (including its io_uring path), npm offline, Go vet/build/test, git and ripgrep under every filter. No agent CLI, database or networked package install was tried, and nothing ran longer than about 25 seconds.
 - **A call-by-call review of the allow list:** it is derived mechanically from the host's Podman default profile.
 - **Gateway exit and Local Core survival:** there is no Gateway yet.
 - **Host restart recovery.**
@@ -246,9 +246,10 @@ Proposed follow-ups, each needing owner approval:
 2. ~~a `/proc/sysrq-trigger` masking drill~~ — done, see below;
 3. ~~a Podman userns-restriction drill~~ — done: `--sysctl` is rejected, a custom seccomp JSON profile works;
 4. ~~an allow-list version of the filter, and io_uring drills~~ — done, see below; the io_uring decision and a review of the allow list remain;
-5. FreeCAD and VS Code installs and tests;
-6. Gateway and restart drills once those components exist;
-7. a new ADR recording the backend choice.
+5. ~~real workloads under the filters~~ — done, see the third follow-up below; agent CLIs and databases remain;
+6. FreeCAD and VS Code installs and tests;
+7. Gateway and restart drills once those components exist;
+8. a new ADR recording the backend choice.
 
 ## Follow-up drills: seccomp filter, sysrq mask, nested userns
 
@@ -308,4 +309,32 @@ The result is 293 plain allows plus two argument-checked `socket` rules. It is w
 The functional checks are: git init and commit, Python multiprocessing, a shell pipeline, tar with gzip, `timeout` sending a signal, Python asyncio, and a Unix socketpair.
 
 Podman started and ran normally with the custom profile, so the runtime's own setup is not blocked by it. With the custom profile Podman matches the bwrap allow-list results on every probe. This closes the userns gap that `--sysctl` could not.
+
+## Third follow-up drill: real workloads under each filter
+
+Run on the same host on 2026-12-14 under the owner's drill approval. Scripts: `scripts/g1-drills/run-followups3.sh`, which runs `workloads.sh` and `node_workload.js` inside each sandbox. Evidence: `evidence/g1/g1-followup3-workloads-steamdeck-2026-12-14.txt`. The stderr log of the recorded run was empty.
+
+Node.js 26.14, npm 11.21, Go 1.27.5, git 2.55 and ripgrep 15.2 ran with no network access beyond loopback. Node and Go were bound read-only at `/opt/node` and `/opt/go`. Go used `GOPROXY=off` and npm ran offline. The repository was passed in as a git bundle.
+
+Each profile ran:
+- **Node.js:** a burst of 300 parallel file writes, reads, stats and unlinks; an 8 MiB stream copy; `fs.watch`; `child_process` exec and spawn; `worker_threads`; a loopback HTTP server and client; crypto `scrypt`. It also checked whether libuv held an io_uring fd, both by default and with `UV_USE_IO_URING=1`.
+- **npm:** `--version`, `init`, `pack`, `run`.
+- **git and ripgrep:** clone from the bundle, `fsck`, `log`, `grep`, `rg`.
+- **Go, on this repository:** `go vet`, `go build`, and `go test` (also with `-p 4 -cpu 1,4`).
+
+| Workload | bwrap, no filter | bwrap + deny list | bwrap + deny list + io_uring deny | bwrap + allow list | podman default | podman + allow list |
+|---|---|---|---|---|---|---|
+| Node checks (8) | 8 ok | 8 ok | 8 ok | 8 ok | 8 ok | 8 ok |
+| Node holds an io_uring fd | **yes** | **yes** | no (EPERM, fell back) | no (ENOSYS, fell back) | no | no |
+| npm (4) | 4 ok | 4 ok | 4 ok | 4 ok | 4 ok | 4 ok |
+| git + rg (5) | 5 ok | 5 ok | 5 ok | 5 ok | 5 ok | 5 ok |
+| Go version, vet, build, test, parallel test (5) | 5 ok; 12 of 12 packages pass | same | same | same | same | same |
+| wall time | ~23 s | ~23 s | ~23 s | ~23 s | ~24 s | ~24 s |
+
+Findings:
+- **Node.js uses io_uring by default on this host**, even without `UV_USE_IO_URING=1`. Under the first deny list it opens a ring inside the sandbox, so bypass 2 is real for ordinary agent tooling, not only for exotic programs. When io_uring is denied, whether with EPERM or ENOSYS, libuv falls back to its thread pool and every check still passes. No timing difference was visible at this scale.
+- **Go's `os/exec` and runtime work with `clone3` forced to ENOSYS** and with `clone` argument-checked; `go test` builds and executes test binaries from `/tmp`.
+- **Podman's default `--tmpfs /tmp` is unusable here.** With `--rootfs` and `--userns=keep-id`, the tmpfs is mounted mode 755 and owned by the container root, so the non-root user cannot write to it. The first attempt failed this way under both Podman profiles, before any seccomp effect. The recorded run uses `--tmpfs /tmp:rw,mode=1777,exec,nosuid,nodev`, and a Podman launcher must set the mode explicitly. `exec` was added because `go test` runs binaries from `/tmp`; the default `noexec` was not tested separately.
+
+This is host enforcement evidence plus functional evidence. No unit tests were involved.
 
