@@ -522,6 +522,20 @@ func TestReviewRequiresScopedAuthorizationAndRejectsSelfReview(t *testing.T) {
 	}
 }
 
+func TestReviewPreservesStagingCancellation(t *testing.T) {
+	f := newHandoffCoreFixture(t)
+	f.actAs("independent-reviewer")
+	f.verifier.err = context.DeadlineExceeded
+	_, err := f.core.ReviewStagedArtifact(context.Background(), f.record.Handoff.HandoffID, f.record.Digest,
+		strings.Repeat("b", 32), strings.Repeat("c", 64), agentops.HandoffArtifactApproved)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("review must preserve a Staging deadline error, got %v", err)
+	}
+	if f.verifier.calls != 1 {
+		t.Fatalf("expected Staging verification to receive the review request, got %d calls", f.verifier.calls)
+	}
+}
+
 func TestReviewPreservesAuthorizationCancellation(t *testing.T) {
 	f := newHandoffCoreFixture(t)
 	f.actAs("independent-reviewer")
