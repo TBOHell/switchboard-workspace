@@ -1,11 +1,14 @@
 // Package sandbox builds the bubblewrap launch for agent work (ADR-0028).
 //
-// This package currently covers the parts that can be tested without
-// starting a sandbox: loading and checking the embedded seccomp filter, and
-// building the bwrap argument list from an explicit specification. Starting
-// the process (systemd user scope, resource-limit pins, file-descriptor
-// hygiene, unit result handling) is not implemented here yet. Nothing in this
-// package is evidence of host enforcement on its own.
+// It loads and checks the embedded seccomp filter, builds the bwrap argument
+// list from an explicit specification, and starts the sandbox (Launcher.Run):
+// a systemd user scope with resource limits, RLIMIT pins through prlimit, a
+// cleared environment, inherited descriptors marked close-on-exec, the filter
+// passed through a sealed memfd, and the scope Result read and reset
+// afterwards. Unit tests check the filter bytes, the argument lists and the
+// refusals; they are not evidence of host enforcement. Host enforcement is
+// checked only by the opt-in host tests (SWITCHBOARD_HOST_TESTS=1), each duty
+// with a negative control.
 package sandbox
 
 import (

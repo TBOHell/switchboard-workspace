@@ -99,8 +99,8 @@ var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // The path checks are lexical. bwrap follows symlinks in mount sources, so
 // the caller must pass sources that are already fully resolved (for example
 // with filepath.EvalSymlinks) or a link inside a workspace could reach a
-// refused path. Resolving belongs to the process launcher, which is not yet
-// implemented.
+// refused path. Launcher.Run resolves every mount source, the host home and
+// the runtime directory, then runs Args again on the resolved spec.
 func Args(spec Spec) ([]string, error) {
 	if err := validate(spec); err != nil {
 		return nil, err

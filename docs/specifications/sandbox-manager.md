@@ -1,6 +1,6 @@
 # Sandbox Manager specification
 
-**Status:** Default local execution isolation requirement adopted. Backend selected after G1: bwrap with a systemd user scope ([ADR-0028](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md)). The launcher is partly built (filter loader and argument builder in `internal/sandbox`; no process start yet).
+**Status:** Default local execution isolation requirement adopted. Backend selected after G1: bwrap with a systemd user scope ([ADR-0028](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md)). The launcher is built in `internal/sandbox` (filter loader, argument builder and `Launcher.Run`); its duties were checked on the drill host by opt-in host tests with negative controls. Not yet wired to a session or the Gateway.
 
 ## Purpose
 Create, configure, monitor and destroy scoped execution environments for Switchboard-managed agents and sandboxed tools. A sandbox is an isolation policy/boundary, not synonymous with a container.
