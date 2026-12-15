@@ -129,9 +129,14 @@ Defaulting:
 
 The builder derives the filter from the host's Podman default profile (`/usr/share/containers/seccomp.json`) and the host's libseccomp. On the drill host on 2026-12-15 (libseccomp 2.6.0) the source profile's SHA-256 was `9b755202516aee4b45d9d411ab800c20fe4f7af97166a93b7f07d5b16c1a4ecd`. `seccomp_allowlist.py --expect-source-sha256=HEX` refuses to build if the source differs. Building twice from the same source produced byte-identical BPF.
 
+Reference digests for the `--trim` build from that source with libseccomp 2.6.0 (x86_64), recorded 2026-12-15. Two builds matched byte for byte:
+- BPF (4656 bytes): `235e195c122558f26a492689c598a8eea315980860a211ad8ec98bf7bf44bd1d`
+- JSON: `1b2b08423d5bfbf27151c0dc4091c7040478505e63f933f5a4ba368ed7ddb3e7`
+
+These describe one host and one libseccomp version. A different digest after a SteamOS update means the filter changed and needs review; it is not proof that the filter is wrong. `scripts/g1-drills/post-update-check.sh` rebuilds the filter and compares all three digests; any difference makes its result REVIEW.
+
 Still open before production; the drills do not settle these:
 - pin or own the source policy in the repository instead of reading it from the host;
-- record digests for the generated BPF and JSON, and the libseccomp version used to build them;
 - make generation reproducible across hosts, not only repeatable on one host;
 - add behavioural tests in CI that load the generated filter and check allowed, ENOSYS, EPERM and EAFNOSUPPORT outcomes.
 

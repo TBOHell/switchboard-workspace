@@ -356,3 +356,14 @@ The owner supplied an independent second-pass review of PR #5 at `646ea38`. Each
 Also noted by the review and still true: CI skips the offline-isolation check when a runner cannot create a network namespace, and that is not a pass. CI does not run the G1 drills.
 
 Verification on this host: `go build ./...`, `go vet ./...`, `gofmt -l .` (clean), `go test ./...` and `scripts/verify.sh` all passed. `go test -race` could not run because there is no C compiler here, and none was installed.
+
+## Post-handoff update — policy digests and CI race tests (2026-12-15)
+
+**Done (no new owner decisions needed)**
+- Reference digests for the trimmed seccomp build (source, BPF and JSON, libseccomp 2.6.0) are recorded in `docs/implementation/g1-seccomp-allowlist-review.md`. Two builds matched byte for byte.
+- `post-update-check.sh` now rebuilds the filter and compares all three digests before it re-runs the drills. Any difference makes the result REVIEW. Negative control: a wrong reference BPF digest gave `policy_bpf_digest=DIFF` and exit 1.
+- CI `go` job: added `go test -race ./...`. It can't run on this host (no C compiler, and installing one is not approved), so its first result will come from CI.
+
+**Still open for finding 6, before production:** pinning or owning the source policy in the repository (this is an architecture decision for the owner), generation that is reproducible across hosts, and behavioural filter tests in CI.
+
+**Resume point:** unchanged. Candidate next work still needs owner say-so: host restart recovery (reboot), credentialed runs (Gateway design), FreeCAD and VS Code (installs), and pinning the seccomp source policy in the repository.
