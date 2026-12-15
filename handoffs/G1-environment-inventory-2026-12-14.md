@@ -273,3 +273,32 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 - Long-running sessions and host restart recovery.
 - Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).
 - Porting the launcher-duty checks into Go tests once the launcher exists.
+
+## Post-handoff update — seventh follow-up (2026-12-15)
+
+**Owner decision in conversation (second "Push and continue"):** the commits up to `eca4864` were pushed to `origin/impl/g1-environment-inventory`. That approval covered that one push only.
+
+**Done**
+- Seventh follow-up drill: `scripts/g1-drills/run-followups7.sh` and `longrun.sh`, plus a worker count for `probe.py cpu`. Evidence is in `evidence/g1/g1-followup7-agent-cli-limits-long-session-steamdeck-2026-12-15.txt`. It was scanned for private data and is clean. Its 84 bytes of stderr are two bash "Terminated" notices from the OOM and wall-time runs.
+- The results document, ADR-0028 evidence, open questions, phase-B progress and the decision register are updated.
+
+**Findings**
+- The installed agent CLI starts under the trimmed filter (version, help, and a prompt run that stops at "not logged in"). No SIGSYS. Nothing was installed.
+- The memory, task, CPU and `RuntimeMaxSec` limits are enforced; each control without the scope differs.
+- Scopes that end in `oom-kill` or `timeout` stay loaded as failed. The launcher must read the unit Result and run `systemctl --user reset-failed`.
+- An OOM ends the session with SIGTERM (143) because of `OOMPolicy=stop`; report the end reason from the unit Result.
+- A 20-minute session: 72 iterations, 1728/1728 checks passed, memory peak 567 MiB, pids peak 79, no memory events, nothing left behind.
+
+## Resume point — after the seventh follow-up (2026-12-15)
+
+**Branch state:** `impl/g1-environment-inventory`. Everything up to `eca4864` is pushed. The commit that adds the seventh follow-up is local only, and pushing it needs owner approval. No PR has been opened, and main is untouched.
+
+**Owner decisions pending**
+1. Push the local commit (and whether to open a PR against `impl/m1-agent-operations`).
+2. The product RLIMIT_MEMLOCK value.
+
+**Candidate next work (each needs owner say-so)**
+- Host restart recovery (needs a reboot of this device).
+- Credentialed agent runs, which depend on the Gateway design.
+- Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).
+- Porting the launcher-duty checks into Go tests once the launcher exists.

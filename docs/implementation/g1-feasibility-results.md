@@ -438,3 +438,35 @@ Findings:
 - The allowed environment needs PWD (set by bwrap `--chdir`) and LC_CTYPE (Python's PEP 538 locale coercion, set by the interpreter, not passed in). The Go launcher's allow-list test should expect PWD and no LC_CTYPE.
 - Writing the probe turned up two probe bugs, both fixed before this run: the probe's own config fd was counted as a leak, and a "session leader" check that cannot pass under a pid namespace.
 
+
+## Seventh follow-up drill: agent CLI startup, scope limit enforcement, long session
+
+Run on 2026-12-15 with the accepted configuration. Evidence: [evidence/g1/g1-followup7-agent-cli-limits-long-session-steamdeck-2026-12-15.txt](../../evidence/g1/g1-followup7-agent-cli-limits-long-session-steamdeck-2026-12-15.txt). Script: `scripts/g1-drills/run-followups7.sh`.
+
+**Agent CLI startup.** The already-installed `claude` CLI binary (a native executable) was bound read-only into the sandbox with an empty HOME, no credentials and loopback-only networking. Nothing was installed. Output was classified, never copied.
+
+| Run | Filter | Exit | Result |
+| --- | --- | --- | --- |
+| `--version` | none / trimmed | 0 / 0 | valid version both times |
+| `--help` | trimmed | 0 | usage text |
+| `-p "<prompt>"` | none / trimmed | 1 / 1 | "not logged in" both times, in under a second |
+
+No run hit SIGSYS. The CLI starts and reaches its auth check under the trimmed filter, the same as without it. A real agent run needs credentials and network egress, which ADR-0028 routes through the Gateway, so it is not tested here.
+
+**Scope limit enforcement** (each with the scope removed as a negative control):
+
+| Limit | Scoped | Unscoped control | Unit result |
+| --- | --- | --- | --- |
+| MemoryMax=2G, no swap (ask 3072 MiB) | stopped at 2032 MiB, exit 143 | 2560 of 2560 MiB | oom-kill |
+| TasksMax=512 (ask 600 processes) | 509 started, then EAGAIN | 600 started | success |
+| CPUQuota=200% (4 busy workers, 10 s) | 2.01 cores | 3.98 cores | success |
+| RuntimeMaxSec=5 (hold 30 s) | killed at 5 s, exit 143 | without the property an 8 s hold completes | timeout |
+
+**Long session.** One sandbox repeated the build/test workloads and the SQLite workload for 1217 s: 72 iterations, 1728 checks passed, 0 failed, seccomp mode 2 throughout. The scope's memory peaked at 567 MiB and its pids at 79, with no memory events (high, max, oom all 0). After exit, no scope and no processes were left.
+
+Findings:
+- **The scope limits are enforced, not just declared.** Each of the four controls changes the result.
+- **Failed scopes are not garbage-collected.** A scope that ends in `oom-kill` or `timeout` stays loaded as `failed` until `systemctl --user reset-failed`. The launcher must record the unit's Result (it says why the session ended) and then reset it, or failed units pile up.
+- **An OOM ends the whole session with SIGTERM (143), not SIGKILL.** The kernel kills the largest process, then the scope's default `OOMPolicy=stop` makes systemd stop the unit. The launcher should report the end reason from the unit Result, not from the exit code.
+- **`RuntimeMaxSec` works on a transient scope** and is a usable wall-time limit for sessions.
+- **Memory stayed well under the limit over 20 minutes** of repeated builds, with no growth trend (last sample 140 MiB).

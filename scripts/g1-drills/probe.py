@@ -325,11 +325,11 @@ def disk(mb, path):
     emit("disk_written_mib", written)
 
 
-def cpu(seconds):
+def cpu(seconds, workers=2):
     code = f"import time\nt=time.time()\nwhile time.time()-t<{seconds}: pass\n"
     t0 = os.times()
     w0 = time.time()
-    ps = [subprocess.Popen([sys.executable, "-c", code]) for _ in range(2)]
+    ps = [subprocess.Popen([sys.executable, "-c", code]) for _ in range(workers)]
     for p in ps:
         p.wait()
     t1 = os.times()
@@ -770,7 +770,7 @@ def main():
     elif mode == "disk":
         disk(int(sys.argv[2]), sys.argv[3])
     elif mode == "cpu":
-        cpu(float(sys.argv[2]))
+        cpu(float(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 2)
     elif mode == "syscalls":
         syscalls()
     elif mode == "trimcheck":

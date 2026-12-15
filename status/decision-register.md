@@ -51,7 +51,7 @@
 - Relational table map is a design proposal, not migration-ready DDL.
 
 ## Open/evidence-dependent
-Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox launcher regression drills (done in G1 drills; Go test-suite port pending) and agent CLI runs under the filter; remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation; GUI toolkit; local model practicality.
+Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox launcher regression drills (done in G1 drills; Go test-suite port pending) and credentialed agent runs through the Gateway (CLI startup under the filter done); remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation; GUI toolkit; local model practicality.
 
 ## Status meanings
 - **Accepted:** owner-approved direction; implementation may be pending.
