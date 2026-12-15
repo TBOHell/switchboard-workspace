@@ -219,8 +219,9 @@ func TestHandoffArtifactReviewIsSeparateFromReceiptAndApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(reviewed.ArtifactReviews) != 1 || reviewed.ArtifactReviews[0].Disposition != HandoffArtifactApproved ||
-		reviewed.Continuation != nil || reviewed.Acknowledgement != nil {
-		t.Fatalf("artifact review was incorrectly conflated with receipt or continuation: %#v", reviewed)
+		reviewed.Continuation != nil || reviewed.Acknowledgement == nil ||
+		reviewed.Acknowledgement.Disposition != HandoffReceiptDeclined || reviewed.State != HandoffStateDeclined {
+		t.Fatalf("artifact review was incorrectly conflated with declined receipt or continuation: %#v", reviewed)
 	}
 	if verifier.calls != 1 || verifier.projectID != sender.ProjectID || verifier.taskID != sender.TaskID ||
 		verifier.actorID != handoff.Actor.ID || verifier.submissionID != submissionID || verifier.digest != candidateDigest {
