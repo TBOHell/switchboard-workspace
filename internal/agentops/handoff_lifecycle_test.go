@@ -115,7 +115,7 @@ func TestDeclinedHandoffCannotContinue(t *testing.T) {
 	if err != nil || declined.State != HandoffStateDeclined {
 		t.Fatalf("decline failed: %#v %v", declined, err)
 	}
-	pack := continuationEntryPack(t, handoff.HandoffID, declined.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	pack := continuationEntryPack(t, handoff.HandoffID, record.Digest, declined.Acknowledgement.AcknowledgedAt.Add(time.Second))
 	service.now = func() time.Time { return pack.CreatedAt.Add(time.Second) }
 	if _, err := service.StartContinuation(ctx, handoff.HandoffID, record.Digest, "recipient-agent-1", "new-session", pack); !errors.Is(err, ErrHandoffDeclined) {
 		t.Fatalf("declined handoff must not continue: %v", err)
@@ -129,7 +129,7 @@ func TestContinuationRequiresAcknowledgedHandoffAndCreatesNewSession(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	pack := continuationEntryPack(t, handoff.HandoffID, service.now().Add(time.Second))
+	pack := continuationEntryPack(t, handoff.HandoffID, record.Digest, service.now().Add(time.Second))
 	if _, err := service.StartContinuation(ctx, handoff.HandoffID, record.Digest, "recipient-agent-1", "new-session-1", pack); !errors.Is(err, ErrHandoffNotAcknowledged) {
 		t.Fatalf("unacknowledged handoff must not continue: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestContinuationRequiresAcknowledgedHandoffAndCreatesNewSession(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	pack = continuationEntryPack(t, handoff.HandoffID, ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	pack = continuationEntryPack(t, handoff.HandoffID, record.Digest, ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
 	service.now = func() time.Time { return pack.CreatedAt.Add(time.Second) }
 	continued, err := service.StartContinuation(ctx, handoff.HandoffID, record.Digest, "recipient-agent-1", "new-session-1", pack)
 	if err != nil {
@@ -168,7 +168,7 @@ func TestContinuationRejectsTaskSessionAndHandoffSubstitution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pack := continuationEntryPack(t, handoff.HandoffID, ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	pack := continuationEntryPack(t, handoff.HandoffID, record.Digest, ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
 	service.now = func() time.Time { return pack.CreatedAt.Add(time.Second) }
 	wrongTask := pack
 	wrongTask.TaskID = "other-task"
@@ -181,7 +181,7 @@ func TestContinuationRejectsTaskSessionAndHandoffSubstitution(t *testing.T) {
 	if _, err := service.StartContinuation(ctx, handoff.HandoffID, record.Digest, "recipient-agent-1", "new-1", pack); err != nil {
 		t.Fatal(err)
 	}
-	otherHandoff := continuationEntryPack(t, handoff.HandoffID, ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	otherHandoff := continuationEntryPack(t, handoff.HandoffID, record.Digest, ack.Acknowledgement.AcknowledgedAt.Add(time.Second))
 	otherHandoff.ContinuationHandoff = "other-handoff"
 	otherHandoff.PackID, otherHandoff.Digest = calculateEntryPackDigest(otherHandoff)
 	service.now = func() time.Time { return otherHandoff.CreatedAt.Add(time.Second) }
@@ -262,9 +262,14 @@ func TestReviewRejectsUnlinkedStaleOrUnverifiedStagedArtifacts(t *testing.T) {
 	}
 }
 
-func continuationEntryPack(t *testing.T, handoffID string, requestedAt time.Time) EntryPack {
+func continuationEntryPack(t *testing.T, handoffID, handoffDigest string, requestedAt time.Time) EntryPack {
 	t.Helper()
 	project, request, role, adapter := testEntryInputs()
+	for i := range project.Handoffs {
+		if project.Handoffs[i].Source.ID == handoffID {
+			project.Handoffs[i].Source.Digest = handoffDigest
+		}
+	}
 	request.Mode = TaskModeContinue
 	request.ContinuationHandoffID = handoffID
 	request.RequestedAt = requestedAt
