@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check G1 inventory script syntax
+        run: bash -n scripts/g1-inventory.sh
       - uses: actions/setup-go@v5
         with:
           go-version: "1.23.x"
