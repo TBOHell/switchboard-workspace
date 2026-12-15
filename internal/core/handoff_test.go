@@ -335,6 +335,44 @@ func TestContinueCreatesNewRequestedSessionWithExactHandoffContext(t *testing.T)
 	}
 }
 
+func TestContinueRejectsNonRecipientAndDeclinedReceipt(t *testing.T) {
+	f := newHandoffCoreFixture(t)
+	f.actAs("someone-else")
+	if _, err := f.core.Continue(context.Background(), f.record.Handoff.HandoffID, f.record.Digest); !errors.Is(err, ErrNotAuthorized) {
+		t.Fatalf("non-recipient must not continue, got %v", err)
+	}
+
+	f.actAs("recipient")
+	if _, err := f.core.Acknowledge(context.Background(), f.record.Handoff.HandoffID, f.record.Digest, agentops.HandoffReceiptDeclined); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.core.Continue(context.Background(), f.record.Handoff.HandoffID, f.record.Digest); !errors.Is(err, agentops.ErrHandoffDeclined) {
+		t.Fatalf("declined receipt should return the specific declined error, got %v", err)
+	}
+}
+
+func TestContinueRejectsExistingManagedSessionIDBeforeLifecycleTransition(t *testing.T) {
+	f := newHandoffCoreFixture(t)
+	f.acknowledge(t)
+	f.sessions.managed["continuation-session"] = ManagedSession{
+		OwnerID: "unrelated-owner",
+		Lifecycle: agentops.SessionLifecycle{
+			SessionID: "continuation-session", ProjectID: "other-project", TaskID: "other-task",
+			State: agentops.SessionCompleted, UpdatedAt: f.clock(),
+		},
+	}
+	if _, err := f.core.Continue(context.Background(), f.record.Handoff.HandoffID, f.record.Digest); !errors.Is(err, ErrSessionIDConflict) {
+		t.Fatalf("existing managed session ID must be rejected before continuation, got %v", err)
+	}
+	loaded, err := f.core.lifecycle.Get(context.Background(), f.record.Handoff.HandoffID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Continuation != nil || f.sessions.registerCalls != 0 {
+		t.Fatal("session ID collision must not leave an orphaned continued handoff")
+	}
+}
+
 func TestContinueBlocksStaleSourceContext(t *testing.T) {
 	f := newHandoffCoreFixture(t)
 	f.acknowledge(t)
