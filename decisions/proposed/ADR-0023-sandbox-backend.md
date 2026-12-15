@@ -1,6 +1,6 @@
 # ADR-0023: Evaluate rootless Podman and Bubblewrap for managed sandbox execution
 
-**Status:** Proposed — G1 evidence required  
+**Status:** Superseded by [ADR-0028](../accepted/ADR-0028-bubblewrap-sandbox-backend.md) on 2026-12-14. Kept for history; not current.  
 **Related:** ADR-0008; Sandbox Manager; G1 feasibility plan.
 
 ## Context

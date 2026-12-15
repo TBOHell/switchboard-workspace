@@ -1,10 +1,10 @@
 # G1 seccomp allow-list review — call by call
 
-**Status:** Draft review for owner sign-off. Nothing here is accepted until the owner signs off on the items in [Owner sign-off](#owner-sign-off).
+**Status:** Approved. The owner signed off on every item in [Owner sign-off](#owner-sign-off) on 2026-12-14, together with accepting ADR-0028.
 **Date:** 2026-12-14
 **Scope:** the bwrap launcher filter built by `scripts/g1-drills/seccomp_allowlist.py --trim`, x86_64, no capabilities.
 **Evidence:** `evidence/g1/g1-followup4-allowlist-trim-steamdeck-2026-12-14.txt` (Steam Deck target host).
-**Related:** [G1 feasibility results](g1-feasibility-results.md), ADR-0023, ADR-0028 (proposed).
+**Related:** [G1 feasibility results](g1-feasibility-results.md), ADR-0023 (superseded), [ADR-0028](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md) (accepted).
 
 ## Background
 
@@ -43,7 +43,7 @@ seccomp sees each argument as 64 bits, but the kernel truncates `int` arguments 
 
 The base list allowed `ioctl` with no conditions. TIOCSTI returned EIO only because this host sets `dev.tty.legacy_tiocsti=0`. Under the trimmed filter, TIOCSTI and TIOCLINUX return EPERM no matter how the host sysctl is set. TIOCLINUX matters because it can paste the console selection on a virtual terminal.
 
-## Trims (candidate; owner sign-off needed)
+## Trims (approved 2026-12-14)
 
 Each trimmed call now gets ENOSYS. The evidence column shows the result without a filter, then under the base list, then under the trimmed list.
 
@@ -127,11 +127,11 @@ Defaulting:
 
 ## Owner sign-off
 
-These items need explicit owner approval. The drills ran them as candidates only.
+The owner approved all five items in conversation on 2026-12-14 ("Aprove all keep working").
 1. **Trims:** remove `reboot modify_ldt epoll_ctl_old epoll_wait_old fanotify_mark set_thread_area get_thread_area remap_file_pages memfd_secret`.
 2. **Socket families:** allow only unix, inet, inet6 and netlink (minus audit). AF_ALG and AF_VSOCK are refused.
 3. **ioctl rule:** EPERM for TIOCSTI and TIOCLINUX, written as complement allow rules on the low 32 bits.
-4. **RLIMIT pins:** the launcher sets RLIMIT_RTPRIO=0 and RLIMIT_NICE=0, and sets RLIMIT_MEMLOCK explicitly.
+4. **RLIMIT pins:** the launcher sets RLIMIT_RTPRIO=0 and RLIMIT_NICE=0, and sets RLIMIT_MEMLOCK explicitly. Drilled in the fifth follow-up: the pins must set hard limits too, because this host's inherited NICE hard limit of 28 otherwise allows nice -8.
 5. **ENOSYS for future calls:** new kernel calls stay blocked until the list is reviewed and updated.
 
 The "keep with notes" groups need no change to the filter, but their notes become launcher or product requirements in ADR-0028.

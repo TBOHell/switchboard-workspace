@@ -1,8 +1,9 @@
-# ADR-0028: Bubblewrap with a systemd user scope as the managed sandbox backend
+# ADR-0028 — Bubblewrap with a systemd user scope as the managed sandbox backend
 
-**Status:** Proposed — owner review required. The owner chose the backend and the io_uring block in conversation on 2026-12-14; this ADR records those choices and is not binding until accepted.
-**Supersedes (when accepted):** ADR-0023 (evaluation only; G1 drills are complete).
-**Related:** ADR-0008; ADR-0023; ADR-0024; Sandbox Manager; [G1 feasibility results](../../docs/implementation/g1-feasibility-results.md); [G1 seccomp allow-list review](../../docs/implementation/g1-seccomp-allowlist-review.md).
+**Status:** Accepted  
+**Date:** 2026-12-14  
+**Supersedes:** ADR-0023 (evaluation only; G1 drills are complete).
+**Related:** ADR-0008; ADR-0023 (superseded); ADR-0024; Sandbox Manager; [G1 feasibility results](../../docs/implementation/g1-feasibility-results.md); [G1 seccomp allow-list review](../../docs/implementation/g1-seccomp-allowlist-review.md).
 
 ## Context
 
@@ -19,7 +20,7 @@ Configured as tested, both candidates enforced filesystem grants, PID isolation,
 
 The drills also showed that Node.js opens an io_uring ring by default on this host. io_uring operations bypass seccomp argument checks, and every workload passed with io_uring denied.
 
-## Decision (proposed)
+## Decision
 
 1. **Backend.** Managed sessions run under Bubblewrap inside a transient systemd user scope. The Sandbox Manager interface stays backend-neutral, so another backend can be added later through a new ADR.
 2. **io_uring is blocked.** `io_uring_setup`, `io_uring_enter` and `io_uring_register` return ENOSYS. Runtimes fall back to their thread pools.
@@ -31,7 +32,7 @@ The drills also showed that Node.js opens an io_uring ring by default on this ho
    - `socket` limited to unix, inet, inet6 and netlink minus audit;
    - EPERM for 24 namespace, mount, tracing, keyring and similar calls.
 
-   The trims, the socket families and the ioctl rule need the owner sign-off listed in the review.
+   The owner signed off on the trims, the socket families and the ioctl rule on 2026-12-14 (see the review's sign-off section).
 4. **Launcher duties.** The launcher must:
    - pass `--unshare-all --die-with-parent --new-session --clearenv --cap-drop ALL --unshare-user --disable-userns --assert-userns-disabled`;
    - close every inherited fd except the ones it passes on purpose;
@@ -70,12 +71,16 @@ Sandbox Manager (launcher, filter builder, scope management), the session status
 
 - `evidence/g1/` baseline and follow-up files 1 to 4 for 2026-12-14, Steam Deck target host.
 - `scripts/g1-drills/`: the drill scripts, the filter builders and the probe.
+- Fifth follow-up (after acceptance): `evidence/g1/g1-followup5-rlimit-pins-sqlite-steamdeck-2026-12-14.txt`. It is the first regression drill for the RLIMIT pin duty. It found that the host's inherited RLIMIT_NICE hard limit (28) lets a fully hardened, filtered process reach nice -8; the pins stop that. Implementation note, not a change to the decision: the pins work only if they set the hard limit as well as the soft limit.
 
-Still needed: agent CLI and database runs, long-running sessions, host restart recovery, and Gateway drills.
+Still needed: agent CLI runs (a SQLite workload passed in the fifth follow-up), long-running sessions, host restart recovery, and Gateway drills.
 
-## Decision request
+## Owner approval
 
-1. Accept the backend choice: bwrap plus a systemd user scope.
-2. Accept that io_uring is blocked.
-3. Sign off on the allow-list review items: trims, socket families, the ioctl rule, RLIMIT pins and ENOSYS for future calls.
-4. Mark ADR-0023 superseded once this ADR is accepted.
+The owner approved the following in conversation on 2026-12-14 ("Aprove all keep working"):
+1. The backend choice: bwrap plus a systemd user scope.
+2. Blocking io_uring.
+3. The allow-list review items: the nine trims, the socket family restriction, the TIOCSTI/TIOCLINUX ioctl rule, the RLIMIT pins (RTPRIO=0, NICE=0, explicit MEMLOCK) and ENOSYS for future calls.
+4. Marking ADR-0023 superseded.
+
+Acceptance records the decision only. The launcher, the filter builder and the regression drills are not implemented yet.
