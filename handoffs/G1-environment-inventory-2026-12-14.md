@@ -49,3 +49,35 @@ The owner confirmed the target host: a Steam Deck running SteamOS 3.9.8, which w
 Observed presence only: Podman 6.0.2, Bubblewrap 0.12.0 and Flatpak 1.18.4 are installed; user and network namespaces are visible (max_user_namespaces=59068); cgroup v2 lists cpu, memory, io and pids controllers; enabled LSMs are capability, landlock, lockdown, yama and bpf. This is not enforcement evidence.
 
 **Next action:** run the controlled per-dimension G1 feasibility drills on this host in a Desktop Mode session. No backend is selected.
+
+## Post-handoff update — G1 feasibility drills run on the target host
+
+The owner told the agent to run all G1 drills on the Steam Deck ("i aprove all keep working", 2026-12-14). That approval covered running the drills only. It is not approval of the ADR-0023 evaluation order, and it is not a backend selection.
+
+**Files changed**
+- `scripts/g1-drills/run-drills.sh`: the drill harness. It plants canaries and listeners, runs the probe on the host as a control and then in each sandbox profile, and cleans up everything it created.
+- `scripts/g1-drills/probe.py`: the in-sandbox probe. It prints only booleans, counts and outcome codes.
+- `scripts/g1-drills/host_listeners.py`: host-side loopback and Unix-socket listeners used as targets.
+- `evidence/g1/g1-drills-steamdeck-2026-12-14.txt`: key=value output of the final full run, plus startup timings.
+- `docs/implementation/g1-feasibility-results.md`: per-capability classification, bypasses, untested items, performance cost, setup needs and a recommendation.
+
+**Evidence summary**
+- The bwrap and rootless Podman baselines enforce filesystem, PID, network-denial and credential isolation as tested.
+- Resource limits on pids, memory, CPU and `/tmp` are enforced for both.
+- Bypasses and gaps:
+  - bwrap passes inherited fds and has no seccomp filter by default.
+  - Both allow nested user namespaces. bwrap `--disable-userns` fixes that for bwrap.
+  - Podman containers outlive a killed client.
+  - Neither workspace disk quota nor disk I/O limits are available.
+  - Krita's Flatpak leaks environment variables, fds and filtered D-Bus even with tightened permissions.
+- Raw stderr stays outside the repository.
+- The evidence was checked: it contains no hostnames, home paths, addresses or secrets.
+
+**Not tested:** packet capture (needs root), IPv6 (the host has no route), Gateway exit and Local Core survival (there is no Gateway yet), host restart, encrypted DNS by name, FreeCAD and VS Code (not installed), a real unbounded fork bomb.
+
+**Open questions for the owner**
+1. Approve the ADR-0023 evaluation order (open item 5).
+2. Choose a backend. The tentative recommendation is bwrap in a systemd user scope, provided a seccomp-filter drill passes first.
+3. Approve the follow-up drills listed in the results document.
+
+**Next action:** the owner reviews `docs/implementation/g1-feasibility-results.md`. After that, run the bwrap seccomp and `/proc/sysrq-trigger` masking drills, then draft the backend-selection ADR.

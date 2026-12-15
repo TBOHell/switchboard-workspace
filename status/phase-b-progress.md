@@ -235,3 +235,5 @@ G1 preparation adds a read-only target-host inventory helper at `scripts/g1-inve
 The local API/transport baseline and ADR-0023 sandbox evaluation order remain owner-review items. No implementation choice is inferred from this preparation work.
 
 Target-host inventory was captured on the owner-confirmed Switchboard host (Steam Deck, SteamOS 3.9.8, Desktop Mode windowed use) and retained at [evidence/g1/g1-inventory-steamdeck-2026-12-14.txt](../evidence/g1/g1-inventory-steamdeck-2026-12-14.txt). It is presence/configuration data only; the G1 feasibility drills have not been run.
+
+G1 feasibility drills were run on the target host and are recorded in [G1 feasibility results](../docs/implementation/g1-feasibility-results.md), with raw evidence in [evidence/g1/g1-drills-steamdeck-2026-12-14.txt](../evidence/g1/g1-drills-steamdeck-2026-12-14.txt). Each capability is classified separately; there is no single overall rating. Known bypasses and untested items are disclosed. The Gateway-exit acceptance check could not be run because no Gateway exists yet. No backend has been selected, and ADR-0023 remains Proposed until the owner reviews it.
