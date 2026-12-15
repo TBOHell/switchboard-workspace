@@ -1,0 +1,27 @@
+//go:build !(linux && amd64)
+
+package core
+
+import (
+	"context"
+	"errors"
+)
+
+// Sessions is the Sandbox Manager state Core holds after startup. On this
+// platform there is no sandbox, so agent sessions are always blocked.
+type Sessions struct {
+	Work string
+	Err  error
+}
+
+// Blocked reports whether agent sessions may not start.
+func (s Sessions) Blocked() bool { return true }
+
+// Recovered is one sandbox scope that startup recovery killed or cleared.
+type Recovered struct{ Unit, Action string }
+
+// StartSessions reports that agent sessions are blocked: the ADR-0028
+// sandbox exists only for linux/amd64.
+func StartSessions(context.Context, string, []string, func(Recovered)) Sessions {
+	return Sessions{Err: errors.New("the sandbox is not available on this platform")}
+}

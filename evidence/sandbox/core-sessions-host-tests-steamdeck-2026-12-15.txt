@@ -1,0 +1,95 @@
+# Core starts the sandbox and checks the work folder at serve (owner decision 2026-12-15)
+# host: Steam Deck (x86_64), Desktop Mode, bubblewrap 0.12.0, kernel 7.2, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v ./internal/sandbox/ ./internal/core/
+#   (both packages, unit and host tests: 351 PASS, 0 FAIL, 0 SKIP; afterwards 0 sb-sandbox-* units remained).
+#   internal/sandbox: ok (11.6 s). The lines below are the full internal/core output from that run.
+# Evidence class: Core host test plus an sb serve smoke test. StartSessions ran home.EnsureWork against the
+#   Switchboard home and the given originals, then Launcher Startup (canary and scope recovery).
+#   Unit tests (fake dependencies) are listed separately from TestHostStartSessions, which used the real
+#   launcher and real temporary folders.
+# What this shows: a work folder that overlaps the Switchboard home or a registered original is refused,
+#   is not created, and leaves agent sessions blocked while Core keeps running. It does not show the
+#   original lock or a persistent original registry; neither exists yet (serve passes no originals).
+# setup: temporary folders only. Temp paths are redacted to <tmp>.
+
+## internal/core (unit tests and TestHostStartSessions)
+=== RUN   TestPermissionGrantHandoffReviewAuthorizerRequiresExactGrant
+--- PASS: TestPermissionGrantHandoffReviewAuthorizerRequiresExactGrant (0.00s)
+=== RUN   TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard
+=== RUN   TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/different_project
+=== RUN   TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/different_task
+=== RUN   TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/different_handoff
+=== RUN   TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/wildcard_resource
+--- PASS: TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard (0.00s)
+    --- PASS: TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/different_project (0.00s)
+    --- PASS: TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/different_task (0.00s)
+    --- PASS: TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/different_handoff (0.00s)
+    --- PASS: TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard/wildcard_resource (0.00s)
+=== RUN   TestPermissionGrantHandoffReviewAuthorizerFailsClosedOnUnavailableSource
+--- PASS: TestPermissionGrantHandoffReviewAuthorizerFailsClosedOnUnavailableSource (0.00s)
+=== RUN   TestHandoffCoreRequiresAllTrustedDependencies
+--- PASS: TestHandoffCoreRequiresAllTrustedDependencies (0.00s)
+=== RUN   TestPublishRejectsSessionOwnedByAnotherPrincipal
+--- PASS: TestPublishRejectsSessionOwnedByAnotherPrincipal (0.00s)
+=== RUN   TestPublishScopesRecipientResolutionAndRejectsSelfRecipient
+--- PASS: TestPublishScopesRecipientResolutionAndRejectsSelfRecipient (0.00s)
+=== RUN   TestAcknowledgeUsesAuthenticatedRecipient
+--- PASS: TestAcknowledgeUsesAuthenticatedRecipient (0.00s)
+=== RUN   TestPublishRetriesAreIdempotentAndContradictionsConflict
+--- PASS: TestPublishRetriesAreIdempotentAndContradictionsConflict (0.00s)
+=== RUN   TestAcknowledgeRetriesAreIdempotentAndContradictionsConflict
+--- PASS: TestAcknowledgeRetriesAreIdempotentAndContradictionsConflict (0.00s)
+=== RUN   TestContinueCreatesNewRequestedSessionWithExactHandoffContext
+--- PASS: TestContinueCreatesNewRequestedSessionWithExactHandoffContext (0.00s)
+=== RUN   TestContinueRejectsNonRecipientAndDeclinedReceipt
+--- PASS: TestContinueRejectsNonRecipientAndDeclinedReceipt (0.00s)
+=== RUN   TestContinueRejectsExistingManagedSessionIDBeforeLifecycleTransition
+--- PASS: TestContinueRejectsExistingManagedSessionIDBeforeLifecycleTransition (0.00s)
+=== RUN   TestContinueBlocksStaleSourceContext
+--- PASS: TestContinueBlocksStaleSourceContext (0.00s)
+=== RUN   TestContinueRetryReconcilesStoredPackAfterRegistrationFailure
+--- PASS: TestContinueRetryReconcilesStoredPackAfterRegistrationFailure (0.00s)
+=== RUN   TestReviewRequiresScopedAuthorizationAndRejectsSelfReview
+--- PASS: TestReviewRequiresScopedAuthorizationAndRejectsSelfReview (0.00s)
+=== RUN   TestReviewPreservesStagingCancellation
+--- PASS: TestReviewPreservesStagingCancellation (0.00s)
+=== RUN   TestReviewPreservesAuthorizationCancellation
+--- PASS: TestReviewPreservesAuthorizationCancellation (0.00s)
+=== RUN   TestStartSessionsReady
+--- PASS: TestStartSessionsReady (0.00s)
+=== RUN   TestStartSessionsBlocked
+=== RUN   TestStartSessionsBlocked/work_folder_refused
+=== RUN   TestStartSessionsBlocked/work_folder_unresolved
+=== RUN   TestStartSessionsBlocked/startup_fails
+=== RUN   TestStartSessionsBlocked/both_fail
+=== RUN   TestStartSessionsBlocked/no_launcher
+--- PASS: TestStartSessionsBlocked (0.00s)
+    --- PASS: TestStartSessionsBlocked/work_folder_refused (0.00s)
+    --- PASS: TestStartSessionsBlocked/work_folder_unresolved (0.00s)
+    --- PASS: TestStartSessionsBlocked/startup_fails (0.00s)
+    --- PASS: TestStartSessionsBlocked/both_fail (0.00s)
+    --- PASS: TestStartSessionsBlocked/no_launcher (0.00s)
+=== RUN   TestHostStartSessions
+=== RUN   TestHostStartSessions/ready
+=== RUN   TestHostStartSessions/work_inside_home_blocked
+=== RUN   TestHostStartSessions/work_inside_original_blocked
+--- PASS: TestHostStartSessions (0.16s)
+    --- PASS: TestHostStartSessions/ready (0.05s)
+    --- PASS: TestHostStartSessions/work_inside_home_blocked (0.05s)
+    --- PASS: TestHostStartSessions/work_inside_original_blocked (0.06s)
+PASS
+ok  	github.com/TBOHell/switchboard-workspace/internal/core	0.171s
+
+## sb serve smoke test
+# command: SWITCHBOARD_HOME=<tmp>/home SWITCHBOARD_WORK=<work> timeout 3 sb serve
+# exit=124 is the timeout stopping a Core that was still listening.
+== separate work folder (<tmp>/work)
+Agent sessions: ready (work folder checked, sandbox canary passed)
+Switchboard Core listening on local socket. Home: <tmp>/home
+exit=124
+work folder mode: 700
+== work folder inside the home (<tmp>/home/work)
+Agent sessions: blocked: work folder overlaps the Switchboard home
+Switchboard Core listening on local socket. Home: <tmp>/home
+exit=124
+refused work folder exists: no

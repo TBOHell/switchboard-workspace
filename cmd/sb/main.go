@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/TBOHell/switchboard-workspace/internal/core"
 	"github.com/TBOHell/switchboard-workspace/internal/healthipc"
 	"github.com/TBOHell/switchboard-workspace/internal/home"
 	"github.com/TBOHell/switchboard-workspace/internal/instance"
@@ -76,6 +77,17 @@ func serve(root string, stdout io.Writer) error {
 	defer server.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Agent sessions are prepared after the instance lock is held, so only
+	// one Core recovers sandbox scopes. A failure blocks sessions only.
+	// No originals are registered persistently yet.
+	sessions := core.StartSessions(ctx, root, nil, func(r core.Recovered) {
+		fmt.Fprintf(stdout, "Recovered sandbox scope %s: %s\n", r.Unit, r.Action)
+	})
+	if sessions.Blocked() {
+		fmt.Fprintf(stdout, "Agent sessions: blocked: %v\n", sessions.Err)
+	} else {
+		fmt.Fprintln(stdout, "Agent sessions: ready (work folder checked, sandbox canary passed)")
+	}
 	fmt.Fprintf(stdout, "Switchboard Core listening on local socket. Home: %s\n", root)
 	return server.Serve(ctx)
 }
