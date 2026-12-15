@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/TBOHell/switchboard-workspace/internal/agentops"
 )
@@ -16,6 +17,7 @@ var (
 	ErrUnauthenticated = errors.New("authenticated principal is unavailable")
 	ErrNotAuthorized   = errors.New("principal is not authorized for this handoff operation")
 	ErrSessionMissing  = errors.New("managed session was not found")
+	ErrSessionIDConflict = errors.New("continuation session ID is already in use")
 )
 
 // Principal is produced only by the trusted authentication boundary. Request
@@ -41,8 +43,9 @@ type ManagedSessionRepository interface {
 }
 
 type RecipientDirectory interface {
-	// ResolveRecipient maps a user/agent selector to a canonical principal ID.
-	ResolveRecipient(ctx context.Context, selector string) (string, error)
+	// ResolveRecipient maps a selector to a canonical principal eligible for
+	// this exact project/task. Implementations must not resolve the sender as recipient.
+	ResolveRecipient(ctx context.Context, selector, projectID, taskID string) (string, error)
 }
 
 type ContinueEntryPackFactory interface {
@@ -57,7 +60,10 @@ type ContinuationSessionIDSource interface {
 type HandoffReviewAuthorization struct {
 	PrincipalID     string
 	ProjectID       string
+	TaskID          string
 	HandoffID       string
+	HandoffDigest   string
+	HandoffActorID  string
 	SubmissionID    string
 	CandidateDigest string
 }
@@ -114,7 +120,8 @@ func (core *HandoffCore) principal(ctx context.Context) (Principal, error) {
 		return Principal{}, err
 	}
 	principal, err := core.principals.CurrentPrincipal(ctx)
-	if err != nil || strings.TrimSpace(principal.ID) == "" || strings.TrimSpace(principal.ID) != principal.ID {
+	if err != nil || strings.TrimSpace(principal.ID) == "" ||
+		strings.TrimSpace(principal.ID) != principal.ID || strings.IndexFunc(principal.ID, unicode.IsControl) >= 0 {
 		return Principal{}, ErrUnauthenticated
 	}
 	return principal, nil
@@ -142,8 +149,15 @@ func (core *HandoffCore) Publish(ctx context.Context, senderSessionID, recipient
 		handoff.Actor.ID != principal.ID || handoff.Actor.SessionID != senderSessionID {
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
-	recipientID, err := core.recipients.ResolveRecipient(ctx, recipientSelector)
-	if err != nil || strings.TrimSpace(recipientID) == "" || strings.TrimSpace(recipientID) != recipientID {
+	recipientID, err := core.recipients.ResolveRecipient(ctx, recipientSelector, handoff.ProjectID, handoff.TaskID)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return agentops.HandoffLifecycleRecord{}, ctxErr
+		}
+		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
+	}
+	if strings.TrimSpace(recipientID) == "" || strings.TrimSpace(recipientID) != recipientID ||
+		recipientID == principal.ID {
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
 	return core.lifecycle.Publish(ctx, sender.Lifecycle, recipientID, handoff)
@@ -165,9 +179,10 @@ func (core *HandoffCore) Acknowledge(ctx context.Context, handoffID, digest stri
 	return core.lifecycle.Acknowledge(ctx, handoffID, digest, principal.ID, disposition)
 }
 
-// Continue creates a fresh Entry Pack and a new Requested session. Session IDs
-// are stable per handoff so a retry can finish registration after an interrupted
-// Core request without creating a competing continuation.
+// Continue creates a fresh Entry Pack and a new Requested session. Once the
+// lifecycle record contains a continuation, every retry reconciles from its
+// persisted session and exact Entry Pack; it never rebuilds context or allocates
+// a new continuation identity.
 func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string) (agentops.HandoffLifecycleRecord, error) {
 	principal, err := core.principal(ctx)
 	if err != nil {
@@ -180,7 +195,34 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 	if record.RecipientID != principal.ID || record.Digest != digest {
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
-	if record.Acknowledgement == nil || record.Acknowledgement.Disposition != agentops.HandoffReceiptReceived {
+
+	if record.Continuation != nil {
+		stored := record.Continuation
+		pack := stored.EntryPack
+		if stored.HandoffDigest != digest || stored.ReceiverID != principal.ID ||
+			stored.EntryPackDigest != pack.Digest || stored.EntryPackID != pack.PackID ||
+			stored.Session.EntryPackID != pack.PackID {
+			return agentops.HandoffLifecycleRecord{}, agentops.ErrHandoffConflict
+		}
+		if err := agentops.ValidateEntryPack(pack); err != nil || len(pack.StaleReferences) != 0 {
+			return agentops.HandoffLifecycleRecord{}, fmt.Errorf("stored continuation Entry Pack is invalid or stale: %w", err)
+		}
+		if err := core.sessions.RegisterRequestedSession(ctx, principal.ID, stored.Session, pack); err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return agentops.HandoffLifecycleRecord{}, ctxErr
+			}
+			return agentops.HandoffLifecycleRecord{}, fmt.Errorf("reconcile requested continuation session from stored handoff record: %w", err)
+		}
+		return record, nil
+	}
+
+	if record.Acknowledgement == nil {
+		return agentops.HandoffLifecycleRecord{}, agentops.ErrHandoffNotAcknowledged
+	}
+	if record.Acknowledgement.Disposition == agentops.HandoffReceiptDeclined {
+		return agentops.HandoffLifecycleRecord{}, agentops.ErrHandoffDeclined
+	}
+	if record.Acknowledgement.Disposition != agentops.HandoffReceiptReceived {
 		return agentops.HandoffLifecycleRecord{}, agentops.ErrHandoffNotAcknowledged
 	}
 	now := core.now().UTC()
@@ -190,6 +232,13 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 	}
 	if err := agentops.ValidateEntryPack(pack); err != nil {
 		return agentops.HandoffLifecycleRecord{}, fmt.Errorf("validate continuation Entry Pack: %w", err)
+	}
+	if len(pack.StaleReferences) != 0 {
+		return agentops.HandoffLifecycleRecord{}, errors.New("stale source context blocks handoff continuation")
+	}
+	if pack.ProjectID != record.Handoff.ProjectID || pack.TaskID != record.Handoff.TaskID ||
+		pack.Mode != agentops.TaskModeContinue || pack.ContinuationHandoff != handoffID {
+		return agentops.HandoffLifecycleRecord{}, errors.New("continuation Entry Pack does not match the handoff project/task")
 	}
 	if pack.CreatedAt.Before(record.Acknowledgement.AcknowledgedAt) || now.Before(pack.CreatedAt) {
 		return agentops.HandoffLifecycleRecord{}, errors.New("continuation Entry Pack timestamp is outside the permitted interval")
@@ -205,7 +254,11 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 	if continued.Continuation == nil {
 		return agentops.HandoffLifecycleRecord{}, errors.New("lifecycle returned no continuation record")
 	}
-	if err := core.sessions.RegisterRequestedSession(ctx, principal.ID, continued.Continuation.Session, pack); err != nil {
+	storedPack := continued.Continuation.EntryPack
+	if err := core.sessions.RegisterRequestedSession(ctx, principal.ID, continued.Continuation.Session, storedPack); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return agentops.HandoffLifecycleRecord{}, ctxErr
+		}
 		return agentops.HandoffLifecycleRecord{}, fmt.Errorf("register requested continuation session (retry with the same handoff to reconcile): %w", err)
 	}
 	return continued, nil
@@ -226,11 +279,18 @@ func (core *HandoffCore) ReviewStagedArtifact(ctx context.Context, handoffID, di
 	if record.Digest != digest {
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
+	if principal.ID == record.Handoff.Actor.ID {
+		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
+	}
 	request := HandoffReviewAuthorization{
-		PrincipalID: principal.ID, ProjectID: record.Handoff.ProjectID,
-		HandoffID: handoffID, SubmissionID: submissionID, CandidateDigest: candidateDigest,
+		PrincipalID: principal.ID, ProjectID: record.Handoff.ProjectID, TaskID: record.Handoff.TaskID,
+		HandoffID: handoffID, HandoffDigest: digest, HandoffActorID: record.Handoff.Actor.ID,
+		SubmissionID: submissionID, CandidateDigest: candidateDigest,
 	}
 	if err := core.reviewAuth.AuthorizeHandoffReview(ctx, request); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return agentops.HandoffLifecycleRecord{}, ctxErr
+		}
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
 	return core.lifecycle.ReviewStagedArtifact(ctx, handoffID, digest, submissionID, candidateDigest, principal.ID, disposition)
