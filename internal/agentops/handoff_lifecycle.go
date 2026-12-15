@@ -63,6 +63,7 @@ type HandoffContinuation struct {
 	Session         SessionLifecycle `json:"session"`
 	EntryPackID     string           `json:"entry_pack_id"`
 	EntryPackDigest string           `json:"entry_pack_digest"`
+	EntryPack       EntryPack        `json:"entry_pack"`
 	CreatedAt       time.Time        `json:"created_at"`
 }
 
@@ -202,7 +203,22 @@ func (store *InMemoryHandoffLifecycleStore) Continue(ctx context.Context, contin
 	if !ok {
 		return HandoffLifecycleRecord{}, ErrHandoffNotFound
 	}
-	if continuation.HandoffDigest != record.Digest || record.Acknowledgement == nil ||
+	pack := continuation.EntryPack
+	if ValidateEntryPack(pack) != nil || len(pack.StaleReferences) != 0 ||
+		pack.Mode != TaskModeContinue || pack.ContinuationHandoff != record.Handoff.HandoffID ||
+		pack.ProjectID != record.Handoff.ProjectID || pack.TaskID != record.Handoff.TaskID ||
+		pack.PackID != continuation.EntryPackID || pack.Digest != continuation.EntryPackDigest ||
+		!pack.CreatedAt.UTC().Equal(continuation.CreatedAt.UTC()) {
+		return HandoffLifecycleRecord{}, ErrHandoffConflict
+	}
+	handoffBound := false
+	for _, item := range pack.Handoffs {
+		if item.Source.ID == record.Handoff.HandoffID && item.Source.Digest == record.Digest {
+			handoffBound = true
+			break
+		}
+	}
+	if !handoffBound || continuation.HandoffDigest != record.Digest || record.Acknowledgement == nil ||
 		record.Acknowledgement.Disposition != HandoffReceiptReceived ||
 		continuation.ReceiverID != record.RecipientID ||
 		continuation.Session.ProjectID != record.Handoff.ProjectID ||
@@ -294,11 +310,20 @@ type HandoffLifecycleService struct {
 	now      func() time.Time
 }
 
-func NewHandoffLifecycleService(store HandoffLifecycleStore, verifier StagedSubmissionVerifier) (*HandoffLifecycleService, error) {
+// NewHandoffLifecycleService accepts at most one injected clock. The same
+// trusted UTC clock should be shared with Core orchestration in composition.
+func NewHandoffLifecycleService(store HandoffLifecycleStore, verifier StagedSubmissionVerifier, clocks ...func() time.Time) (*HandoffLifecycleService, error) {
 	if store == nil {
 		return nil, errors.New("handoff lifecycle store is required")
 	}
-	return &HandoffLifecycleService{store: store, verifier: verifier, now: time.Now}, nil
+	if len(clocks) > 1 {
+		return nil, errors.New("handoff lifecycle service accepts one clock")
+	}
+	clock := time.Now
+	if len(clocks) == 1 && clocks[0] != nil {
+		clock = clocks[0]
+	}
+	return &HandoffLifecycleService{store: store, verifier: verifier, now: clock}, nil
 }
 
 // Publish creates an immutable handoff from a terminal sender session. It does
@@ -345,6 +370,22 @@ func (service *HandoffLifecycleService) Publish(ctx context.Context, sender Sess
 		return HandoffLifecycleRecord{}, err
 	}
 	return service.store.Get(ctx, handoff.HandoffID)
+}
+
+// Get returns a detached lifecycle record from the authoritative lifecycle store.
+// Core orchestration must use this accessor rather than injecting a second store
+// that could disagree about handoff state.
+func (service *HandoffLifecycleService) Get(ctx context.Context, handoffID string) (HandoffLifecycleRecord, error) {
+	if service == nil || service.store == nil {
+		return HandoffLifecycleRecord{}, errors.New("handoff lifecycle service is unavailable")
+	}
+	if err := validateHandoffStoreContext(ctx); err != nil {
+		return HandoffLifecycleRecord{}, err
+	}
+	if !canonicalHandoffIdentity(handoffID) {
+		return HandoffLifecycleRecord{}, errors.New("canonical handoff ID is required")
+	}
+	return service.store.Get(ctx, handoffID)
 }
 
 // Acknowledge records receipt by the exact intended recipient. The receiver ID
@@ -397,30 +438,35 @@ func (service *HandoffLifecycleService) StartContinuation(ctx context.Context, h
 		pack.ProjectID != record.Handoff.ProjectID || pack.TaskID != record.Handoff.TaskID {
 		return HandoffLifecycleRecord{}, errors.New("continuation Entry Pack does not match the acknowledged handoff project/task")
 	}
+	if len(pack.StaleReferences) != 0 {
+		return HandoffLifecycleRecord{}, errors.New("stale source context blocks handoff continuation")
+	}
 	found := false
 	for _, item := range pack.Handoffs {
-		if item.Source.ID == handoffID {
+		if item.Source.ID == handoffID && item.Source.Digest == record.Digest {
 			found = true
 			break
 		}
 	}
 	if !found {
-		return HandoffLifecycleRecord{}, errors.New("continuation Entry Pack does not contain the acknowledged handoff")
+		return HandoffLifecycleRecord{}, errors.New("continuation Entry Pack does not contain the exact acknowledged handoff digest")
 	}
 	if !canonicalHandoffIdentity(newSessionID) || newSessionID == record.SenderSessionID {
 		return HandoffLifecycleRecord{}, errors.New("continuation requires a new session ID distinct from the sender session")
 	}
 	now := service.now().UTC()
-	if pack.CreatedAt.Before(record.Acknowledgement.AcknowledgedAt) || now.Before(pack.CreatedAt) {
+	createdAt := pack.CreatedAt.UTC()
+	if createdAt.Before(record.Acknowledgement.AcknowledgedAt) || now.Before(createdAt) {
 		return HandoffLifecycleRecord{}, errors.New("continuation Entry Pack must be created after receipt and not in the future")
 	}
-	session, err := NewSessionLifecycle(newSessionID, pack.ProjectID, pack.TaskID, pack.PackID, now)
+	session, err := NewSessionLifecycle(newSessionID, pack.ProjectID, pack.TaskID, pack.PackID, createdAt)
 	if err != nil {
 		return HandoffLifecycleRecord{}, err
 	}
 	return service.store.Continue(ctx, HandoffContinuation{
 		HandoffID: handoffID, HandoffDigest: handoffDigest, ReceiverID: receiverID,
-		Session: session, EntryPackID: pack.PackID, EntryPackDigest: pack.Digest, CreatedAt: now,
+		Session: session, EntryPackID: pack.PackID, EntryPackDigest: pack.Digest,
+		EntryPack: pack, CreatedAt: createdAt,
 	})
 }
 

@@ -3,6 +3,7 @@
 **Status:** Current summary. Detailed rationale is in decisions/accepted/; recommendations awaiting owner review are in decisions/proposed/. Acceptance is a product/architecture decision, not proof of implementation.
 
 ## Accepted
+- Handoff artifact reviews are immutable and first-writer-wins per staging submission ID; exact retries are idempotent, conflicting reviews fail, and declined receipt does not block separate authorized artifact review (ADR-0027).
 - TBOHell/switchboard-workspace is the only active Switchboard repository; existing repos remain untouched.
 - One authoritative Local Core/Knowledge Store per Switchboard home; multiple interfaces use the same authority.
 - Project authority is declared per information type; originals are not forced into one physical folder.

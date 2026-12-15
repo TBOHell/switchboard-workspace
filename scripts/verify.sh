@@ -9,7 +9,32 @@ if [[ -n "$unformatted" ]]; then
   printf 'Formatting follow-up required for:\n%s\n' "$unformatted" >&2
 fi
 
-go test -race ./...
+# The race detector requires cgo and a working C compiler. Keep CI strict,
+# but let local verification continue with the non-race suite when the local
+# toolchain cannot build race-instrumented binaries.
+race_available=1
+if [[ "$(go env CGO_ENABLED)" != "1" ]]; then
+  race_available=0
+  race_reason="CGO_ENABLED is not 1"
+else
+  cc="$(go env CC)"
+  cc_bin="${cc%% *}"
+  if ! command -v "$cc_bin" >/dev/null 2>&1; then
+    race_available=0
+    race_reason="C compiler '$cc_bin' is not available"
+  fi
+fi
+
+if [[ "$race_available" == "1" ]]; then
+  go test -race ./...
+else
+  if [[ "${CI:-}" == "true" ]]; then
+    printf 'Race-enabled tests are required in CI, but cannot run: %s.\n' "$race_reason" >&2
+    exit 1
+  fi
+  printf 'WARNING: skipping race-enabled tests because %s; running go test ./... instead.\n' "$race_reason" >&2
+  go test ./...
+fi
 go vet ./...
 
 bin="$(mktemp)"

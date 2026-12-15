@@ -199,7 +199,18 @@ func (h Handoff) Digest() (string, error) {
 	if err := ValidateHandoff(h); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(h)
+	// Canonicalize timestamp offsets before hashing so equivalent instants
+	// produce the same immutable handoff digest.
+	canonical := h
+	canonical.CreatedAt = h.CreatedAt.UTC()
+	canonical.RepositoryState = append([]HandoffRepositoryState(nil), h.RepositoryState...)
+	for i := range canonical.RepositoryState {
+		if canonical.RepositoryState[i].FetchTime != nil {
+			fetchTime := canonical.RepositoryState[i].FetchTime.UTC()
+			canonical.RepositoryState[i].FetchTime = &fetchTime
+		}
+	}
+	data, err := json.Marshal(canonical)
 	if err != nil {
 		return "", err
 	}
