@@ -93,6 +93,8 @@ Continuation does not resume the sender session, launch an adapter, create a san
 
 ### Review a staged artifact
 
+Review disposition is first-writer-wins per immutable staging submission ID. Exact same-review retries are idempotent; contradictory or different-reviewer retries conflict. There is no supersede path. A declined receipt blocks continuation only; it does not block a separate, project-authorized artifact review. Review remains separate from receipt and continuation.
+
 1. Resolve the authenticated reviewer principal.
 2. Reject the handoff actor/sender from reviewing their own submission.
 3. Resolve review authority through the ADR-0025 default-deny PermissionGrant resolver using the exact active reviewer session, project, handoff resource ID and `handoff.review` operation. Wildcards and broad capability lists do not grant review authority.
@@ -157,4 +159,4 @@ The owner approved the Core orchestration boundary and the in-process service wi
 
 The Core implementation must use idempotent continuation session registration. The exact session ID and full continuation Entry Pack are stored with the lifecycle record; an interrupted request reconciles from those stored values without creating a competing session or rebuilding potentially different context.
 
-Review records are immutable and currently first-writer-wins per staging submission ID. Whether a later reviewer may supersede a prior disposition, and whether declined handoffs remain reviewable, are still policy questions; do not add a supersede path without an owner decision.
+Review policy is explicit: each immutable staging submission ID receives at most one review disposition (first-writer-wins). An exact retry by the same reviewer with the same disposition is idempotent; a different reviewer or disposition conflicts. There is no supersede operation. A new review decision requires a new staging submission ID. Receipt disposition is independent from artifact review: a declined receipt blocks continuation, but does not prevent an independently authorized reviewer from reviewing the linked staged artifact. This preserves the separation between receipt, artifact review and continuation.
