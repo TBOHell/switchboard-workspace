@@ -36,8 +36,9 @@ type ManagedSession struct {
 }
 
 type ManagedSessionRepository interface {
-	// GetManagedSession returns ErrSessionMissing only when the ID is not
-	// registered or reserved; other lookup failures must remain distinguishable.
+	// GetManagedSession resolves registered sessions; ErrSessionMissing means
+	// no managed session is registered. ID availability is enforced by the
+	// atomic reservation operation below, not by a separate lookup.
 	GetManagedSession(ctx context.Context, sessionID string) (ManagedSession, error)
 	// ReserveContinuationSessionID atomically reserves a globally unique session
 	// ID for one owner/handoff pair. Repeating the same reservation is idempotent;
