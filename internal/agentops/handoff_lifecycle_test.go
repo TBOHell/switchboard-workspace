@@ -209,6 +209,10 @@ func TestHandoffArtifactReviewIsSeparateFromReceiptAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	declined, err := service.Acknowledge(ctx, handoff.HandoffID, published.Digest, "recipient-agent-1", HandoffReceiptDeclined)
+	if err != nil || declined.State != HandoffStateDeclined {
+		t.Fatalf("receipt decline should be recorded independently of artifact review: %#v %v", declined, err)
+	}
 	reviewed, err := service.ReviewStagedArtifact(ctx, handoff.HandoffID, published.Digest, submissionID,
 		candidateDigest, "human-reviewer-1", HandoffArtifactApproved)
 	if err != nil {
