@@ -60,11 +60,11 @@ The owner chose overlays over copies (ADR-0028). The table above describes what 
 | High-risk / untrusted input | overlay on the input (replaces the throwaway copy) | RAM (`--tmp-overlay`), discarded at exit |
 
 - Originals are never written by a sandbox. The changes folder is the session's diff (new and edited files, plus deletion markers) and is the input to review and apply.
-- RAM changes count against the session's memory cap (swap is off). Disk changes need a Core watcher: a per-session cap and a free-disk floor before starting a session (proposed 2 GiB and 50 GiB, not decided).
+- RAM changes count against the session's memory cap (swap is off). Disk changes need a Core watcher: each changes folder is capped at 2 GiB, and below 50 GiB free disk no new disk-backed session starts and running ones are paused (owner, 2026-12-15; not built).
 - Editing part of a large file copies the whole file into the changes folder.
 - The original must not change while an overlay sits on it; Core pauses Live monitoring for it or refuses to start the session.
 - The overlay's internal work folder is left with mode 000; cleanup must restore permissions before removing it.
-- The Switchboard work folder is scratch: the Asset Registry never catalogues it.
+- The Switchboard work folder is `~/Switchboard/work` (owner, 2026-12-15). It is scratch: the Asset Registry never catalogues it, and it must not overlap Switchboard's own storage (database, Managed store).
 
 The high-risk copy (current behaviour, until the overlay replaces it) keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.
 

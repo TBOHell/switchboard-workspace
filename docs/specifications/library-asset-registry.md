@@ -28,11 +28,13 @@ Asset Registry owns one canonical asset record. Multiple projects reference the 
 - Multiple plausible matches: ask; never guess.
 - Disappearance: mark missing; do not infer deletion.
 - Empty/tiny files: avoid uninformative hash matching.
+- Sandbox work folders (`~/Switchboard/work`): never scanned or catalogued; they hold per-session scratch and overlay changes, not assets. Session results reach originals only through the apply path, as new revisions of the existing asset (owner, 2026-12-15; see ADR-0028).
 
 ## Management modes
 - Referenced: track existing path.
 - Managed: store original under approved Switchboard storage.
 - Live: monitor stable saves and register revisions. Live layers on Referenced or Managed.
+- While a sandbox session's overlay sits on an original, that original must not change: Live monitoring pauses for it, or the session is refused (ADR-0028).
 
 ## Revisions
 Record asset ID, sequence/identifier, fingerprint where applicable, size, timestamp, source location and processing status. Large-binary snapshot retention is configurable and remains open. Git-native content references repository/path/commit; Registry does not duplicate Git history.
