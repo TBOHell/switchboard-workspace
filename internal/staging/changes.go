@@ -126,9 +126,7 @@ func (r *reader) read() (Manifest, error) {
 	if err := r.walkDir(""); err != nil {
 		return Manifest{}, err
 	}
-	sort.Slice(r.manifest.Changes, func(i, j int) bool {
-		return r.manifest.Changes[i].Path < r.manifest.Changes[j].Path
-	})
+	sortChanges(r.manifest.Changes)
 	if r.manifest.Changes == nil {
 		r.manifest.Changes = []Change{}
 	}
@@ -342,6 +340,29 @@ func lstatIn(root, rel string) (fs.FileInfo, error) {
 		}
 	}
 	return nil, fs.ErrNotExist
+}
+
+// sortChanges orders changes by path. A type change lists one path twice;
+// the deletion of the original always comes first so the order, and with it
+// the submission digest, does not depend on the sort algorithm.
+func sortChanges(cs []Change) {
+	sort.Slice(cs, func(i, j int) bool {
+		if cs[i].Path != cs[j].Path {
+			return cs[i].Path < cs[j].Path
+		}
+		return kindRank(cs[i].Kind) < kindRank(cs[j].Kind)
+	})
+}
+
+func kindRank(k Kind) int {
+	switch k {
+	case Deleted:
+		return 0
+	case Modified:
+		return 1
+	default:
+		return 2
+	}
 }
 
 func (r *reader) add(c Change) { r.manifest.Changes = append(r.manifest.Changes, c) }

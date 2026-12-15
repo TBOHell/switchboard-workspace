@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestHostReadChangesFromRealOverlay(t *testing.T) {
@@ -78,6 +79,17 @@ rm link; ln -s keep/a link2`
 	}
 	if stale, err := CheckBase(lower, base); err != nil || len(stale) != 0 {
 		t.Fatalf("fresh base stale=%v err=%v", stale, err)
+	}
+	// Seal the real changes folder and re-verify it with the production
+	// probes; real whiteouts and opaque markers must read back identically.
+	meta := Meta{ID: "host-1", Revision: 1, Project: "p", Task: "t", Session: "s", Actor: "agent", Created: time.Now()}
+	sub, err := NewSubmission(meta, m, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := Limits{MaxEntries: 100, MaxFileBytes: 1 << 20, MaxTotalBytes: 1 << 20}
+	if err := VerifyContent(upper, lower, sub, limits); err != nil {
+		t.Fatalf("untouched real changes folder: %v", err)
 	}
 }
 
