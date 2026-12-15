@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -38,6 +39,7 @@ const (
 // x86_64 memfd_create and its flags and seals (not in package syscall).
 const (
 	sysMemfdCreate   = 319
+	oPath            = 0x200000 // O_PATH
 	mfdCloexec       = 0x1
 	mfdAllowSealing  = 0x2
 	fAddSeals        = 1033
@@ -141,16 +143,65 @@ type Result struct {
 type Launcher struct {
 	Tools  Tools
 	Filter *Filter
+
+	// WritableRoots are the host folders a read-write mount may come
+	// from (for example the task-folder root and the high-risk scratch
+	// root). With none, every mount must be read-only. Set them before
+	// Startup; RunProfile refuses if they change afterwards.
+	WritableRoots []string
+
+	// host is the home and runtime directory no mount may reach. It comes
+	// from the account database, never from a launch request.
+	host Host
 }
 
-// NewLauncher loads and checks the embedded agent filter and uses the
-// system tools.
+// Host holds the host paths that must never reach a sandbox.
+type Host struct {
+	Home       string
+	RuntimeDir string
+}
+
+// TrustedHost reads this user's home from the account database and uses
+// the standard user runtime directory. It does not read HOME or
+// XDG_RUNTIME_DIR, which the caller's environment controls.
+func TrustedHost() (Host, error) {
+	u, err := user.Current()
+	if err != nil {
+		return Host{}, fmt.Errorf("reading the account database: %w", err)
+	}
+	h := Host{Home: filepath.Clean(u.HomeDir), RuntimeDir: fmt.Sprintf("/run/user/%d", os.Getuid())}
+	if err := h.validate(); err != nil {
+		return Host{}, err
+	}
+	return h, nil
+}
+
+func (h Host) validate() error {
+	if err := cleanAbs("host home", h.Home); err != nil {
+		return err
+	}
+	if err := cleanAbs("host runtime directory", h.RuntimeDir); err != nil {
+		return err
+	}
+	if h.Home == "/" || h.RuntimeDir == "/" {
+		return errors.New("host home or runtime directory is /")
+	}
+	return nil
+}
+
+// NewLauncher loads and checks the embedded agent filter, uses the system
+// tools, and reads the protected host paths with TrustedHost. It has no
+// writable roots until the caller sets WritableRoots.
 func NewLauncher() (*Launcher, error) {
 	f, err := LoadAgentFilter()
 	if err != nil {
 		return nil, err
 	}
-	return &Launcher{Tools: DefaultTools, Filter: f}, nil
+	h, err := TrustedHost()
+	if err != nil {
+		return nil, err
+	}
+	return &Launcher{Tools: DefaultTools, Filter: f, host: h}, nil
 }
 
 // Run starts l.Spec in a new systemd user scope, waits for it, and reports
@@ -159,8 +210,10 @@ func NewLauncher() (*Launcher, error) {
 //	systemd-run --user --scope … -- prlimit … -- env -i -- bwrap ARGS
 //
 // Before starting, every inherited descriptor above 2 is marked
-// close-on-exec, so the chain receives only stdin, stdout, stderr and the
-// sealed filter on descriptor 3. Cancelling ctx kills the chain; bwrap's
+// close-on-exec, so the chain receives only stdin, stdout, stderr, the
+// sealed filter on descriptor 3 and one pinned descriptor per mount from
+// descriptor 4 on (bwrap mounts them and closes them before the command
+// starts). Cancelling ctx kills the chain; bwrap's
 // --die-with-parent then ends the sandbox.
 //
 // The scope's Description names this process as its owner (pid and start
@@ -194,20 +247,14 @@ func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Res
 	if err := launch.Limits.validate(); err != nil {
 		return Result{}, err
 	}
-	spec := launch.Spec
-	spec.SeccompFD = seccompFD
-	// Refuse on the paths as given, then again after resolving symlinks,
-	// and launch only with the resolved paths.
-	if _, err := Args(spec); err != nil {
-		return Result{}, err
-	}
-	resolved, err := resolveSpec(spec)
+	spec, mountFiles, err := l.prepare(launch.Spec)
 	if err != nil {
 		return Result{}, err
 	}
-	bargs, err := Args(resolved)
+	defer closeAll(mountFiles)
+	bargs, err := Args(spec)
 	if err != nil {
-		return Result{}, fmt.Errorf("after resolving symlinks: %w", err)
+		return Result{}, err
 	}
 	if opts.editArgs != nil {
 		bargs = opts.editArgs(bargs)
@@ -236,13 +283,14 @@ func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Res
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Env = launcherEnv(os.Getenv)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = launch.Stdin, launch.Stdout, launch.Stderr
-	cmd.ExtraFiles = []*os.File{filterFile}
+	cmd.ExtraFiles = append([]*os.File{filterFile}, mountFiles...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Start(); err != nil {
 		return Result{}, err
 	}
 	filterFile.Close()
+	closeAll(mountFiles)
 	if opts.started != nil {
 		opts.started(cmd.Process.Pid)
 	}
@@ -402,28 +450,132 @@ func (l *Launcher) systemctl(args ...string) (string, error) {
 	return string(out), err
 }
 
-// resolveSpec returns spec with the home, runtime directory and mount
-// sources resolved through symlinks. Mount sources must exist. Home and the
-// runtime directory are kept as given when they do not exist.
-func resolveSpec(spec Spec) (Spec, error) {
-	out := spec
-	var err error
-	if out.HostHome, err = resolveOptional(spec.HostHome); err != nil {
-		return Spec{}, fmt.Errorf("resolving host home: %w", err)
+// prepare checks spec against the launcher's trusted host and writable
+// roots and pins every mount source. It returns the spec to launch, with
+// each mount's Source set to the path its open descriptor really has and
+// its fd set, and the open descriptors in mount order. The caller must
+// close them.
+//
+// The checks run twice: on the paths as given, and on the pinned paths.
+// Because bwrap mounts the pinned descriptors (--bind-fd), renaming or
+// replacing a path after the check does not change what is mounted.
+func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
+	if err := l.host.validate(); err != nil {
+		return Spec{}, nil, fmt.Errorf("launcher has no trusted host paths (use NewLauncher): %w", err)
 	}
-	if out.HostRuntimeDir, err = resolveOptional(spec.HostRuntimeDir); err != nil {
-		return Spec{}, fmt.Errorf("resolving runtime directory: %w", err)
+	spec := in
+	spec.Mounts = append([]Mount(nil), in.Mounts...)
+	spec.SeccompFD = seccompFD
+	if (spec.HostHome != "" && spec.HostHome != l.host.Home) ||
+		(spec.HostRuntimeDir != "" && spec.HostRuntimeDir != l.host.RuntimeDir) {
+		return Spec{}, nil, errors.New("launch names host paths that differ from the launcher's trusted host")
 	}
-	out.Mounts = make([]Mount, len(spec.Mounts))
-	for i, m := range spec.Mounts {
-		src, err := filepath.EvalSymlinks(m.Source)
-		if err != nil {
-			return Spec{}, fmt.Errorf("mount %d source: %w", i, err)
+	spec.HostHome, spec.HostRuntimeDir = l.host.Home, l.host.RuntimeDir
+	for _, m := range spec.Mounts {
+		if m.fd != 0 {
+			return Spec{}, nil, errors.New("mount descriptors are set only by the launcher")
 		}
-		m.Source = src
-		out.Mounts[i] = m
+	}
+	if _, err := Args(spec); err != nil {
+		return Spec{}, nil, err
+	}
+	var err error
+	if spec.HostHome, err = resolveOptional(spec.HostHome); err != nil {
+		return Spec{}, nil, fmt.Errorf("resolving host home: %w", err)
+	}
+	if spec.HostRuntimeDir, err = resolveOptional(spec.HostRuntimeDir); err != nil {
+		return Spec{}, nil, fmt.Errorf("resolving runtime directory: %w", err)
+	}
+	roots, err := resolveRoots(l.WritableRoots)
+	if err != nil {
+		return Spec{}, nil, err
+	}
+	files := make([]*os.File, 0, len(spec.Mounts))
+	fail := func(err error) (Spec, []*os.File, error) {
+		closeAll(files)
+		return Spec{}, nil, err
+	}
+	for i := range spec.Mounts {
+		f, real, err := pinPath(spec.Mounts[i].Source)
+		if err != nil {
+			return fail(fmt.Errorf("mount %d source: %w", i, err))
+		}
+		files = append(files, f)
+		spec.Mounts[i].Source = real
+		spec.Mounts[i].fd = seccompFD + 1 + i
+		if spec.Mounts[i].Access == ReadWrite && !insideAny(real, roots) {
+			return fail(fmt.Errorf("mount %d is read-write but its source is not inside a writable root", i))
+		}
+	}
+	if _, err := Args(spec); err != nil {
+		return fail(fmt.Errorf("after resolving mount sources: %w", err))
+	}
+	return spec, files, nil
+}
+
+// pinPath opens p (following symlinks) without reading it, and returns the
+// open descriptor and the path the kernel reports for it. It refuses an
+// object that was deleted, or whose reported path now names a different
+// object, so the path the checks see is the object bwrap will mount.
+func pinPath(p string) (*os.File, string, error) {
+	fd, err := syscall.Open(p, oPath|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, "", &os.PathError{Op: "open", Path: p, Err: err}
+	}
+	f := os.NewFile(uintptr(fd), p)
+	real, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(fd))
+	if err != nil {
+		f.Close()
+		return nil, "", err
+	}
+	if strings.HasSuffix(real, " (deleted)") || !filepath.IsAbs(real) {
+		f.Close()
+		return nil, "", errors.New("source was removed while it was being checked")
+	}
+	var held, named syscall.Stat_t
+	if err := syscall.Fstat(fd, &held); err != nil {
+		f.Close()
+		return nil, "", err
+	}
+	if err := syscall.Lstat(real, &named); err != nil || held.Dev != named.Dev || held.Ino != named.Ino {
+		f.Close()
+		return nil, "", errors.New("source changed while it was being checked")
+	}
+	return f, real, nil
+}
+
+// resolveRoots returns the writable roots resolved through symlinks.
+func resolveRoots(roots []string) ([]string, error) {
+	out := make([]string, 0, len(roots))
+	for i, r := range roots {
+		if err := cleanAbs(fmt.Sprintf("writable root %d", i), r); err != nil {
+			return nil, err
+		}
+		if r == "/" {
+			return nil, errors.New("writable root is /")
+		}
+		rr, err := filepath.EvalSymlinks(r)
+		if err != nil {
+			return nil, fmt.Errorf("writable root %d: %w", i, err)
+		}
+		out = append(out, rr)
 	}
 	return out, nil
+}
+
+func insideAny(p string, roots []string) bool {
+	for _, r := range roots {
+		if within(p, r) {
+			return true
+		}
+	}
+	return false
+}
+
+func closeAll(files []*os.File) {
+	for _, f := range files {
+		f.Close()
+	}
 }
 
 func resolveOptional(p string) (string, error) {
@@ -464,6 +616,13 @@ func sealedFile(name string, data []byte) (*os.File, error) {
 // sweepDescriptors marks every open descriptor above 2 close-on-exec, so
 // nothing this process inherited or opened without O_CLOEXEC reaches the
 // chain. Go opens its own descriptors close-on-exec already.
+//
+// This changes state for the whole launcher process, not only this launch,
+// and is kept on purpose: os/exec cannot close inherited descriptors in the
+// child, and the only alternative is a fork helper in C. The change is
+// one-way and only stops inheritance by exec'd programs. Descriptors the
+// launcher hands over deliberately go through cmd.ExtraFiles, which os/exec
+// dup2s into place in the child and so still arrive; the tests check both.
 func sweepDescriptors() error {
 	fds, err := openDescriptors()
 	if err != nil {

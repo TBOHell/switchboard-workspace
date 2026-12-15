@@ -98,17 +98,30 @@ func TestLabelRules(t *testing.T) {
 }
 
 func TestRunProfileRefusesBeforeStarting(t *testing.T) {
-	l := &Launcher{Tools: DefaultTools, Filter: &Filter{}}
-	ready := &Readiness{ok: true, launcher: l, filter: l.Filter, tools: l.Tools}
-	work := t.TempDir()
+	root := t.TempDir()
+	work := filepath.Join(root, "work")
+	outside := t.TempDir()
+	for _, d := range []string{work, filepath.Join(root, "scratch")} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	host := Host{Home: "/home/user", RuntimeDir: "/run/user/1000"}
+	l := &Launcher{Tools: DefaultTools, Filter: &Filter{}, WritableRoots: []string{root}, host: host}
+	ready := &Readiness{ok: true, launcher: l, filter: l.Filter, tools: l.Tools, host: l.host, roots: slices.Clone(l.WritableRoots)}
 	good := ProfileLaunch{
 		Profile: ProfileReadOnly,
 		Work:    work,
 		Command: []string{"/usr/bin/true"},
-		Host:    Host{Home: "/home/user", RuntimeDir: "/run/user/1000"},
 	}
-	other := &Launcher{Tools: DefaultTools, Filter: l.Filter}
+	other := &Launcher{Tools: DefaultTools, Filter: l.Filter, WritableRoots: l.WritableRoots, host: host}
 	changed := *l
+	homeIsWork := *l
+	homeIsWork.host.Home = work
+	rootsChanged := *l
+	rootsChanged.WritableRoots = []string{outside}
+	hostChanged := *l
+	hostChanged.host.RuntimeDir = "/run/user/1001"
 	cases := []struct {
 		name  string
 		l     *Launcher
@@ -121,13 +134,21 @@ func TestRunProfileRefusesBeforeStarting(t *testing.T) {
 		{"other_launcher", other, ready, nil, "different launcher"},
 		{"filter_swapped", &changed, &Readiness{ok: true, launcher: &changed, filter: &Filter{}, tools: l.Tools}, nil, "different launcher"},
 		{"unknown_profile", l, ready, func(p *ProfileLaunch) { p.Profile = "workshop" }, "unknown sandbox profile"},
-		{"work_is_home", l, ready, func(p *ProfileLaunch) { p.Host.Home = work }, "home directory"},
+		{"roots_changed", &rootsChanged, &Readiness{ok: true, launcher: &rootsChanged, filter: l.Filter, tools: l.Tools, host: l.host, roots: ready.roots}, nil, "different launcher"},
+		{"host_changed", &hostChanged, &Readiness{ok: true, launcher: &hostChanged, filter: l.Filter, tools: l.Tools, host: l.host, roots: ready.roots}, nil, "different launcher"},
+		{"work_is_home", &homeIsWork, &Readiness{ok: true, launcher: &homeIsWork, filter: l.Filter, tools: l.Tools, host: homeIsWork.host, roots: ready.roots}, nil, "home directory"},
 		{"work_relative", l, ready, func(p *ProfileLaunch) { p.Work = "proj" }, "clean absolute"},
 		{"work_missing", l, ready, func(p *ProfileLaunch) { p.Work = filepath.Join(work, "gone") }, "no such file"},
 		{"highrisk_no_scratch", l, ready, func(p *ProfileLaunch) { p.Profile = ProfileHighRisk }, "scratch root"},
 		{"highrisk_scratch_inside_work", l, ready, func(p *ProfileLaunch) {
 			p.Profile, p.ScratchRoot = ProfileHighRisk, work
 		}, "overlap"},
+		{"highrisk_scratch_outside_roots", l, ready, func(p *ProfileLaunch) {
+			p.Profile, p.ScratchRoot = ProfileHighRisk, outside
+		}, "not inside a writable root"},
+		{"standard_work_outside_roots", l, ready, func(p *ProfileLaunch) {
+			p.Profile, p.Work = ProfileStandard, outside
+		}, "not inside a writable root"},
 	}
 	for _, c := range cases {
 		pl := good
@@ -138,6 +159,9 @@ func TestRunProfileRefusesBeforeStarting(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
 		}
+		if pr.Copy != "" {
+			t.Errorf("%s: a refused launch made a copy at %s", c.name, pr.Copy)
+		}
 		if pr.Label.Level != NotEnforced || pr.Cleanup == nil {
 			t.Errorf("%s: label %+v cleanup set %v", c.name, pr.Label, pr.Cleanup != nil)
 		}
@@ -146,14 +170,14 @@ func TestRunProfileRefusesBeforeStarting(t *testing.T) {
 
 func TestStartupNeedsAudit(t *testing.T) {
 	l := &Launcher{Tools: DefaultTools, Filter: &Filter{}}
-	if _, err := l.Startup(context.Background(), Host{}, nil); err == nil {
+	if _, err := l.Startup(context.Background(), nil); err == nil {
 		t.Fatal("Startup ran without an audit callback")
 	}
 }
 
 func TestStartupStopsWhenRecoveryFails(t *testing.T) {
 	l := &Launcher{Tools: Tools{SystemdRun: "/bin/false", Systemctl: "/bin/false", Prlimit: "/bin/false", Env: "/bin/false", Bwrap: "/bin/false"}, Filter: &Filter{}}
-	r, err := l.Startup(context.Background(), Host{Home: "/home/user", RuntimeDir: "/run/user/1000"}, func(Recovered) {})
+	r, err := l.Startup(context.Background(), func(Recovered) {})
 	if err == nil || r != nil || !strings.Contains(err.Error(), "restart recovery") {
 		t.Fatalf("Startup = %v, %v; want recovery error and no readiness", r, err)
 	}

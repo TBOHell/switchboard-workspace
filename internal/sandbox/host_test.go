@@ -259,15 +259,9 @@ func loadFixture() (hostFixture, error) {
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return hostFixture{}, err
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return hostFixture{}, err
-	}
-	runtime := os.Getenv("XDG_RUNTIME_DIR")
-	if runtime == "" {
-		runtime = fmt.Sprintf("/run/user/%d", os.Getuid())
-	}
-	return hostFixture{l: l, probe: exe, home: filepath.Clean(home), runtime: filepath.Clean(runtime)}, nil
+	// The fixture uses the paths the launcher trusts (passwd home and
+	// /run/user/<uid>), so the probe checks the same paths the launcher guards.
+	return hostFixture{l: l, probe: exe, home: l.host.Home, runtime: l.host.RuntimeDir}, nil
 }
 
 // launcherMain starts one hold sandbox without --die-with-parent, so the
@@ -297,7 +291,7 @@ func (h hostFixture) spec(mode string, extra ...string) Spec {
 			"SB_PROBE_HOME":    h.home,
 			"SB_PROBE_RUNTIME": h.runtime,
 		},
-		Mounts:         []Mount{{Source: h.probe, Dest: "/sb/probe", ReadOnly: true}},
+		Mounts:         []Mount{{Source: h.probe, Dest: "/sb/probe", Access: ReadOnly}},
 		WorkDir:        "/tmp",
 		HostHome:       h.home,
 		HostRuntimeDir: h.runtime,

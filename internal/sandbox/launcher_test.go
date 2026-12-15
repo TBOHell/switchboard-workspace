@@ -6,8 +6,10 @@ import (
 	"context"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -199,6 +201,32 @@ func TestSweepMarksLeakedDescriptorsCloseOnExec(t *testing.T) {
 	}
 }
 
+func TestSweepKeepsExtraFilesWorking(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := sweepDescriptors(); err != nil {
+		w.Close()
+		t.Fatal(err)
+	}
+	cmd := exec.Command("/bin/sh", "-c", "echo handed-over >&3")
+	cmd.ExtraFiles = []*os.File{w}
+	if err := cmd.Run(); err != nil {
+		w.Close()
+		t.Fatalf("child could not use the handed-over descriptor: %v", err)
+	}
+	w.Close()
+	got, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "handed-over\n" {
+		t.Fatalf("read %q through the handed-over descriptor", got)
+	}
+}
+
 func TestOpenDescriptorsListsAPipe(t *testing.T) {
 	var p [2]int
 	if err := syscall.Pipe2(p[:], syscall.O_CLOEXEC); err != nil {
@@ -253,85 +281,241 @@ func symlinkLayout(t *testing.T) (home, runtime, work string) {
 	return home, runtime, work
 }
 
-func symlinkSpec(home, runtime, src string) Spec {
+func symlinkSpec(src string) Spec {
 	return Spec{
-		Command:        []string{"/usr/bin/true"},
-		Env:            map[string]string{"PATH": "/usr/bin"},
-		Mounts:         []Mount{{Source: src, Dest: "/work"}},
-		WorkDir:        "/work",
-		SeccompFD:      seccompFD,
-		HostHome:       home,
-		HostRuntimeDir: runtime,
+		Command: []string{"/usr/bin/true"},
+		Env:     map[string]string{"PATH": "/usr/bin"},
+		Mounts:  []Mount{{Source: src, Dest: "/work", Access: ReadOnly}},
+		WorkDir: "/work",
 	}
 }
 
-func TestResolveSpecRefusesSymlinksToRefusedPaths(t *testing.T) {
+// layoutLauncher is a launcher whose trusted host is the fake layout.
+func layoutLauncher(home, runtime string, roots ...string) *Launcher {
+	return &Launcher{Tools: DefaultTools, WritableRoots: roots, host: Host{Home: home, RuntimeDir: runtime}}
+}
+
+func TestPrepareRefusesSymlinksToRefusedPaths(t *testing.T) {
 	home, runtime, work := symlinkLayout(t)
+	l := layoutLauncher(home, runtime)
 	for _, link := range []string{"to-ssh", "to-home", "to-runtime", "to-root", "to-proc"} {
 		t.Run(link, func(t *testing.T) {
-			spec := symlinkSpec(home, runtime, filepath.Join(work, link))
-			if _, err := Args(spec); err != nil {
+			spec := symlinkSpec(filepath.Join(work, link))
+			spec.HostHome, spec.HostRuntimeDir = home, runtime
+			if _, err := Args(withFD(spec)); err != nil {
 				t.Fatalf("lexical check should pass the link itself: %v", err)
 			}
-			r, err := resolveSpec(spec)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := Args(r); err == nil {
+			if r, files, err := l.prepare(spec); err == nil {
+				closeAll(files)
 				t.Fatalf("link %s resolved to %s and was accepted", link, r.Mounts[0].Source)
 			}
 		})
 	}
 }
 
-func TestResolveSpecKeepsOrdinaryTargets(t *testing.T) {
+func withFD(s Spec) Spec {
+	s.SeccompFD = seccompFD
+	return s
+}
+
+func TestPreparePinsOrdinaryTargets(t *testing.T) {
 	home, runtime, work := symlinkLayout(t)
-	spec := symlinkSpec(home, runtime, filepath.Join(work, "to-project"))
-	r, err := resolveSpec(spec)
+	spec := symlinkSpec(filepath.Join(work, "to-project"))
+	r, files, err := layoutLauncher(home, runtime).prepare(spec)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer closeAll(files)
 	if want := filepath.Join(home, "projects", "a"); r.Mounts[0].Source != want {
 		t.Fatalf("source %s, want %s", r.Mounts[0].Source, want)
 	}
-	if _, err := Args(r); err != nil {
+	if r.Mounts[0].fd != seccompFD+1 || len(files) != 1 {
+		t.Fatalf("fd %d with %d files", r.Mounts[0].fd, len(files))
+	}
+	if r.HostHome != home || r.HostRuntimeDir != runtime || r.SeccompFD != seccompFD {
+		t.Fatalf("host not filled from the launcher: %+v", r)
+	}
+	if spec.Mounts[0].Source == r.Mounts[0].Source || spec.Mounts[0].fd != 0 {
+		t.Fatal("prepare changed the caller's mounts")
+	}
+	var a, b syscall.Stat_t
+	if err := syscall.Fstat(int(files[0].Fd()), &a); err != nil {
 		t.Fatal(err)
 	}
-	if spec.Mounts[0].Source == r.Mounts[0].Source {
-		t.Fatal("resolveSpec changed the caller's mounts")
+	if err := syscall.Stat(filepath.Join(home, "projects", "a"), &b); err != nil {
+		t.Fatal(err)
+	}
+	if a.Dev != b.Dev || a.Ino != b.Ino {
+		t.Fatal("pinned descriptor is not the checked directory")
+	}
+	args, err := Args(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(args, " "), "--ro-bind-fd 4 /work") {
+		t.Fatalf("pinned mount not passed by descriptor: %q", args)
 	}
 }
 
-func TestResolveSpecResolvesHomeLink(t *testing.T) {
-	home, runtime, work := symlinkLayout(t)
+func TestPrepareResolvesHomeLink(t *testing.T) {
+	home, runtime, _ := symlinkLayout(t)
 	homeLink := filepath.Join(filepath.Dir(home), "home-link")
 	if err := os.Symlink(home, homeLink); err != nil {
 		t.Fatal(err)
 	}
 	// Home given through a link; the mount names the real .ssh directory.
-	spec := symlinkSpec(homeLink, runtime, filepath.Join(home, ".ssh"))
-	if _, err := Args(spec); err != nil {
-		t.Fatalf("lexically the paths do not overlap: %v", err)
+	l := layoutLauncher(homeLink, runtime)
+	if r, files, err := l.prepare(symlinkSpec(filepath.Join(home, ".ssh"))); err == nil {
+		closeAll(files)
+		t.Fatalf("real .ssh accepted when home was given through a link: %s", r.Mounts[0].Source)
 	}
-	r, err := resolveSpec(spec)
+}
+
+func TestPrepareRequiresExistingSources(t *testing.T) {
+	home, runtime, work := symlinkLayout(t)
+	if _, _, err := layoutLauncher(home, runtime).prepare(symlinkSpec(filepath.Join(work, "missing"))); err == nil {
+		t.Fatal("missing mount source accepted")
+	}
+	// An absent home is kept as given; it still guards lexically.
+	r, files, err := layoutLauncher(filepath.Join(home, "absent-home"), runtime).prepare(symlinkSpec(work))
+	if err != nil || r.HostHome != filepath.Join(home, "absent-home") {
+		t.Fatalf("absent home: %v %q", err, r.HostHome)
+	}
+	closeAll(files)
+}
+
+func TestPrepareRefusesUntrustedHostAndDescriptors(t *testing.T) {
+	home, runtime, work := symlinkLayout(t)
+	l := layoutLauncher(home, runtime)
+	cases := map[string]func(*Spec){
+		"other home":    func(s *Spec) { s.HostHome = filepath.Join(work, "fake-home") },
+		"other runtime": func(s *Spec) { s.HostRuntimeDir = filepath.Join(work, "fake-run") },
+		"caller fd":     func(s *Spec) { s.Mounts[0].fd = 9 },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := symlinkSpec(work)
+			mutate(&s)
+			if _, files, err := l.prepare(s); err == nil {
+				closeAll(files)
+				t.Fatal("accepted")
+			}
+		})
+	}
+	// The same paths the launcher holds are accepted.
+	s := symlinkSpec(work)
+	s.HostHome, s.HostRuntimeDir = home, runtime
+	_, files, err := l.prepare(s)
+	if err != nil {
+		t.Fatalf("matching host refused: %v", err)
+	}
+	closeAll(files)
+	// A launcher built without NewLauncher has no trusted host.
+	if _, _, err := (&Launcher{Tools: DefaultTools}).prepare(symlinkSpec(work)); err == nil {
+		t.Fatal("launcher without a host accepted")
+	}
+}
+
+func TestPrepareWritableMountsMustBeInsideRoots(t *testing.T) {
+	home, runtime, work := symlinkLayout(t)
+	project := filepath.Join(home, "projects", "a")
+	rw := func(src string) Spec {
+		s := symlinkSpec(src)
+		s.Mounts[0].Access = ReadWrite
+		return s
+	}
+	// No roots: nothing may be writable, though it may be read.
+	if _, files, err := layoutLauncher(home, runtime).prepare(rw(project)); err == nil {
+		closeAll(files)
+		t.Fatal("writable mount accepted with no writable roots")
+	}
+	if _, files, err := layoutLauncher(home, runtime).prepare(symlinkSpec(project)); err != nil {
+		t.Fatalf("read-only mount refused: %v", err)
+	} else {
+		closeAll(files)
+	}
+	l := layoutLauncher(home, runtime, work)
+	// A link inside the root that leads outside it is judged by its target.
+	if _, files, err := l.prepare(rw(filepath.Join(work, "to-project"))); err == nil {
+		closeAll(files)
+		t.Fatal("writable mount reached outside the root through a link")
+	}
+	inside := filepath.Join(work, "inside")
+	if err := os.Mkdir(inside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r, files, err := l.prepare(rw(inside))
+	if err != nil {
+		t.Fatalf("writable mount inside the root refused: %v", err)
+	}
+	closeAll(files)
+	if args, _ := Args(r); !strings.Contains(strings.Join(args, " "), "--bind-fd 4 /work") {
+		t.Fatalf("writable mount not passed by descriptor: %q", args)
+	}
+	for _, bad := range [][]string{{"/"}, {"relative"}, {filepath.Join(work, "no-such-root")}} {
+		if _, files, err := layoutLauncher(home, runtime, bad...).prepare(symlinkSpec(project)); err == nil {
+			closeAll(files)
+			t.Errorf("writable roots %q accepted", bad)
+		}
+	}
+}
+
+// The checked path and the mounted object are the same object: a rename
+// after pinning moves the pin with it, and a removed source is refused.
+func TestPinPathFollowsTheObject(t *testing.T) {
+	dir := t.TempDir()
+	a := filepath.Join(dir, "a")
+	if err := os.Mkdir(a, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f, real, err := pinPath(a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Args(r); err == nil {
-		t.Fatal("real .ssh accepted when home was given through a link")
+	defer f.Close()
+	if want, _ := filepath.EvalSymlinks(a); real != want {
+		t.Fatalf("real %s, want %s", real, want)
 	}
-	_ = work
-}
+	// Swap: move the checked directory away and put a link to / in its place.
+	if err := os.Rename(a, filepath.Join(dir, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/", a); err != nil {
+		t.Fatal(err)
+	}
+	var held, root syscall.Stat_t
+	if err := syscall.Fstat(int(f.Fd()), &held); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Stat("/", &root); err != nil {
+		t.Fatal(err)
+	}
+	if held.Dev == root.Dev && held.Ino == root.Ino {
+		t.Fatal("pinned descriptor followed the swapped path")
+	}
+	now, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(int(f.Fd())))
+	if err != nil || !strings.HasSuffix(now, "/moved") {
+		t.Fatalf("pin did not follow the rename: %q %v", now, err)
+	}
 
-func TestResolveSpecRequiresExistingSources(t *testing.T) {
-	home, runtime, work := symlinkLayout(t)
-	if _, err := resolveSpec(symlinkSpec(home, runtime, filepath.Join(work, "missing"))); err == nil {
-		t.Fatal("missing mount source accepted")
+	gone := filepath.Join(dir, "gone")
+	if err := os.Mkdir(gone, 0o700); err != nil {
+		t.Fatal(err)
 	}
-	spec := symlinkSpec(filepath.Join(home, "absent-home"), runtime, work)
-	r, err := resolveSpec(spec)
-	if err != nil || r.HostHome != spec.HostHome {
-		t.Fatalf("absent home: %v %q", err, r.HostHome)
+	fd, err := syscall.Open(gone, oPath|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(fd)
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.Readlink("/proc/self/fd/" + strconv.Itoa(fd)); !strings.HasSuffix(got, " (deleted)") {
+		t.Fatalf("kernel did not mark the removed source: %q", got)
+	}
+	if f, _, err := pinPath(gone); err == nil {
+		f.Close()
+		t.Fatal("missing source pinned")
 	}
 }
 
@@ -343,12 +527,15 @@ func TestRunRefusesBeforeStarting(t *testing.T) {
 	}
 	// Tools that do not exist: any attempt to start would fail differently.
 	tools := Tools{SystemdRun: "/nonexistent/sr", Systemctl: "/nonexistent/sc", Prlimit: "/nonexistent/p", Env: "/nonexistent/e", Bwrap: "/nonexistent/b"}
-	l := &Launcher{Tools: tools, Filter: f}
+	l := &Launcher{Tools: tools, Filter: f, host: Host{Home: home, RuntimeDir: runtime}}
+	writable := symlinkSpec(work)
+	writable.Mounts[0].Access = ReadWrite
 	cases := map[string]Launch{
-		"link to ssh":  {Spec: symlinkSpec(home, runtime, filepath.Join(work, "to-ssh")), Limits: goodLimits()},
-		"no limits":    {Spec: symlinkSpec(home, runtime, work)},
-		"bad spec":     {Spec: Spec{}, Limits: goodLimits()},
-		"missing link": {Spec: symlinkSpec(home, runtime, filepath.Join(work, "nope")), Limits: goodLimits()},
+		"link to ssh":       {Spec: symlinkSpec(filepath.Join(work, "to-ssh")), Limits: goodLimits()},
+		"no limits":         {Spec: symlinkSpec(work)},
+		"bad spec":          {Spec: Spec{}, Limits: goodLimits()},
+		"missing link":      {Spec: symlinkSpec(filepath.Join(work, "nope")), Limits: goodLimits()},
+		"writable no roots": {Spec: writable, Limits: goodLimits()},
 	}
 	for name, launch := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -358,7 +545,10 @@ func TestRunRefusesBeforeStarting(t *testing.T) {
 			}
 		})
 	}
-	if _, err := (&Launcher{Tools: tools}).Run(context.Background(), Launch{Spec: symlinkSpec(home, runtime, work), Limits: goodLimits()}); err == nil {
+	if _, err := (&Launcher{Tools: tools, host: l.host}).Run(context.Background(), Launch{Spec: symlinkSpec(work), Limits: goodLimits()}); err == nil {
 		t.Fatal("launcher without a filter accepted")
+	}
+	if _, err := (&Launcher{Tools: tools, Filter: f}).Run(context.Background(), Launch{Spec: symlinkSpec(work), Limits: goodLimits()}); err == nil || strings.Contains(err.Error(), "/nonexistent/") {
+		t.Fatalf("launcher without a host: %v", err)
 	}
 }

@@ -26,7 +26,7 @@ import (
 type profileFixture struct {
 	hostFixture
 	ready   *Readiness
-	host    Host
+	root    string // the launcher's only writable root
 	work    string
 	audited []Recovered
 }
@@ -34,7 +34,15 @@ type profileFixture struct {
 func newProfileFixture(t *testing.T) *profileFixture {
 	t.Helper()
 	h := newHostFixture(t)
-	f := &profileFixture{hostFixture: h, host: Host{Home: h.home, RuntimeDir: h.runtime}, work: t.TempDir()}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.l.WritableRoots = []string{root}
+	f := &profileFixture{hostFixture: h, root: root, work: filepath.Join(root, "work")}
+	if err := os.Mkdir(f.work, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	b, err := os.ReadFile(h.probe)
 	if err != nil {
 		t.Fatal(err)
@@ -42,11 +50,21 @@ func newProfileFixture(t *testing.T) *profileFixture {
 	if err := os.WriteFile(filepath.Join(f.work, "probe"), b, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f.ready, err = h.l.Startup(context.Background(), f.host, func(r Recovered) { f.audited = append(f.audited, r) })
+	f.ready, err = h.l.Startup(context.Background(), func(r Recovered) { f.audited = append(f.audited, r) })
 	if err != nil {
 		t.Fatalf("startup: %v", err)
 	}
 	return f
+}
+
+// scratch returns a new empty directory inside the writable root.
+func (f *profileFixture) scratch(t *testing.T) string {
+	t.Helper()
+	d, err := os.MkdirTemp(f.root, "scratch-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }
 
 func (f *profileFixture) run(t *testing.T, p Profile, mode string, scratch string) (ProfileResult, string) {
@@ -57,7 +75,6 @@ func (f *profileFixture) run(t *testing.T, p Profile, mode string, scratch strin
 		Work:        f.work,
 		Command:     []string{WorkDest + "/probe"},
 		Env:         map[string]string{"PATH": "/usr/bin", probeEnv: mode},
-		Host:        f.host,
 		ScratchRoot: scratch,
 		Stdout:      &out,
 		Stderr:      &errb,
@@ -94,7 +111,7 @@ func TestHostStartupCanaryAndLabels(t *testing.T) {
 	// started is not enforced, whatever the profile says.
 	pr, err := f.l.RunProfile(context.Background(), f.ready, ProfileLaunch{
 		Profile: ProfileReadOnly, Work: f.work, Command: []string{WorkDest + "/probe"},
-		Env: map[string]string{probeEnv: "noop"}, Host: f.host,
+		Env: map[string]string{probeEnv: "noop"},
 	})
 	pr.Cleanup()
 	t.Logf("valid_run_label=%s err=%v", pr.Label.Level, err)
@@ -104,7 +121,7 @@ func TestHostStartupCanaryAndLabels(t *testing.T) {
 	broken := *f.l
 	broken.Tools.SystemdRun = "/nonexistent/systemd-run"
 	pr, err = broken.RunProfile(context.Background(), f.ready, ProfileLaunch{
-		Profile: ProfileReadOnly, Work: f.work, Command: []string{WorkDest + "/probe"}, Host: f.host,
+		Profile: ProfileReadOnly, Work: f.work, Command: []string{WorkDest + "/probe"},
 	})
 	pr.Cleanup()
 	t.Logf("other_launcher_label=%s refused=%v", pr.Label.Level, err != nil)
@@ -142,7 +159,7 @@ func TestHostProfileWorkFolderAccess(t *testing.T) {
 
 func TestHostHighRiskWritesOnlyTheCopy(t *testing.T) {
 	f := newProfileFixture(t)
-	scratch := t.TempDir()
+	scratch := f.scratch(t)
 	marker := "sb-probe-wrote"
 
 	pr, out := f.run(t, ProfileHighRisk, "write", scratch)
@@ -180,7 +197,7 @@ func TestHostResearchNetwork(t *testing.T) {
 	research, rl := f.interfaces(t, ProfileResearch)
 	standard, sl := f.interfaces(t, ProfileStandard)
 	readonly, _ := f.interfaces(t, ProfileReadOnly)
-	hrRun, hrOut := f.run(t, ProfileHighRisk, "report", t.TempDir())
+	hrRun, hrOut := f.run(t, ProfileHighRisk, "report", f.scratch(t))
 	var hr probeReport
 	if err := json.Unmarshal([]byte(hrOut), &hr); err != nil {
 		t.Fatal(err)
@@ -207,12 +224,11 @@ func TestHostResearchNetwork(t *testing.T) {
 
 func TestHostStartupRecoversBeforeSessions(t *testing.T) {
 	h := newHostFixture(t)
-	host := Host{Home: h.home, RuntimeDir: h.runtime}
 
 	// Control: a scope whose owner is alive is left running and not audited.
 	launcher, tag, unit := h.startOrphanable(t)
 	var audited []Recovered
-	if _, err := h.l.Startup(context.Background(), host, func(r Recovered) { audited = append(audited, r) }); err != nil {
+	if _, err := h.l.Startup(context.Background(), func(r Recovered) { audited = append(audited, r) }); err != nil {
 		t.Fatalf("startup with a live owner: %v", err)
 	}
 	t.Logf("control_live_owner_audited=%v survivors=%d", actionFor(audited, unit) != "absent", len(tagged(tag)))
@@ -227,7 +243,7 @@ func TestHostStartupRecoversBeforeSessions(t *testing.T) {
 		t.Fatal("precondition: sandbox did not outlive its launcher")
 	}
 	audited = nil
-	ready, err := h.l.Startup(context.Background(), host, func(r Recovered) { audited = append(audited, r) })
+	ready, err := h.l.Startup(context.Background(), func(r Recovered) { audited = append(audited, r) })
 	left := waitGone(tag, 3*time.Second)
 	t.Logf("dead_owner_audit_action=%s survivors=%d ready=%v", actionFor(audited, unit), len(left), ready != nil)
 	if err != nil || ready == nil || actionFor(audited, unit) != RecoverKilled || len(left) != 0 {

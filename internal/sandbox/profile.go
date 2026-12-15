@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 )
@@ -66,25 +67,6 @@ func Settings(p Profile) (ProfileSettings, error) {
 		return ProfileSettings{}, fmt.Errorf("unknown sandbox profile %q", p)
 	}
 	return s, nil
-}
-
-// Host holds the host paths that must never reach a sandbox.
-type Host struct {
-	Home       string
-	RuntimeDir string
-}
-
-// CurrentHost reads the home and runtime directories of this process.
-func CurrentHost() (Host, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return Host{}, err
-	}
-	rt := os.Getenv("XDG_RUNTIME_DIR")
-	if rt == "" {
-		rt = fmt.Sprintf("/run/user/%d", os.Getuid())
-	}
-	return Host{Home: filepath.Clean(home), RuntimeDir: filepath.Clean(rt)}, nil
 }
 
 // Enforcement levels for a run label.
@@ -155,6 +137,8 @@ type Readiness struct {
 	launcher *Launcher
 	filter   *Filter
 	tools    Tools
+	host     Host
+	roots    []string
 	checked  time.Time
 }
 
@@ -175,7 +159,7 @@ func canaryLimits() Limits {
 // The canary shows that the launch chain starts and its scope ends
 // cleanly on this host now. It is not evidence for each duty; the opt-in
 // host tests are.
-func (l *Launcher) Startup(ctx context.Context, host Host, audit func(Recovered)) (*Readiness, error) {
+func (l *Launcher) Startup(ctx context.Context, audit func(Recovered)) (*Readiness, error) {
 	if audit == nil {
 		return nil, errors.New("startup needs an audit callback for recovery")
 	}
@@ -188,20 +172,18 @@ func (l *Launcher) Startup(ctx context.Context, host Host, audit func(Recovered)
 	if err != nil {
 		return nil, fmt.Errorf("restart recovery: %w", err)
 	}
-	return l.preflight(ctx, host)
+	return l.preflight(ctx)
 }
 
-func (l *Launcher) preflight(ctx context.Context, host Host) (*Readiness, error) {
+func (l *Launcher) preflight(ctx context.Context) (*Readiness, error) {
 	if l.Filter == nil {
 		return nil, errors.New("no seccomp filter")
 	}
 	res, err := l.Run(ctx, Launch{
 		Spec: Spec{
-			Command:        []string{"/usr/bin/true"},
-			Env:            map[string]string{"PATH": "/usr/bin"},
-			WorkDir:        "/tmp",
-			HostHome:       host.Home,
-			HostRuntimeDir: host.RuntimeDir,
+			Command: []string{"/usr/bin/true"},
+			Env:     map[string]string{"PATH": "/usr/bin"},
+			WorkDir: "/tmp",
 		},
 		Limits: canaryLimits(),
 	})
@@ -211,7 +193,8 @@ func (l *Launcher) preflight(ctx context.Context, host Host) (*Readiness, error)
 	if res.ExitCode != 0 || res.Signal != 0 || res.UnitResult != "success" {
 		return nil, fmt.Errorf("canary sandbox: exit=%d signal=%v unit_result=%s", res.ExitCode, res.Signal, res.UnitResult)
 	}
-	return &Readiness{ok: true, launcher: l, filter: l.Filter, tools: l.Tools, checked: time.Now()}, nil
+	return &Readiness{ok: true, launcher: l, filter: l.Filter, tools: l.Tools, host: l.host,
+		roots: slices.Clone(l.WritableRoots), checked: time.Now()}, nil
 }
 
 // ProfileLaunch is one command to run under a profile.
@@ -223,9 +206,9 @@ type ProfileLaunch struct {
 	Work    string
 	Command []string // Command[0] must be an absolute path inside the sandbox
 	Env     map[string]string
-	Host    Host
 	// ScratchRoot is the host folder the high-risk copy is made in. It is
-	// required for the high-risk profile and ignored otherwise.
+	// required for the high-risk profile and ignored otherwise, and must
+	// be inside one of the launcher's WritableRoots.
 	ScratchRoot string
 	Stdin       io.Reader
 	Stdout      io.Writer
@@ -257,37 +240,42 @@ func (l *Launcher) RunProfile(ctx context.Context, ready *Readiness, pl ProfileL
 	if ready == nil || !ready.ok {
 		return pr, errors.New("startup checks have not passed; refusing to run")
 	}
-	if ready.launcher != l || ready.filter != l.Filter || ready.tools != l.Tools {
+	if ready.launcher != l || ready.filter != l.Filter || ready.tools != l.Tools ||
+		ready.host != l.host || !slices.Equal(ready.roots, l.WritableRoots) {
 		return pr, errors.New("readiness belongs to a different launcher setup; run Startup again")
 	}
 	s, err := Settings(pl.Profile)
 	if err != nil {
 		return pr, err
 	}
+	access := ReadOnly
+	if s.WorkWritable {
+		access = ReadWrite
+	}
 	spec := Spec{
-		Command:        pl.Command,
-		Env:            pl.Env,
-		Mounts:         []Mount{{Source: pl.Work, Dest: WorkDest, ReadOnly: !s.WorkWritable}},
-		WorkDir:        WorkDest,
-		Network:        s.Network,
-		HostHome:       pl.Host.Home,
-		HostRuntimeDir: pl.Host.RuntimeDir,
-		SeccompFD:      seccompFD,
-	}
-	// The work folder must pass the mount rules even when only a copy of
-	// it is mounted, or a copy could carry refused files in.
-	if _, err := Args(spec); err != nil {
-		return pr, err
-	}
-	resolved, err := resolveSpec(spec)
-	if err != nil {
-		return pr, err
-	}
-	if _, err := Args(resolved); err != nil {
-		return pr, fmt.Errorf("after resolving symlinks: %w", err)
+		Command: pl.Command,
+		Env:     pl.Env,
+		Mounts:  []Mount{{Source: pl.Work, Dest: WorkDest, Access: access}},
+		WorkDir: WorkDest,
+		Network: s.Network,
 	}
 	if s.Throwaway {
-		cp, cleanup, err := throwawayCopy(resolved.Mounts[0].Source, pl.ScratchRoot, copyMaxBytes, copyMaxFiles)
+		// The original must pass the mount rules as a read-only mount, or
+		// a copy could carry refused files in. Only the copy is writable,
+		// and the launcher checks it against the writable roots.
+		orig := spec
+		orig.Mounts = []Mount{{Source: pl.Work, Dest: WorkDest, Access: ReadOnly}}
+		checked, files, err := l.prepare(orig)
+		if err != nil {
+			return pr, err
+		}
+		closeAll(files)
+		// Refuse a scratch root outside the writable roots before copying
+		// anything into it, not only when the copy is mounted.
+		if err := l.checkScratchRoot(pl.ScratchRoot); err != nil {
+			return pr, err
+		}
+		cp, cleanup, err := throwawayCopy(checked.Mounts[0].Source, pl.ScratchRoot, copyMaxBytes, copyMaxFiles)
 		if err != nil {
 			return pr, fmt.Errorf("high-risk copy: %w", err)
 		}
@@ -300,6 +288,26 @@ func (l *Launcher) RunProfile(ctx context.Context, ready *Readiness, pl ProfileL
 	pr.Result = res
 	pr.Label = label(ready, s, started, runErr)
 	return pr, runErr
+}
+
+// checkScratchRoot refuses a scratch root that is not inside one of the
+// launcher's writable roots once symlinks are resolved.
+func (l *Launcher) checkScratchRoot(root string) error {
+	if err := cleanAbs("scratch root", root); err != nil {
+		return err
+	}
+	rr, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return fmt.Errorf("scratch root: %w", err)
+	}
+	roots, err := resolveRoots(l.WritableRoots)
+	if err != nil {
+		return err
+	}
+	if !insideAny(rr, roots) {
+		return errors.New("scratch root is not inside a writable root")
+	}
+	return nil
 }
 
 // throwawayCopy copies the tree at src into a new folder under root and

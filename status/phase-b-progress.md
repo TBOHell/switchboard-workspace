@@ -289,3 +289,21 @@ The same branch adds `internal/sandbox/profile.go`. `Launcher.Startup` runs `Rec
 Unit evidence: the profile table against the approved values, the network flag position, the label rules, every refusal before a process starts, `Startup` needing an audit callback and stopping when recovery fails, and the throwaway copy and its refusals.
 
 Host evidence, on the drill host only: recorded in [evidence/sandbox/profile-host-tests-steamdeck-2026-12-15.txt](../evidence/sandbox/profile-host-tests-steamdeck-2026-12-15.txt). Read-only and research could not write `/work` (EROFS); the standard profile, the control, wrote the original. High-risk wrote only the copy, and cleanup removed it. Only research saw more than loopback (labelled Partly enforced). `Startup` left a live owner's scope alone and killed and audited a dead owner's scope. The whole host suite passed three runs in a row with nothing left behind. Remaining: research DNS and certificates (no `/etc` in the sandbox), an audit-log writer, the Gateway, credentialed agent runs, a reboot drill. See [the slice 4 handoff](../handoffs/sandbox-launcher-slice4-2026-12-15.md).
+
+## Sandbox hardening — 2026-12-15
+
+Branch `impl/sandbox-hardening` (from `impl/m1-agent-operations`) addresses two independent reviews of the merged launcher.
+
+- **Mount access is explicit.** `Mount.Access` is read-only or read-write; a mount with neither is refused. Before this, a mount with no flag was read-write.
+- **The host comes from the operating system.** The launcher takes the home directory and runtime directory from the passwd entry and `/run/user/<uid>`. A request that names a different host is refused.
+- **Mounts are pinned.** Each source is opened once with `O_PATH` and checked on the opened object. bwrap then gets the descriptor (`--bind-fd` / `--ro-bind-fd`), so a path swapped after the check no longer changes what is mounted.
+- **Read-write mounts and the high-risk scratch folder must be inside the launcher's writable roots.** The scratch folder is checked before any copy is made.
+- **More sources are refused, checked in both directions.** Added: `/etc`, `/var` (a home under `/var` is still allowed), `/root`, `/boot` and the X11/ICE socket folders.
+- **Readiness covers the new settings.** It records the host and the roots, so changing either after `Startup` refuses the run.
+- **The descriptor sweep is documented and tested.** Its effect on the whole process is now written down, and a new test checks that descriptors handed over deliberately still reach the child.
+
+Unit tests cover each refusal, symlinks into refused paths and the symlink-swap case.
+
+Host evidence, on the drill host only: [evidence/sandbox/hardening-host-tests-steamdeck-2026-12-15.txt](../evidence/sandbox/hardening-host-tests-steamdeck-2026-12-15.txt). The whole host suite passed three runs in a row with descriptor mounts, including a single-file mount, and only fds 0–2 were open inside the sandbox.
+
+Remaining: Core must call `Startup` and configure the writable roots. Owner questions are listed in [the hardening handoff](../handoffs/sandbox-hardening-2026-12-15.md).
