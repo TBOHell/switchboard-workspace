@@ -224,3 +224,12 @@ PR [#4](https://github.com/TBOHell/switchboard-workspace/pull/4) adds the truste
 **Verification on `56777a7c9aed5491c4ae126bc721e72b4592c0c5`:** [Phase B integrated verification](https://github.com/TBOHell/switchboard-workspace/actions/runs/49429512770) and [Phase A schema/traceability validation](https://github.com/TBOHell/switchboard-workspace/actions/runs/49429520447) passed. CI ran the race-enabled Go suite with cgo and a C compiler available. Hosted offline-isolation verification was skipped because the runner cannot create an unprivileged network namespace; no host-level sandbox enforcement is claimed.
 
 The lifecycle store remains in-memory and non-durable. IPC transport/authentication, apply, adapter launch and sandbox enforcement remain out of scope. See [M1.7 Core hardening handoff](../handoffs/M1.7-core-boundary-hardening-2026-12-14.md).
+
+
+## M1.7 integration and G1 preparation — 2026-12-14
+
+PR [#4 — Harden Core handoff authorization and continuation recovery](https://github.com/TBOHell/switchboard-workspace/pull/4) was merged by owner authorization into `impl/m1-agent-operations` as squash commit `7a03b9e79c55139e0b2e06d43a5a7edea48d5915`. The merge did not target `main`. The Phase B integrated verification and Phase A schema/traceability validation both passed on the PR head; hosted offline-isolation verification remained skipped because the runner cannot create an unprivileged network namespace.
+
+G1 preparation adds a read-only target-host inventory helper at `scripts/g1-inventory.sh`, with usage and evidence limits in [G1 environment inventory](../docs/implementation/g1-environment-inventory.md). CI checks the script's Bash syntax. This is environment collection only: it does not create namespaces, run containers, probe isolation, or select a sandbox backend. Target-host G1 evidence has not yet been collected.
+
+The local API/transport baseline and ADR-0023 sandbox evaluation order remain owner-review items. No implementation choice is inferred from this preparation work.
