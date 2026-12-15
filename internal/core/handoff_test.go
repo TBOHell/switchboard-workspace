@@ -42,7 +42,7 @@ func (r *testSessionRepository) ReserveContinuationSessionID(_ context.Context, 
 	if r.reservations == nil {
 		r.reservations = make(map[string]string)
 	}
-	if priorHandoff, exists := r.reservations[sessionID]; exists && priorHandoff != handoffID {
+	if priorReservation, exists := r.reservations[sessionID]; exists && priorReservation != ownerID+"\x00"+handoffID {
 		return ErrSessionIDConflict
 	}
 	if ownerID == "" || handoffID == "" || sessionID == "" {
