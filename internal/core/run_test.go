@@ -1,0 +1,273 @@
+//go:build linux && amd64
+
+package core
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/TBOHell/switchboard-workspace/internal/agentops"
+	"github.com/TBOHell/switchboard-workspace/internal/sandbox"
+	"github.com/TBOHell/switchboard-workspace/internal/staging"
+)
+
+type runPrincipal struct{ id string }
+
+func (p runPrincipal) CurrentPrincipal(context.Context) (Principal, error) {
+	if p.id == "" {
+		return Principal{}, ErrUnauthenticated
+	}
+	return Principal{ID: p.id}, nil
+}
+
+type runSessions map[string]ManagedSession
+
+func (s runSessions) GetManagedSession(_ context.Context, id string) (ManagedSession, error) {
+	ms, ok := s[id]
+	if !ok {
+		return ManagedSession{}, ErrSessionMissing
+	}
+	return ms, nil
+}
+
+type runFixture struct {
+	runner  *Runner
+	store   *agentops.InMemoryPermissionGrantStore
+	target  Target
+	calls   []sandbox.ProfileLaunch
+	order   []string
+	session runSessions
+}
+
+func newRunFixture(t *testing.T) *runFixture {
+	t.Helper()
+	f := &runFixture{}
+	targets, err := NewTargets(func(...string) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.target, err = targets.Register("project-1", "target-1", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.session = runSessions{"session-1": {OwnerID: "owner-1", Lifecycle: agentops.SessionLifecycle{
+		SessionID: "session-1", ProjectID: "project-1", TaskID: "task-1", EntryPackID: "pack-1",
+		State: agentops.SessionRunning,
+	}}}
+	f.store = agentops.NewInMemoryPermissionGrantStore()
+	authorizer, err := agentops.NewPermissionAuthorizer(f.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Sessions{Ready: &sandbox.Readiness{}}
+	f.runner, err = NewRunner(s, runPrincipal{"owner-1"}, f.session, targets, authorizer,
+		staging.SnapshotLimits{MaxEntries: 1000, MaxBytes: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := f.runner.recordBase
+	f.runner.recordBase = func(o string, id staging.LaunchIdentity, l staging.SnapshotLimits, now time.Time) (staging.LaunchBase, error) {
+		f.order = append(f.order, "base")
+		return base(o, id, l, now)
+	}
+	f.runner.runProfile = func(_ context.Context, ready *sandbox.Readiness, pl sandbox.ProfileLaunch) (sandbox.ProfileResult, error) {
+		if ready != s.Ready {
+			t.Error("runner must pass Core's readiness")
+		}
+		f.order = append(f.order, "run")
+		f.calls = append(f.calls, pl)
+		return sandbox.ProfileResult{
+			Result: sandbox.Result{Unit: "switchboard-test.scope", UnitResult: "success"},
+			Label:  sandbox.Label{Level: sandbox.PartlyEnforced, Reasons: []string{"test"}},
+		}, nil
+	}
+	return f
+}
+
+func (f *runFixture) grant(t *testing.T, id string, profile sandbox.Profile) {
+	t.Helper()
+	err := f.store.Add(context.Background(), agentops.PermissionGrant{
+		GrantID: id, SessionID: "session-1", ProjectID: "project-1",
+		Resource:            agentops.PermissionResource{Kind: "project_target", ID: "target-1"},
+		Operation:           agentops.PermissionSandboxRun,
+		ConfigurationDigest: RunConfigurationDigest(f.target.Path, string(profile)),
+		ApprovedAt:          time.Now().Add(-time.Minute),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runReq(p sandbox.Profile) RunRequest {
+	return RunRequest{SessionID: "session-1", TargetID: "target-1", Profile: p, Command: []string{"/bin/true"}}
+}
+
+// The request type carries no host path or project; the folder and project
+// always come from Core's records.
+func TestRunRequestHasNoHostPathOrProject(t *testing.T) {
+	typ := reflect.TypeOf(RunRequest{})
+	for i := 0; i < typ.NumField(); i++ {
+		switch typ.Field(i).Name {
+		case "SessionID", "TargetID", "Profile", "Command", "Env", "Stdin", "Stdout", "Stderr":
+		default:
+			t.Fatalf("RunRequest gained field %q; agents must not supply paths or scope", typ.Field(i).Name)
+		}
+	}
+}
+
+func TestRunExactGrantRunsWithCoreIdentity(t *testing.T) {
+	f := newRunFixture(t)
+	f.grant(t, "grant-std", sandbox.ProfileStandard)
+	rec, err := f.runner.Run(context.Background(), runReq(sandbox.ProfileStandard))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.calls) != 1 || f.calls[0].Work != f.target.Path || f.calls[0].Profile != sandbox.ProfileStandard {
+		t.Fatalf("sandbox must run once on the registered folder: %#v", f.calls)
+	}
+	if !reflect.DeepEqual(f.order, []string{"base", "run"}) {
+		t.Fatalf("the launch base must be recorded before the sandbox starts: %v", f.order)
+	}
+	lb := rec.LaunchBase
+	if lb == nil || lb.Session != "session-1" || lb.Project != "project-1" || lb.Task != "task-1" || lb.Target != "target-1" {
+		t.Fatalf("launch base identity: %#v", lb)
+	}
+	if rec.PrincipalID != "owner-1" || rec.ProjectID != "project-1" || rec.TaskID != "task-1" ||
+		rec.GrantID != "grant-std" || rec.Result.Unit != "switchboard-test.scope" ||
+		rec.Label.Level != sandbox.PartlyEnforced || rec.StartedAt.IsZero() || rec.EndedAt.IsZero() {
+		t.Fatalf("record: %#v", rec)
+	}
+}
+
+func TestRunMemoryProfileTakesNoLaunchBase(t *testing.T) {
+	f := newRunFixture(t)
+	f.grant(t, "grant-ro", sandbox.ProfileReadOnly)
+	rec, err := f.runner.Run(context.Background(), runReq(sandbox.ProfileReadOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.LaunchBase != nil || !reflect.DeepEqual(f.order, []string{"run"}) {
+		t.Fatalf("a memory profile keeps no changes and needs no base: %v %#v", f.order, rec.LaunchBase)
+	}
+}
+
+func TestRunRefusesWithoutExactGrant(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, f *runFixture)
+		req   func() RunRequest
+		want  error
+	}{
+		{"no grant", func(*testing.T, *runFixture) {}, func() RunRequest { return runReq(sandbox.ProfileStandard) }, agentops.ErrPermissionDenied},
+		{"grant for another profile", func(t *testing.T, f *runFixture) { f.grant(t, "g", sandbox.ProfileReadOnly) },
+			func() RunRequest { return runReq(sandbox.ProfileResearch) }, agentops.ErrPermissionDenied},
+		{"revoked grant", func(t *testing.T, f *runFixture) {
+			f.grant(t, "g", sandbox.ProfileStandard)
+			if err := f.store.Revoke(context.Background(), "session-1", "project-1", "g"); err != nil {
+				t.Fatal(err)
+			}
+		}, func() RunRequest { return runReq(sandbox.ProfileStandard) }, agentops.ErrPermissionDenied},
+		{"unknown target", func(t *testing.T, f *runFixture) { f.grant(t, "g", sandbox.ProfileStandard) },
+			func() RunRequest { r := runReq(sandbox.ProfileStandard); r.TargetID = "target-2"; return r }, ErrUnknownTarget},
+		{"unknown session", func(t *testing.T, f *runFixture) { f.grant(t, "g", sandbox.ProfileStandard) },
+			func() RunRequest { r := runReq(sandbox.ProfileStandard); r.SessionID = "session-2"; return r }, ErrSessionMissing},
+		{"unknown profile", func(t *testing.T, f *runFixture) { f.grant(t, "g", sandbox.ProfileStandard) },
+			func() RunRequest { return runReq("unrestricted") }, nil},
+		{"another principal's session", func(t *testing.T, f *runFixture) {
+			f.grant(t, "g", sandbox.ProfileStandard)
+			f.runner.principals = runPrincipal{"someone-else"}
+		}, func() RunRequest { return runReq(sandbox.ProfileStandard) }, ErrNotAuthorized},
+		{"ended session", func(t *testing.T, f *runFixture) {
+			f.grant(t, "g", sandbox.ProfileStandard)
+			ms := f.session["session-1"]
+			ms.Lifecycle.State = agentops.SessionCompleted
+			f.session["session-1"] = ms
+		}, func() RunRequest { return runReq(sandbox.ProfileStandard) }, agentops.ErrPermissionDenied},
+		{"sessions blocked", func(t *testing.T, f *runFixture) {
+			f.grant(t, "g", sandbox.ProfileStandard)
+			f.runner.sessions = Sessions{}
+		}, func() RunRequest { return runReq(sandbox.ProfileStandard) }, ErrSessionsBlocked},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newRunFixture(t)
+			c.setup(t, f)
+			rec, err := f.runner.Run(context.Background(), c.req())
+			if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
+				t.Fatalf("want %v, got %v", c.want, err)
+			}
+			if len(f.calls) != 0 || len(f.order) != 0 {
+				t.Fatalf("a refused run must not reach the sandbox or snapshot: %v", f.order)
+			}
+			if rec.Err == "" {
+				t.Fatal("the record must carry the refusal")
+			}
+		})
+	}
+}
+
+func TestRunRefusesWhenLaunchBaseFails(t *testing.T) {
+	f := newRunFixture(t)
+	f.grant(t, "g", sandbox.ProfileStandard)
+	f.runner.limits = staging.SnapshotLimits{MaxEntries: 1, MaxBytes: 1}
+	_, err := f.runner.Run(context.Background(), runReq(sandbox.ProfileStandard))
+	if !errors.Is(err, staging.ErrSnapshotTooLarge) || len(f.calls) != 0 {
+		t.Fatalf("no launch base, no run: %v %d", err, len(f.calls))
+	}
+}
+
+func TestRunRefusesSwappedTargetFolder(t *testing.T) {
+	f := newRunFixture(t)
+	f.grant(t, "g", sandbox.ProfileStandard)
+	moved := f.target.Path + "-moved"
+	if err := os.Rename(f.target.Path, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(moved, f.target.Path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.runner.Run(context.Background(), runReq(sandbox.ProfileStandard)); err == nil || len(f.calls) != 0 {
+		t.Fatalf("a target swapped for a symlink must be refused: %v", err)
+	}
+}
+
+func TestTargetsRegister(t *testing.T) {
+	var admitted []string
+	targets, _ := NewTargets(func(p ...string) error { admitted = append(admitted, p...); return nil })
+	dir := t.TempDir()
+	if _, err := targets.Register("p", "t", dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := targets.Register("p", "t", dir); err != nil || len(admitted) != 1 {
+		t.Fatalf("re-registering the same folder is a no-op: %v %v", err, admitted)
+	}
+	if _, err := targets.Register("p", "t", t.TempDir()); err == nil {
+		t.Fatal("a target ID must not move to another folder")
+	}
+	gitDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(gitDir, ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := targets.Register("p", "g", gitDir); err == nil {
+		t.Fatal("a Git project must go through the Repository Manager")
+	}
+	if _, err := targets.Register("p", "r", "relative/dir"); err == nil {
+		t.Fatal("a relative path must be refused")
+	}
+	refusing, _ := NewTargets(func(...string) error { return errors.New("overlaps the work folder") })
+	if _, err := refusing.Register("p", "t", dir); err == nil {
+		t.Fatal("the admission check must be able to refuse")
+	}
+	if _, err := refusing.Resolve("p", "t"); !errors.Is(err, ErrUnknownTarget) {
+		t.Fatalf("a refused folder must not be stored: %v", err)
+	}
+}

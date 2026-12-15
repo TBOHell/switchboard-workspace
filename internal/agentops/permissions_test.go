@@ -255,3 +255,44 @@ func TestHandoffReviewPermissionRequiresExactScopeAndRejectsWildcards(t *testing
 		t.Fatal("wildcard handoff review operation must be rejected")
 	}
 }
+
+func TestSandboxRunRequiresBoundTargetAndProfile(t *testing.T) {
+	now := time.Now().UTC()
+	session := SessionLifecycle{SessionID: "session-1", ProjectID: "project-1", State: SessionRunning}
+	request := AuthorizationRequest{
+		SessionID: "session-1", ProjectID: "project-1",
+		Resource:            PermissionResource{Kind: "project_target", ID: "target-1"},
+		Operation:           PermissionSandboxRun,
+		At:                  now,
+		ConfigurationDigest: strings.Repeat("c", 64),
+	}
+	grant := PermissionGrant{
+		GrantID: "grant-run", SessionID: "session-1", ProjectID: "project-1",
+		Resource: request.Resource, Operation: request.Operation,
+		ConfigurationDigest: request.ConfigurationDigest, ApprovedAt: now.Add(-time.Minute),
+	}
+	// Negative control: the exact grant allows.
+	if d, err := ResolvePermission(session, []PermissionGrant{grant}, request); err != nil || !d.Allowed {
+		t.Fatalf("exact sandbox.run grant should allow: %#v %v", d, err)
+	}
+	other := request
+	other.ConfigurationDigest = strings.Repeat("d", 64)
+	if d, err := ResolvePermission(session, []PermissionGrant{grant}, other); err != nil || d.Allowed {
+		t.Fatalf("a different profile or target digest must deny: %#v %v", d, err)
+	}
+	other = request
+	other.ConfigurationDigest = ""
+	if _, err := ResolvePermission(session, nil, other); err == nil {
+		t.Fatal("sandbox.run without a configuration digest must fail closed")
+	}
+	other = request
+	other.Resource = PermissionResource{Kind: "file", ID: "target-1"}
+	if _, err := ResolvePermission(session, nil, other); err == nil {
+		t.Fatal("sandbox.run on a non-target resource must be refused")
+	}
+	other = request
+	other.Resource.ID = "target-2"
+	if d, err := ResolvePermission(session, []PermissionGrant{grant}, other); err != nil || d.Allowed {
+		t.Fatalf("a grant for one target must not allow another: %#v %v", d, err)
+	}
+}

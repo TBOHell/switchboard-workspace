@@ -1,0 +1,170 @@
+//go:build linux && amd64
+
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/TBOHell/switchboard-workspace/internal/agentops"
+	"github.com/TBOHell/switchboard-workspace/internal/sandbox"
+	"github.com/TBOHell/switchboard-workspace/internal/staging"
+)
+
+// ErrSessionsBlocked refuses a run while Core has agent sessions blocked
+// (the startup checks did not pass or the work folder was refused).
+var ErrSessionsBlocked = errors.New("agent sessions are blocked; refusing to run")
+
+// ManagedSessionSource resolves a session from Core-owned state.
+// ManagedSessionRepository satisfies it.
+type ManagedSessionSource interface {
+	GetManagedSession(ctx context.Context, sessionID string) (ManagedSession, error)
+}
+
+// RunRequest is what an agent operation may ask for. It names the session
+// and the target by ID and picks one of the fixed sandbox profiles. It has
+// no host path and no project: Core takes the project, task and folder from
+// its own records, so an agent cannot point a run at another folder.
+//
+// The command runs on the local machine inside the sandbox. Remote
+// inference the agent uses is external to this machine and is not
+// sandboxed by it.
+type RunRequest struct {
+	SessionID string
+	TargetID  string
+	Profile   sandbox.Profile
+	Command   []string // Command[0] absolute inside the sandbox
+	Env       map[string]string
+	Stdin     io.Reader
+	Stdout    io.Writer
+	Stderr    io.Writer
+}
+
+// RunRecord is what Core records about one run: who asked, what ran where,
+// under which grant, with what enforcement level and outcome.
+type RunRecord struct {
+	PrincipalID string
+	SessionID   string
+	ProjectID   string
+	TaskID      string
+	TargetID    string
+	Profile     sandbox.Profile
+	GrantID     string
+	StartedAt   time.Time
+	EndedAt     time.Time
+	Result      sandbox.Result // unit, exit code or signal, systemd result, disk breach
+	Label       sandbox.Label
+	// LaunchBase is the snapshot of the target taken before a standard
+	// session starts; staging seals and applies against it.
+	LaunchBase *staging.LaunchBase
+	// Changes is a standard session's kept changes folder, for review.
+	Changes *sandbox.SessionFolder
+	Err     string
+}
+
+// Runner is the only path from an agent operation to the Sandbox Manager.
+// It resolves the principal, session and target from Core state, checks an
+// exact sandbox.run grant, records the launch base for a session that keeps
+// changes, and starts the sandbox with Core's verified launcher.
+type Runner struct {
+	sessions   Sessions
+	principals AuthenticatedPrincipalSource
+	source     ManagedSessionSource
+	targets    *Targets
+	authorizer *agentops.PermissionAuthorizer
+	limits     staging.SnapshotLimits
+	now        func() time.Time
+	runProfile func(ctx context.Context, ready *sandbox.Readiness, pl sandbox.ProfileLaunch) (sandbox.ProfileResult, error)
+	recordBase func(originals string, id staging.LaunchIdentity, limits staging.SnapshotLimits, now time.Time) (staging.LaunchBase, error)
+}
+
+// NewRunner wires the run path. Every argument is required.
+func NewRunner(s Sessions, principals AuthenticatedPrincipalSource, source ManagedSessionSource,
+	targets *Targets, authorizer *agentops.PermissionAuthorizer, limits staging.SnapshotLimits) (*Runner, error) {
+	if principals == nil || source == nil || targets == nil || authorizer == nil {
+		return nil, errors.New("runner needs principals, sessions, targets and an authorizer")
+	}
+	if limits.MaxEntries <= 0 || limits.MaxBytes <= 0 {
+		return nil, errors.New("snapshot limits must be positive")
+	}
+	r := &Runner{sessions: s, principals: principals, source: source, targets: targets,
+		authorizer: authorizer, limits: limits, now: time.Now, recordBase: staging.RecordLaunchBase}
+	if s.Launcher != nil {
+		r.runProfile = s.Launcher.RunProfile
+	}
+	return r, nil
+}
+
+// Run starts one command for the session. A denied or unresolvable request
+// never reaches the sandbox. The record is returned also on error, as far
+// as it got.
+func (r *Runner) Run(ctx context.Context, req RunRequest) (RunRecord, error) {
+	rec := RunRecord{SessionID: req.SessionID, TargetID: req.TargetID, Profile: req.Profile}
+	fail := func(err error) (RunRecord, error) {
+		rec.Err = err.Error()
+		return rec, err
+	}
+	if r.sessions.Blocked() || r.runProfile == nil {
+		return fail(ErrSessionsBlocked)
+	}
+	principal, err := r.principals.CurrentPrincipal(ctx)
+	if err != nil || principal.ID == "" {
+		return fail(ErrUnauthenticated)
+	}
+	rec.PrincipalID = principal.ID
+	ms, err := r.source.GetManagedSession(ctx, req.SessionID)
+	if err != nil {
+		return fail(fmt.Errorf("%w: %v", ErrSessionMissing, err))
+	}
+	if ms.Lifecycle.SessionID != req.SessionID || ms.OwnerID != principal.ID {
+		return fail(ErrNotAuthorized)
+	}
+	session := ms.Lifecycle
+	rec.ProjectID, rec.TaskID = session.ProjectID, session.TaskID
+	settings, err := sandbox.Settings(req.Profile)
+	if err != nil {
+		return fail(err)
+	}
+	target, err := r.targets.Resolve(session.ProjectID, req.TargetID)
+	if err != nil {
+		return fail(err)
+	}
+	request := agentops.AuthorizationRequest{
+		SessionID: session.SessionID, ProjectID: session.ProjectID,
+		Resource:            agentops.PermissionResource{Kind: "project_target", ID: target.TargetID},
+		Operation:           agentops.PermissionSandboxRun,
+		ConfigurationDigest: RunConfigurationDigest(target.Path, string(req.Profile)),
+	}
+	decision, err := r.authorizer.Execute(ctx, session, request, func(ctx context.Context) error {
+		rec.StartedAt = r.now().UTC()
+		if settings.Changes == sandbox.ChangesOnDisk {
+			lb, err := r.recordBase(target.Path, staging.LaunchIdentity{
+				Session: session.SessionID, Project: session.ProjectID,
+				Task: session.TaskID, Target: target.TargetID,
+			}, r.limits, rec.StartedAt)
+			if err != nil {
+				return fmt.Errorf("launch base: %w", err)
+			}
+			rec.LaunchBase = &lb
+		}
+		pr, err := r.runProfile(ctx, r.sessions.Ready, sandbox.ProfileLaunch{
+			Profile: req.Profile, Work: target.Path, Command: req.Command, Env: req.Env,
+			Stdin: req.Stdin, Stdout: req.Stdout, Stderr: req.Stderr,
+		})
+		rec.EndedAt = r.now().UTC()
+		rec.Result, rec.Label = pr.Result, pr.Label
+		rec.Changes = pr.Changes
+		if pr.Cleanup != nil {
+			err = errors.Join(err, pr.Cleanup())
+		}
+		return err
+	})
+	rec.GrantID = decision.GrantID
+	if err != nil {
+		return fail(err)
+	}
+	return rec, nil
+}

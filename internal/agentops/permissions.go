@@ -28,6 +28,11 @@ const (
 	PermissionGitWorktreeCreate PermissionOperation = "git.worktree.create"
 	PermissionGitWorktreeRemove PermissionOperation = "git.worktree.remove"
 	PermissionHandoffReview     PermissionOperation = "handoff.review"
+	// PermissionSandboxRun starts one agent command in the Sandbox Manager
+	// over a registered project target. Its configuration digest binds the
+	// target's canonical path and the sandbox profile, so a grant for one
+	// profile never authorizes another.
+	PermissionSandboxRun PermissionOperation = "sandbox.run"
 )
 
 type PermissionResource struct {
@@ -182,7 +187,8 @@ func validatePermissionResource(resource PermissionResource) error {
 		return errors.New("permission resource requires an exact, canonical kind and ID; wildcards are not supported")
 	}
 	switch resource.Kind {
-	case "file", "asset", "knowledge_record", "tool", "network_destination", "git_repository", "handoff":
+	case "file", "asset", "knowledge_record", "tool", "network_destination", "git_repository", "handoff",
+		"project_target":
 		return nil
 	default:
 		return fmt.Errorf("unsupported permission resource kind %q", resource.Kind)
@@ -195,7 +201,8 @@ func validPermissionOperation(operation PermissionOperation) bool {
 		PermissionKnowledgeRead, PermissionKnowledgeWrite, PermissionToolInvoke,
 		PermissionNetworkRequest, PermissionGitInspect, PermissionGitFetch,
 		PermissionGitBranch, PermissionGitCommit, PermissionGitPush,
-		PermissionGitWorktreeCreate, PermissionGitWorktreeRemove, PermissionHandoffReview:
+		PermissionGitWorktreeCreate, PermissionGitWorktreeRemove, PermissionHandoffReview,
+		PermissionSandboxRun:
 		return true
 	default:
 		return false
@@ -220,6 +227,8 @@ func validatePermissionTarget(resource PermissionResource, operation PermissionO
 		expectedKind = "git_repository"
 	case PermissionHandoffReview:
 		expectedKind = "handoff"
+	case PermissionSandboxRun:
+		expectedKind = "project_target"
 	}
 	if resource.Kind != expectedKind {
 		return fmt.Errorf("operation %q requires a %q resource, got %q", operation, expectedKind, resource.Kind)
@@ -228,19 +237,20 @@ func validatePermissionTarget(resource PermissionResource, operation PermissionO
 }
 
 func validatePermissionBinding(operation PermissionOperation, digest string) error {
-	requiresDigest := operation == PermissionGitWorktreeCreate || operation == PermissionGitWorktreeRemove
+	requiresDigest := operation == PermissionGitWorktreeCreate || operation == PermissionGitWorktreeRemove ||
+		operation == PermissionSandboxRun
 	if !requiresDigest {
 		if digest != "" {
-			return fmt.Errorf("operation %q does not accept a worktree configuration digest", operation)
+			return fmt.Errorf("operation %q does not accept a configuration digest", operation)
 		}
 		return nil
 	}
 	if len(digest) != 64 || strings.ToLower(digest) != digest {
-		return errors.New("worktree operations require a lowercase SHA-256 configuration digest")
+		return fmt.Errorf("operation %q requires a lowercase SHA-256 configuration digest", operation)
 	}
 	decoded, err := hex.DecodeString(digest)
 	if err != nil || len(decoded) != 32 {
-		return errors.New("worktree configuration digest must be a lowercase SHA-256 value")
+		return fmt.Errorf("operation %q configuration digest must be a lowercase SHA-256 value", operation)
 	}
 	return nil
 }
