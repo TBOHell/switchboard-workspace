@@ -68,26 +68,34 @@ func TestLabelRules(t *testing.T) {
 	ready := &Readiness{ok: true}
 	closed := ProfileSettings{}
 	netOn := ProfileSettings{Network: true}
+	disk := ProfileSettings{Changes: ChangesOnDisk}
+	paused := Result{DiskBreach: &Breach{Paused: true}}
+	notPaused := Result{DiskBreach: &Breach{}}
 	scopeErr := errors.New("systemctl failed")
 	cases := []struct {
 		name    string
 		ready   *Readiness
 		s       ProfileSettings
 		started bool
+		res     Result
 		err     error
 		want    Label
 	}{
-		{"enforced", ready, closed, true, nil, Label{Level: Enforced}},
-		{"not_started", ready, closed, false, nil, Label{NotEnforced, []string{ReasonNotStarted}}},
-		{"not_started_wins", nil, netOn, false, scopeErr, Label{NotEnforced, []string{ReasonNotStarted}}},
-		{"no_readiness", nil, closed, true, nil, Label{PartlyEnforced, []string{ReasonNotReady}}},
-		{"zero_readiness", &Readiness{}, closed, true, nil, Label{PartlyEnforced, []string{ReasonNotReady}}},
-		{"network", ready, netOn, true, nil, Label{PartlyEnforced, []string{ReasonNetwork}}},
-		{"scope_unreadable", ready, closed, true, scopeErr, Label{PartlyEnforced, []string{ReasonScopeUnreadable}}},
-		{"all_missing", nil, netOn, true, scopeErr, Label{PartlyEnforced, []string{ReasonNotReady, ReasonScopeUnreadable, ReasonNetwork}}},
+		{"enforced", ready, closed, true, Result{}, nil, Label{Level: Enforced}},
+		{"not_started", ready, closed, false, Result{}, nil, Label{NotEnforced, []string{ReasonNotStarted}}},
+		{"not_started_wins", nil, netOn, false, Result{}, scopeErr, Label{NotEnforced, []string{ReasonNotStarted}}},
+		{"no_readiness", nil, closed, true, Result{}, nil, Label{PartlyEnforced, []string{ReasonNotReady}}},
+		{"zero_readiness", &Readiness{}, closed, true, Result{}, nil, Label{PartlyEnforced, []string{ReasonNotReady}}},
+		{"network", ready, netOn, true, Result{}, nil, Label{PartlyEnforced, []string{ReasonNetwork}}},
+		{"scope_unreadable", ready, closed, true, Result{}, scopeErr, Label{PartlyEnforced, []string{ReasonScopeUnreadable}}},
+		{"disk_polling", ready, disk, true, Result{}, nil, Label{PartlyEnforced, []string{ReasonDiskPolling}}},
+		{"disk_breach_paused", ready, disk, true, paused, nil, Label{PartlyEnforced, []string{ReasonDiskPolling}}},
+		{"disk_breach_not_paused", ready, disk, true, notPaused, nil, Label{PartlyEnforced, []string{ReasonDiskPolling, ReasonDiskNotPaused}}},
+		{"disk_not_started", ready, disk, false, Result{}, nil, Label{NotEnforced, []string{ReasonNotStarted}}},
+		{"all_missing", nil, netOn, true, Result{}, scopeErr, Label{PartlyEnforced, []string{ReasonNotReady, ReasonScopeUnreadable, ReasonNetwork}}},
 	}
 	for _, c := range cases {
-		if got := label(c.ready, c.s, c.started, c.err); !reflect.DeepEqual(got, c.want) {
+		if got := label(c.ready, c.s, c.started, c.res, c.err); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
 	}
@@ -108,6 +116,8 @@ func TestRunProfileRefusesBeforeStarting(t *testing.T) {
 	host := Host{Home: "/home/user", RuntimeDir: "/run/user/1000"}
 	l := &Launcher{Tools: DefaultTools, Filter: &Filter{}, WritableRoots: []string{root}, host: host}
 	ready := &Readiness{ok: true, launcher: l, filter: l.Filter, tools: l.Tools, host: l.host, roots: slices.Clone(l.WritableRoots)}
+	workChanged := *l
+	workChanged.WorkFolder = filepath.Join(root, "sw")
 	good := ProfileLaunch{
 		Profile: ProfileReadOnly,
 		Work:    work,
@@ -141,9 +151,10 @@ func TestRunProfileRefusesBeforeStarting(t *testing.T) {
 		{"work_in_system_folder", l, ready, func(p *ProfileLaunch) {
 			p.Work = "/var/lib/flatpak/app/org.example.App/current/active/files"
 		}, "inside /var"},
-		// Standard sessions keep changes on disk, which waits for the disk
-		// watcher; they are refused even with a valid work folder.
-		{"standard_waits_for_watcher", l, ready, func(p *ProfileLaunch) { p.Profile = ProfileStandard }, "disk watcher"},
+		{"work_folder_changed", &workChanged, &Readiness{ok: true, launcher: &workChanged, filter: l.Filter, tools: l.Tools, host: l.host, roots: ready.roots}, nil, "different launcher"},
+		// Standard sessions keep changes on disk under the Switchboard
+		// work folder; without one they are refused.
+		{"standard_needs_work_folder", l, ready, func(p *ProfileLaunch) { p.Profile = ProfileStandard }, "WorkFolder"},
 	}
 	for _, c := range cases {
 		pl := good

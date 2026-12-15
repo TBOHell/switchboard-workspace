@@ -40,9 +40,12 @@ func newProfileFixture(t *testing.T) *profileFixture {
 		t.Fatal(err)
 	}
 	h.l.WritableRoots = []string{root}
+	h.l.WorkFolder = filepath.Join(root, "switchboard")
 	f := &profileFixture{hostFixture: h, root: root, work: filepath.Join(root, "work")}
-	if err := os.Mkdir(f.work, 0o700); err != nil {
-		t.Fatal(err)
+	for _, d := range []string{f.work, h.l.WorkFolder} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	b, err := os.ReadFile(h.probe)
 	if err != nil {
@@ -148,11 +151,11 @@ func TestHostStartupCanaryAndLabels(t *testing.T) {
 	}
 }
 
-// TestHostProfileWorkFolderAccess checks that every profile that runs
-// sees the work folder through a RAM overlay: writes succeed inside the
-// sandbox and never reach the original. The standard profile keeps its
-// changes on disk, which waits for the disk watcher, so it must refuse
-// before anything starts.
+// TestHostProfileWorkFolderAccess checks that every profile sees the
+// work folder through an overlay: writes succeed inside the sandbox and
+// never reach the original. The standard profile keeps its changes in a
+// session folder under the Switchboard work folder, where the write must
+// land, and is labelled partly enforced because the disk watcher polls.
 func TestHostProfileWorkFolderAccess(t *testing.T) {
 	f := newProfileFixture(t)
 	marker := filepath.Join(f.work, "sb-probe-wrote")
@@ -166,12 +169,28 @@ func TestHostProfileWorkFolderAccess(t *testing.T) {
 		}
 	}
 
-	pr, out, err := f.launch(t, ProfileStandard, "write", nil)
+	// Test temp folders are on tmpfs here, below the default 50 GiB free
+	// floor, so this run keeps the default cap and interval with no floor.
+	// TestHostStandardSessionDiskLimit covers the floor refusal.
+	f.l.diskLimits = &DiskLimits{SessionCap: DefaultDiskLimits.SessionCap, Interval: DefaultDiskLimits.Interval}
+	pr, out := f.run(t, ProfileStandard, "write")
 	_, statErr := os.Lstat(marker)
-	t.Logf("standard_refused=%v no_disk_watcher=%v output=%q original_written=%v label=%s",
-		err != nil, errors.Is(err, ErrNoDiskWatcher), out, statErr == nil, pr.Label.Level)
-	if !errors.Is(err, ErrNoDiskWatcher) || out != "" || statErr == nil || pr.Label.Level != NotEnforced {
-		t.Errorf("standard profile ran without the disk watcher: err=%v out=%q", err, out)
+	if pr.Changes == nil {
+		t.Fatal("standard session kept no changes folder")
+	}
+	sf := *pr.Changes
+	t.Cleanup(func() {
+		if err := RemoveSessionFolder(sf); err != nil {
+			t.Errorf("remove session folder: %v", err)
+		}
+	})
+	_, inChanges := os.Lstat(filepath.Join(sf.Changes(), "sb-probe-wrote"))
+	polling := slices.Contains(pr.Label.Reasons, ReasonDiskPolling)
+	t.Logf("standard_%s original_written=%v in_changes_folder=%v under_work_folder=%v label=%s polling_reason=%v",
+		out, statErr == nil, inChanges == nil, within(sf.Dir(), f.l.WorkFolder), pr.Label.Level, polling)
+	if out != "write=ok" || statErr == nil || inChanges != nil || !within(sf.Dir(), f.l.WorkFolder) ||
+		pr.Label.Level != PartlyEnforced || !polling {
+		t.Errorf("standard: out=%q original written=%v changes=%v label=%+v", out, statErr == nil, inChanges, pr.Label)
 	}
 
 	// Control: the same probe with the work folder mounted read-write
@@ -181,6 +200,67 @@ func TestHostProfileWorkFolderAccess(t *testing.T) {
 	t.Logf("control_read_write_mount_%s original_written=%v", ctl, statErr == nil)
 	if ctl != "write=ok" || statErr != nil {
 		t.Fatalf("control did not write the original: %s", ctl)
+	}
+}
+
+// TestHostStandardSessionDiskLimit runs a standard session with a 32 MiB
+// test cap that tries to write 512 MiB. The watcher must pause and end
+// it, RunProfile must report ErrDiskLimit, and the changes written so far
+// must be kept for review while the original stays untouched. The
+// control writes 16 MiB under the same cap and finishes.
+func TestHostStandardSessionDiskLimit(t *testing.T) {
+	f := newProfileFixture(t)
+	f.l.diskLimits = &DiskLimits{SessionCap: 32 << 20, FreeFloor: 0, Interval: 50 * time.Millisecond}
+	keep := func(pr ProfileResult) SessionFolder {
+		t.Helper()
+		if pr.Changes == nil {
+			t.Fatal("no changes folder kept")
+		}
+		sf := *pr.Changes
+		t.Cleanup(func() {
+			if err := RemoveSessionFolder(sf); err != nil {
+				t.Errorf("remove session folder: %v", err)
+			}
+		})
+		return sf
+	}
+
+	small, smallOut, err := f.launch(t, ProfileStandard, "fill", map[string]string{"SB_PROBE_FILL_MIB": "16"})
+	keep(small)
+	t.Logf("control_16MiB_%s breach=%v err=%v", smallOut, small.Result.DiskBreach != nil, err)
+	if err != nil || smallOut != "fill=done mib=16" || small.Result.DiskBreach != nil {
+		t.Fatalf("control fill did not finish: %q err=%v", smallOut, err)
+	}
+
+	big, bigOut, err := f.launch(t, ProfileStandard, "fill", map[string]string{"SB_PROBE_FILL_MIB": "512"})
+	sf := keep(big)
+	b := big.Result.DiskBreach
+	used, uerr := sessionUsage(sf)
+	t.Logf("disk_limit_err=%v breach=%v probe=%q kept_mib=%d label=%s units_left=%d",
+		errors.Is(err, ErrDiskLimit), b, bigOut, used>>20, big.Label.Level, sbUnits(f.hostFixture))
+	if !errors.Is(err, ErrDiskLimit) || b == nil || !b.Paused || strings.Contains(bigOut, "fill=done") {
+		t.Fatalf("session not ended by the watcher: err=%v breach=%v probe=%q", err, b, bigOut)
+	}
+	if uerr != nil || used < 32<<20 || used >= 512<<20 {
+		t.Fatalf("kept changes: %d bytes, %v", used, uerr)
+	}
+	if big.Label.Level != PartlyEnforced || slices.Contains(big.Label.Reasons, ReasonDiskNotPaused) {
+		t.Fatalf("label %+v", big.Label)
+	}
+	if n := sbUnits(f.hostFixture); n != 0 {
+		t.Fatalf("%d sandbox units left", n)
+	}
+	if _, err := os.Lstat(filepath.Join(f.work, "sb-fill-0")); err == nil {
+		t.Fatal("fill reached the original")
+	}
+
+	// A session refused before it starts leaves no session folder.
+	f.l.diskLimits = &DiskLimits{SessionCap: 1 << 30, FreeFloor: 1 << 62, Interval: time.Second}
+	refused, out, err := f.launch(t, ProfileStandard, "noop", nil)
+	ents, _ := os.ReadDir(filepath.Join(f.l.WorkFolder, "sessions"))
+	t.Logf("below_floor_refused=%v changes_kept=%v session_folders=%d", err != nil, refused.Changes != nil, len(ents))
+	if err == nil || out != "" || refused.Changes != nil || len(ents) != 2 {
+		t.Fatalf("below floor: err=%v out=%q changes=%v folders=%d", err, out, refused.Changes, len(ents))
 	}
 }
 

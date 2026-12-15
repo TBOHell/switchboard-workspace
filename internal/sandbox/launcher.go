@@ -158,6 +158,16 @@ type Launcher struct {
 	// Startup; RunProfile refuses if they change afterwards.
 	WritableRoots []string
 
+	// WorkFolder is the Switchboard work folder. Standard sessions keep
+	// their changes in session folders under it (sessions/<id>), so it
+	// must be a private directory inside a writable root. Set it before
+	// Startup; RunProfile refuses if it changes afterwards.
+	WorkFolder string
+
+	// diskLimits replaces DefaultDiskLimits for standard sessions. Only
+	// tests set it, to use a small cap.
+	diskLimits *DiskLimits
+
 	// host is the home and runtime directory no mount may reach. It comes
 	// from the account database, never from a launch request.
 	host Host
@@ -626,6 +636,13 @@ func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
 		}
 		if !insideAny(o.Upper, roots) || !insideAny(o.Work, roots) {
 			return fail(fmt.Errorf("%s changes or work folder is not inside a writable root", what))
+		}
+		// A changes folder inside the original (or the reverse) would let
+		// the session's writes show up in its own original.
+		for _, p := range []string{o.Upper, o.Work} {
+			if within(p, o.Lower) || within(o.Lower, p) {
+				return fail(fmt.Errorf("%s changes or work folder overlaps the original", what))
+			}
 		}
 	}
 	if spec.Network {

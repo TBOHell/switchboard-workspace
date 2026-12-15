@@ -1,0 +1,37 @@
+# Standard sessions on session folders with the disk watcher (ADR-0028 overlay decision), Partly enforced
+# host: Steam Deck (x86_64), Desktop Mode, bubblewrap 0.12.0, kernel 7.2, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v ./internal/sandbox/
+#   (whole package, unit and host tests: 319 PASS, 0 FAIL, 0 SKIP; afterwards 0 sb-sandbox-* units remained).
+#   The lines below are the profile tests that exercise standard sessions, from that run.
+# Evidence class: launcher host test. RunProfile (standard scoped task) made a session folder under
+#   Launcher.WorkFolder, locked it, mounted the work folder as a disk overlay at /work and attached the disk watcher.
+# Label: Partly enforced (reason: the disk watcher polls). The test folders were on tmpfs with about 7 GiB free,
+#   below the default 50 GiB floor, so the work-folder run used the default 2 GiB cap and 2 s interval with no
+#   floor, and the breach run used a 32 MiB test cap at 50 ms. The default floor and the home file system were
+#   not exercised on the host here; a free floor above the disk size was.
+# setup: temporary folders only. One writable root holding the original (work, with the probe) and the
+#   Switchboard work folder (private), side by side.
+
+## TestHostProfileWorkFolderAccess
+# Each profile wrote inside /work. The original stayed unwritten in every profile. The standard write landed in
+# the session's changes folder, under the work folder, and the run was labelled partly-enforced with the polling
+# reason. Control: the same probe with the original mounted read-write wrote it.
+=== RUN   TestHostProfileWorkFolderAccess
+    host_profile_test.go:166: read-only-inspection_write=ok original_written=false label=enforced
+    host_profile_test.go:166: approved-research_write=ok original_written=false label=partly-enforced
+    host_profile_test.go:166: high-risk_write=ok original_written=false label=enforced
+    host_profile_test.go:189: standard_write=ok original_written=false in_changes_folder=true under_work_folder=true label=partly-enforced polling_reason=true
+    host_profile_test.go:200: control_read_write_mount_write=ok original_written=true
+--- PASS: TestHostProfileWorkFolderAccess (0.27s)
+
+## TestHostStandardSessionDiskLimit
+# Control: a 16 MiB write under a 32 MiB cap finished with no breach. A 512 MiB write under the same cap was paused
+# by the watcher and ended: RunProfile returned ErrDiskLimit, the probe never finished, the changes written so far
+# were kept for review (pr.Changes) and the original holds none of them. No sandbox unit was left. A start with a
+# free floor above the disk size was refused, kept no changes folder, and added no session folder (the two
+# listed are the two earlier sessions, kept until the test removed them).
+=== RUN   TestHostStandardSessionDiskLimit
+    host_profile_test.go:230: control_16MiB_fill=done mib=16 breach=false err=<nil>
+    host_profile_test.go:239: disk_limit_err=true breach=disk watcher: session cap (used 76 MiB, free 7261 MiB) probe="" kept_mib=96 label=partly-enforced units_left=0
+    host_profile_test.go:261: below_floor_refused=true changes_kept=false session_folders=2
+--- PASS: TestHostStandardSessionDiskLimit (0.30s)

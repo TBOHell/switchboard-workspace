@@ -97,6 +97,16 @@ func TestPrepareOverlayRefusals(t *testing.T) {
 		"original missing":                      {Lower: lower + "-gone", Dest: "/work"},
 		"changes folder links to hidden entry":  {Lower: lower, Upper: link, Work: work, Dest: "/work"},
 		"original links to hidden entry":        {Lower: link, Dest: "/work"},
+		// The changes or work folder must not overlap the original.
+		"changes folder is the original":     {Lower: root, Upper: root, Work: work, Dest: "/work"},
+		"original holds the changes folder":  {Lower: root, Upper: upper, Work: work, Dest: "/work"},
+		"original inside the changes folder": {Lower: filepath.Join(upper, "o"), Upper: upper, Work: work, Dest: "/work"},
+		"original inside the work folder":    {Lower: filepath.Join(work, "o"), Upper: upper, Work: work, Dest: "/work"},
+	}
+	for _, d := range []string{filepath.Join(upper, "o"), filepath.Join(work, "o")} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	l := layoutLauncher(home, runtime, root)
 	for name, o := range cases {

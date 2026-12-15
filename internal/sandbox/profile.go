@@ -35,9 +35,9 @@ const (
 	// the session's MemoryMax (swap is off) and are gone when it ends.
 	ChangesInMemory ChangesMode = "memory"
 	// ChangesOnDisk keeps changes in a per-session changes folder under
-	// the work folder, for review. It needs the disk watcher (2 GiB cap
-	// per changes folder, 50 GiB free-disk floor), which is not built,
-	// so sessions that use it are refused for now.
+	// the Switchboard work folder, for review. The disk watcher holds it
+	// to DefaultDiskLimits (2 GiB per session, 50 GiB free-disk floor) by
+	// polling, so these sessions are at most partly enforced.
 	ChangesOnDisk ChangesMode = "disk"
 )
 
@@ -105,6 +105,8 @@ const (
 	ReasonNetwork         = "network not mediated: no Gateway yet"
 	ReasonScopeUnreadable = "scope state unreadable after the run"
 	ReasonFlatpak         = "app runs in its own Flatpak sandbox, not the Switchboard launcher"
+	ReasonDiskPolling     = "disk limits checked by polling: a session can write past them between checks"
+	ReasonDiskNotPaused   = "disk limit passed and the session could not be paused before it was ended"
 )
 
 // FlatpakLabel is the label for an app that keeps its own Flatpak sandbox
@@ -121,7 +123,7 @@ func FlatpakLabel() Label {
 //   - Partly enforced: the sandbox started, but a check is missing or the
 //     profile has a part nothing enforces (the unmediated network).
 //   - Not enforced: the sandbox never started.
-func label(ready *Readiness, s ProfileSettings, started bool, runErr error) Label {
+func label(ready *Readiness, s ProfileSettings, started bool, res Result, runErr error) Label {
 	if !started {
 		return Label{Level: NotEnforced, Reasons: []string{ReasonNotStarted}}
 	}
@@ -134,6 +136,12 @@ func label(ready *Readiness, s ProfileSettings, started bool, runErr error) Labe
 	}
 	if s.Network {
 		reasons = append(reasons, ReasonNetwork)
+	}
+	if s.Changes == ChangesOnDisk {
+		reasons = append(reasons, ReasonDiskPolling)
+	}
+	if b := res.DiskBreach; b != nil && !b.Paused {
+		reasons = append(reasons, ReasonDiskNotPaused)
 	}
 	if len(reasons) > 0 {
 		return Label{Level: PartlyEnforced, Reasons: reasons}
@@ -151,6 +159,7 @@ type Readiness struct {
 	tools    Tools
 	host     Host
 	roots    []string
+	work     string
 	checked  time.Time
 }
 
@@ -206,7 +215,7 @@ func (l *Launcher) preflight(ctx context.Context) (*Readiness, error) {
 		return nil, fmt.Errorf("canary sandbox: exit=%d signal=%v unit_result=%s", res.ExitCode, res.Signal, res.UnitResult)
 	}
 	return &Readiness{ok: true, launcher: l, filter: l.Filter, tools: l.Tools, host: l.host,
-		roots: slices.Clone(l.WritableRoots), checked: time.Now()}, nil
+		roots: slices.Clone(l.WritableRoots), work: l.WorkFolder, checked: time.Now()}, nil
 }
 
 // ProfileLaunch is one command to run under a profile.
@@ -224,33 +233,43 @@ type ProfileLaunch struct {
 
 // ProfileResult is the outcome of RunProfile.
 type ProfileResult struct {
-	Result  Result
-	Label   Label
+	Result Result
+	Label  Label
+	// Changes is the session folder holding a standard session's changes
+	// (Changes.Changes() is the diff against the original). It is kept
+	// for review, also after a disk breach, and is nil when the profile
+	// keeps changes in memory or the session never started. Remove it
+	// with RemoveSessionFolder once reviewed.
+	Changes *SessionFolder
 	Cleanup func() error
 }
 
-// ErrNoDiskWatcher refuses sessions whose changes go to disk until the
-// disk watcher is built.
-var ErrNoDiskWatcher = errors.New("changes on disk need the disk watcher, which is not built yet; refusing to run")
+// ErrNoWorkFolder refuses a standard session on a launcher without a
+// Switchboard work folder to keep its changes in.
+var ErrNoWorkFolder = errors.New("changes on disk need Launcher.WorkFolder; refusing to run")
+
+// ErrDiskLimit is returned when the disk watcher ended a session. The
+// result and its session folder are returned with it.
+var ErrDiskLimit = errors.New("session ended by the disk watcher")
 
 // RunProfile runs pl under its profile. It refuses without a Readiness
 // from Startup on this launcher; it never runs with weaker protection.
 // The returned Cleanup is always set and must be called.
 func (l *Launcher) RunProfile(ctx context.Context, ready *Readiness, pl ProfileLaunch) (ProfileResult, error) {
-	pr := ProfileResult{Label: label(ready, ProfileSettings{}, false, nil), Cleanup: func() error { return nil }}
+	pr := ProfileResult{Label: label(ready, ProfileSettings{}, false, Result{}, nil), Cleanup: func() error { return nil }}
 	if ready == nil || !ready.ok {
 		return pr, errors.New("startup checks have not passed; refusing to run")
 	}
 	if ready.launcher != l || ready.filter != l.Filter || ready.tools != l.Tools ||
-		ready.host != l.host || !slices.Equal(ready.roots, l.WritableRoots) {
+		ready.host != l.host || !slices.Equal(ready.roots, l.WritableRoots) || ready.work != l.WorkFolder {
 		return pr, errors.New("readiness belongs to a different launcher setup; run Startup again")
 	}
 	s, err := Settings(pl.Profile)
 	if err != nil {
 		return pr, err
 	}
-	if s.Changes != ChangesInMemory {
-		return pr, fmt.Errorf("%s: %w", pl.Profile, ErrNoDiskWatcher)
+	if s.Changes == ChangesOnDisk {
+		return l.runOnDisk(ctx, ready, pl, s)
 	}
 	spec := Spec{
 		Command:  pl.Command,
@@ -263,6 +282,63 @@ func (l *Launcher) RunProfile(ctx context.Context, ready *Readiness, pl ProfileL
 	res, runErr := l.run(ctx, Launch{Spec: spec, Limits: s.Limits, Stdin: pl.Stdin, Stdout: pl.Stdout, Stderr: pl.Stderr},
 		runOptions{started: func(int) { started = true }})
 	pr.Result = res
-	pr.Label = label(ready, s, started, runErr)
+	pr.Label = label(ready, s, started, res, runErr)
 	return pr, runErr
+}
+
+// runOnDisk runs a session whose changes go to a new session folder under
+// the work folder, watched by the disk watcher. On a breach the watcher
+// pauses the session and the run is ended; its changes are kept. A
+// session folder whose session never started is removed again.
+func (l *Launcher) runOnDisk(ctx context.Context, ready *Readiness, pl ProfileLaunch, s ProfileSettings) (ProfileResult, error) {
+	pr := ProfileResult{Label: label(ready, s, false, Result{}, nil), Cleanup: func() error { return nil }}
+	if l.WorkFolder == "" {
+		return pr, fmt.Errorf("%s: %w", pl.Profile, ErrNoWorkFolder)
+	}
+	if err := cleanAbs("work folder", l.WorkFolder); err != nil {
+		return pr, err
+	}
+	limits := DefaultDiskLimits
+	if l.diskLimits != nil {
+		limits = *l.diskLimits
+	}
+	if err := CheckFreeSpace(l.WorkFolder, limits); err != nil {
+		return pr, fmt.Errorf("refusing to start: %w", err)
+	}
+	sf, err := NewSessionFolder(l.WorkFolder)
+	if err != nil {
+		return pr, err
+	}
+	lock, err := sf.Lock()
+	if err != nil {
+		return pr, errors.Join(err, RemoveSessionFolder(sf))
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	spec := Spec{
+		Command:  pl.Command,
+		Env:      pl.Env,
+		Overlays: []Overlay{sf.Overlay(pl.Work, WorkDest)},
+		WorkDir:  WorkDest,
+		Network:  s.Network,
+	}
+	launch := Launch{
+		Spec: spec, Limits: s.Limits, Stdin: pl.Stdin, Stdout: pl.Stdout, Stderr: pl.Stderr,
+		// The breach report runs while the scope is frozen; cancelling
+		// ends the session, and the launcher then stops the scope.
+		Disk: &DiskWatch{Session: sf, Limits: limits, OnBreach: func(Breach) { cancel() }},
+	}
+	started := false
+	res, runErr := l.run(runCtx, launch, runOptions{started: func(int) { started = true }})
+	relErr := lock.Release()
+	pr.Result = res
+	pr.Label = label(ready, s, started, res, runErr)
+	if !started {
+		return pr, errors.Join(runErr, relErr, RemoveSessionFolder(sf))
+	}
+	pr.Changes = &sf
+	if runErr == nil && res.DiskBreach != nil {
+		runErr = fmt.Errorf("%w: %s", ErrDiskLimit, res.DiskBreach)
+	}
+	return pr, errors.Join(runErr, relErr)
 }
