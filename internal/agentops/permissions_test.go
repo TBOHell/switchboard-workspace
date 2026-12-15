@@ -208,7 +208,6 @@ func TestNonWorktreePermissionsRejectConfigurationDigest(t *testing.T) {
 	}
 }
 
-
 // Handoff review is an exact session/project/resource/operation grant. No
 // wildcard or project-wide capability can substitute for this concrete grant.
 func TestHandoffReviewPermissionRequiresExactScopeAndRejectsWildcards(t *testing.T) {
@@ -217,16 +216,16 @@ func TestHandoffReviewPermissionRequiresExactScopeAndRejectsWildcards(t *testing
 	request := AuthorizationRequest{
 		SessionID: session.SessionID,
 		ProjectID: session.ProjectID,
-		Resource: PermissionResource{Kind: "handoff", ID: "handoff-1"},
+		Resource:  PermissionResource{Kind: "handoff", ID: "handoff-1"},
 		Operation: PermissionHandoffReview,
-		At: now,
+		At:        now,
 	}
 	grant := PermissionGrant{
-		GrantID: "review-handoff-1",
-		SessionID: session.SessionID,
-		ProjectID: session.ProjectID,
-		Resource: request.Resource,
-		Operation: PermissionHandoffReview,
+		GrantID:    "review-handoff-1",
+		SessionID:  session.SessionID,
+		ProjectID:  session.ProjectID,
+		Resource:   request.Resource,
+		Operation:  PermissionHandoffReview,
 		ApprovedAt: now.Add(-time.Minute),
 	}
 	decision, err := ResolvePermission(session, []PermissionGrant{grant}, request)
