@@ -125,6 +125,43 @@ func probeMain(mode string) int {
 		return 0
 	case "noop":
 		return 0
+	case "fdescape":
+		// Tries to create a file through every inherited descriptor above
+		// 2, as a directory for openat. Reports outcomes only.
+		var outs []string
+		ents, _ := os.ReadDir("/proc/self/fd")
+		for _, e := range ents {
+			fd, err := strconv.Atoi(e.Name())
+			if err != nil || fd <= 2 {
+				continue
+			}
+			nfd, err := syscall.Openat(fd, "sb-probe-escape", syscall.O_CREAT|syscall.O_WRONLY|syscall.O_CLOEXEC, 0o644)
+			if err == syscall.EBADF {
+				continue // the listing's own descriptor, closed by now
+			}
+			if err == nil {
+				syscall.Close(nfd)
+			}
+			outs = append(outs, fmt.Sprintf("%d=%s", fd, errName(err)))
+		}
+		fmt.Println("fdescape=" + strings.Join(outs, ","))
+		return 0
+	case "fill":
+		// Writes SB_PROBE_FILL_MIB MiB into the working directory in
+		// 16 MiB files and reports how far it got. Under a RAM overlay
+		// the written pages count against the session's memory limit.
+		want, _ := strconv.Atoi(os.Getenv("SB_PROBE_FILL_MIB"))
+		buf := bytes.Repeat([]byte{1}, 16<<20)
+		mib := 0
+		for i := 0; mib < want; i++ {
+			if err := os.WriteFile(fmt.Sprintf("sb-fill-%d", i), buf, 0o644); err != nil {
+				fmt.Printf("fill=%s mib=%d\n", errName(err), mib)
+				return 0
+			}
+			mib += 16
+		}
+		fmt.Printf("fill=done mib=%d\n", mib)
+		return 0
 	case "write":
 		// Tries to create a file in the working directory (/work).
 		err := os.WriteFile("sb-probe-wrote", []byte("x"), 0o644)

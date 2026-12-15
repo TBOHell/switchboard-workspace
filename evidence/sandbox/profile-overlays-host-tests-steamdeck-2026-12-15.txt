@@ -1,0 +1,47 @@
+# Sandbox profiles on copy-on-write overlays, and the overlay descriptor leak fix (ADR-0028 overlay decision)
+# host: Steam Deck (x86_64), Desktop Mode, bubblewrap 0.12.0, kernel 7.2, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=3 -v ./internal/sandbox/
+#   (whole package, unit and host tests: 858 PASS, 0 FAIL, 0 SKIP over 3 runs; afterwards 0 sb-sandbox-* units
+#    remained). The lines below are from a separate single run of the profile and overlay host tests and held in
+#    every run.
+# Evidence class: launcher host test (the Go launcher built the bwrap command through RunProfile or Run).
+# setup: temporary folders only. The work folder holds the probe (the test binary) and is the overlay's lower
+#   layer at /work. Read-only, research and high-risk keep changes in RAM (--tmp-overlay); standard needs the disk
+#   watcher, which is not built, so RunProfile refuses it before anything starts.
+
+## Finding: overlay layer descriptors leaked into the sandboxed command (fixed here)
+# On impl/launcher-overlays (pushed, commit 2cf03b4) the launcher passed pinned layers to bwrap as /proc/self/fd/N.
+# bwrap closes descriptors given to --bind-fd/--ro-bind-fd after setup, but not ones named by a /proc path, so the
+# command inherited them. The original's descriptor is a directory handle opened outside the sandbox: openat on it
+# wrote the original from a read-only profile (before the fix: fdescape=4=ok original_written=true).
+# Fix: each layer descriptor is also given as --ro-bind-fd FD DEST before the overlay at DEST, so bwrap closes it;
+# the overlay then covers those binds.
+
+## TestHostOverlayDescriptorsClosed (probe mode fdescape: openat(fd, "sb-probe-escape", O_CREAT) on every fd > 2)
+memory overlay: fdescape=none, no probe file in any layer folder
+disk overlay:   fdescape=none, no probe file in any layer folder
+control (the --ro-bind-fd lines at the overlay removed, i.e. the pre-fix launch):
+  memory: fdescape=5=ok original_written=true
+  disk:   fdescape=5=ok,6=ok,7=ok original_written=true
+
+## TestHostProfileWorkFolderAccess (probe mode write: writes a file in /work)
+read-only-inspection: write=ok original_written=false label=enforced
+approved-research:    write=ok original_written=false label=partly-enforced
+high-risk:            write=ok original_written=false label=enforced
+standard: refused with ErrNoDiskWatcher, no output, original_written=false, label=not-enforced
+control (plain Run, work folder mounted read-write): write=ok original_written=true
+
+## TestHostRAMChangesCountAgainstMemory (high-risk, 1 GiB MemoryMax, swap off; probe mode fill)
+control 256 MiB: fill=done mib=256 unit_result=success
+4096 MiB: no output, unit_result=oom-kill exit=137, files left in the work folder: 0
+
+## TestHostResearchNetwork
+research: 3 interfaces, label=partly-enforced
+read-only and high-risk (controls): loopback only, label=enforced
+
+## TestHostResearchEtcList (fds now 0-2 only; this test caught the leak as an extra fd 4)
+research: entries=["/etc/hosts" "/etc/nsswitch.conf" "/etc/resolv.conf" "/etc/ssl" "/etc/ssl/cert.pem" "/etc/ssl/certs" "/etc/ssl/certs/ca-certificates.crt"] nsswitch_fixed=true ca_certs>0=true cert_pem_same=true write_resolv=EROFS replace_resolv=EBUSY dns=ok tls=ok fds=["0=file" "1=pipe" "2=pipe"] label=partly-enforced
+high-risk (control): entries=[] dns=fail tls=fail fds=["0=file" "1=pipe" "2=pipe"]
+
+## Unchanged and still passing: TestHostOverlayOnDisk, TestHostOverlayInMemory,
+## TestHostOverlayRefusesChangesOutsideRoots, TestHostStartupCanaryAndLabels

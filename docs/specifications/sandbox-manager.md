@@ -35,16 +35,16 @@ Settings approved by the owner on 2026-12-15 for the bwrap backend. Every profil
 
 | Profile | Work folder at `/work` | Network | Limits |
 |---|---|---|---|
-| Read-only inspection | project, read-only | none (loopback only) | 1 GiB / 64 / 100% / 15 min |
-| Standard scoped task | task folder, read-write | none (loopback only) | 2 GiB / 256 / 200% / 60 min |
-| Approved research | project, read-only | host network shared; Gateway mediation later | 2 GiB / 256 / 200% / 60 min |
-| High-risk / untrusted input | throwaway copy only, deleted after collection | none (loopback only) | 1 GiB / 128 / 100% / 30 min |
+| Read-only inspection | overlay on the project, changes in RAM | none (loopback only) | 1 GiB / 64 / 100% / 15 min |
+| Standard scoped task | overlay on the task folder, changes on disk; refused until the disk watcher is built | none (loopback only) | 2 GiB / 256 / 200% / 60 min |
+| Approved research | overlay on the project, changes in RAM | host network shared; Gateway mediation later | 2 GiB / 256 / 200% / 60 min |
+| High-risk / untrusted input | overlay on the input, changes in RAM | none (loopback only) | 1 GiB / 128 / 100% / 30 min |
 
 ### Mounts (bwrap backend)
 
 - Every mount names its access, read-only or read-write; a mount with no access mode is refused. There is no default.
 - The host home and runtime directory come from the operating system (the passwd entry and `/run/user/<uid>`), never from the session request. A request that names a different home is refused.
-- Read-write mounts must resolve inside one of the launcher's writable roots, which Core configures. `/` is not accepted as a root. The high-risk scratch folder must also be inside a root, and is checked before anything is copied.
+- Read-write mounts must resolve inside one of the launcher's writable roots, which Core configures. `/` is not accepted as a root.
 - Refused sources, checked in both directions (a source inside one of these, and a source that contains one): `/proc`, `/sys`, `/dev`, `/run`, `/var`, `/boot`, `/etc`, `/root`, `/tmp/.X11-unix`, `/tmp/.ICE-unix`, the host home itself, its hidden entries and the runtime directory. A home under `/var` (for example `/var/home/<user>`) is allowed for its project folders. `/opt`, `/srv`, `/mnt` and `/media` stay allowed as sources; removable media under `/run/media` is refused with the rest of `/run` (owner, 2026-12-15). One source under `/var` is allowed (ADR-0029, built 2026-12-15): the files folder of one commit of a system-installed Flatpak application, `/var/lib/flatpak/app/<id>/<arch>/<branch>/<64-hex commit>/files`, read-only only. The path must name the commit, not the `active` link; nothing above or below it matches; and after pinning, the launcher refuses it unless it is a directory owned by root that group and others cannot write. `FlatpakAppFiles` resolves the `active` link to that path without running `flatpak`. Host evidence: `evidence/sandbox/flatpak-app-files-host-tests-steamdeck-2026-12-15.txt`.
 - Research sessions have host network until the Gateway mediates it, so they should only be given folders whose contents may go online.
 - `/etc` and every path under it are reserved: no caller mount may use them as a destination.
@@ -68,9 +68,9 @@ Research sessions get a short fixed list of `/etc` files for name lookup and cer
 - The sandbox root itself is a writable in-memory tmpfs (bwrap's default), so a process can create new paths outside the mounts; they are discarded at exit and do not reach the host.
 - The launcher opens each source once (`O_PATH`), checks the opened object (its real path, and that it is the same file as the path it resolved), and hands bwrap the descriptor (`--bind-fd` / `--ro-bind-fd`). bwrap never looks the path up again, so swapping a path component for a symlink after the check does not change what is mounted. The descriptors are closed before the agent starts.
 
-### Copy-on-write work folders (decided 2026-12-15; launcher mounts built, profiles not switched yet)
+### Copy-on-write work folders (decided 2026-12-15; profiles switched on `impl/profile-overlays`, standard waits for the disk watcher)
 
-The owner chose overlays over copies (ADR-0028). The table above describes what the profiles do today; the decided target is:
+The owner chose overlays over copies (ADR-0028), and on 2026-12-15 approved switching the profiles ("your reccomedations keep working"):
 
 | Profile | Work folder | Changes stored in |
 |---|---|---|
@@ -84,10 +84,10 @@ The owner chose overlays over copies (ADR-0028). The table above describes what 
 - Editing part of a large file copies the whole file into the changes folder.
 - The original must not change while an overlay sits on it; Core pauses Live monitoring for it or refuses to start the session.
 - The overlay's internal work folder is left with mode 000; cleanup must restore permissions before removing it.
-- Launcher support (built on `impl/launcher-overlays`): a spec's `Overlays` list names the original (lower), the changes folder and overlay work folder (both empty for RAM), and the mount point. Validation refuses: relative or unclean paths, an original that a mount rule refuses or that is a Flatpak app-files folder, only one of changes/work set, changes or work folders that overlap each other, any original, another overlay's folders or a mount source, a read-write mount over an original, and mount points that nest with each other or with plain mounts. The launcher opens every layer once (`O_PATH`), requires a directory, requires the changes and work folders to be inside a writable root, and passes the layers to bwrap as `/proc/self/fd/N`, so a path swap after the check changes nothing. Host evidence: `evidence/sandbox/overlay-host-tests-steamdeck-2026-12-15.txt`.
+- Launcher support (built on `impl/launcher-overlays`): a spec's `Overlays` list names the original (lower), the changes folder and overlay work folder (both empty for RAM), and the mount point. Validation refuses: relative or unclean paths, an original that a mount rule refuses or that is a Flatpak app-files folder, only one of changes/work set, changes or work folders that overlap each other, any original, another overlay's folders or a mount source, a read-write mount over an original, and mount points that nest with each other or with plain mounts. The launcher opens every layer once (`O_PATH`), requires a directory, requires the changes and work folders to be inside a writable root, and passes the layers to bwrap as `/proc/self/fd/N`, so a path swap after the check changes nothing. Each layer descriptor is also given as `--ro-bind-fd FD DEST` before the overlay at the same mount point; bwrap closes bind descriptors after setup but not ones named by a `/proc` path, and without these binds the command inherited a directory handle on the original and could write it (found and fixed 2026-12-15; the overlay then covers the binds). Host evidence: `evidence/sandbox/overlay-host-tests-steamdeck-2026-12-15.txt`, `evidence/sandbox/profile-overlays-host-tests-steamdeck-2026-12-15.txt`.
 - The Switchboard work folder is `~/Switchboard/work` (owner, 2026-12-15). It is scratch: the Asset Registry never catalogues it, and it must not overlap Switchboard's own storage (database, Managed store). The check is `internal/home.CheckWork` (see the staging review contract); it is not wired into Core yet.
 
-The high-risk copy (current behaviour, until the overlay replaces it) keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.
+- Profiles (built on `impl/profile-overlays`): `RunProfile` mounts the work folder as an overlay at `/work`. Read-only, research and high-risk keep changes in RAM, so writes inside the sandbox succeed and are discarded at exit; a write past the memory cap ends the session (oom-kill) with nothing on disk. Standard sessions are refused (`ErrNoDiskWatcher`) until the 2 GiB / 50 GiB watcher exists. The high-risk throwaway copy is gone. Host evidence: `evidence/sandbox/profile-overlays-host-tests-steamdeck-2026-12-15.txt`.
 
 Restart recovery runs on every Switchboard start, before any session: `Startup` runs `Recover`, reports each cleanup to an audit callback, then runs a canary sandbox. Only then does it return the readiness token that `RunProfile` requires.
 

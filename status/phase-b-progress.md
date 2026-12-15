@@ -307,3 +307,13 @@ Unit tests cover each refusal, symlinks into refused paths and the symlink-swap 
 Host evidence, on the drill host only: [evidence/sandbox/hardening-host-tests-steamdeck-2026-12-15.txt](../evidence/sandbox/hardening-host-tests-steamdeck-2026-12-15.txt). The whole host suite passed three runs in a row with descriptor mounts, including a single-file mount, and only fds 0–2 were open inside the sandbox.
 
 Remaining: Core must call `Startup` and configure the writable roots. Owner questions are listed in [the hardening handoff](../handoffs/sandbox-hardening-2026-12-15.md).
+
+## Profiles on copy-on-write overlays — 2026-12-15
+
+Branch `impl/profile-overlays` (from `impl/launcher-overlays`). The owner approved switching the profiles ("your reccomedations keep working"). `RunProfile` now mounts the work folder as an overlay at `/work`: read-only, research and high-risk keep changes in RAM; standard sessions are refused with `ErrNoDiskWatcher` until the 2 GiB / 50 GiB disk watcher exists. The high-risk throwaway copy and its caps are removed.
+
+**Security finding, fixed on this branch.** On `impl/launcher-overlays` (pushed) the overlay layers reached bwrap as `/proc/self/fd/N` paths. bwrap does not close those, so the sandboxed command inherited a directory handle on the original and could create files in it with `openat`, from a read-only profile. The fix also bind-mounts each layer descriptor under the overlay (`--ro-bind-fd FD DEST`), which bwrap closes after setup. No profile used overlays on `impl/launcher-overlays`, but a direct `Launcher.Run` with `Overlays` there is affected.
+
+Unit evidence: the profile table (changes mode per profile), the standard refusal, the `--ro-bind-fd` lines before each overlay.
+
+Host evidence, on the drill host only: [evidence/sandbox/profile-overlays-host-tests-steamdeck-2026-12-15.txt](../evidence/sandbox/profile-overlays-host-tests-steamdeck-2026-12-15.txt). Writes in read-only, research and high-risk sessions succeeded and the original stayed unwritten; standard was refused with nothing started; a 4 GiB RAM write ended with oom-kill and nothing on disk (256 MiB control passed); no descriptor above 2 reached the command, and with the fix removed (control) the probe wrote the original. The whole package passed three runs in a row with nothing left behind. See [the handoff](../handoffs/profile-overlays-2026-12-15.md).

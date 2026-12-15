@@ -7,11 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
-	"syscall"
 	"time"
 )
 
@@ -29,34 +25,50 @@ const (
 // WorkDest is where every profile mounts its work folder.
 const WorkDest = "/work"
 
+// ChangesMode says where a session's changes to its work folder go. The
+// work folder itself is always the read-only lower layer of an overlay,
+// so no profile writes the original (ADR-0028).
+type ChangesMode string
+
+const (
+	// ChangesInMemory keeps changes in a RAM overlay. They count against
+	// the session's MemoryMax (swap is off) and are gone when it ends.
+	ChangesInMemory ChangesMode = "memory"
+	// ChangesOnDisk keeps changes in a per-session changes folder under
+	// the work folder, for review. It needs the disk watcher (2 GiB cap
+	// per changes folder, 50 GiB free-disk floor), which is not built,
+	// so sessions that use it are refused for now.
+	ChangesOnDisk ChangesMode = "disk"
+)
+
 // ProfileSettings are the fixed choices for one profile. Every profile
 // also keeps the base protections of Launcher.Run: the seccomp filter
 // (io_uring blocked), the rlimit pins, a cleared environment, no home
 // directory, no runtime directory, and die-with-parent.
 type ProfileSettings struct {
-	WorkWritable bool // the work folder is mounted read-write
-	Network      bool // the host network is shared (not mediated)
-	Throwaway    bool // the work folder is a fresh copy, deleted after the run
-	Limits       Limits
+	Changes ChangesMode
+	Network bool // the host network is shared (not mediated)
+	Limits  Limits
 }
 
 // profileTable holds the values the owner approved on 2026-12-15.
 var profileTable = map[Profile]ProfileSettings{
 	ProfileReadOnly: {
-		Limits: Limits{MemoryMax: 1 << 30, TasksMax: 64, CPUQuotaPercent: 100, RuntimeMax: 15 * time.Minute},
+		Changes: ChangesInMemory,
+		Limits:  Limits{MemoryMax: 1 << 30, TasksMax: 64, CPUQuotaPercent: 100, RuntimeMax: 15 * time.Minute},
 	},
 	ProfileStandard: {
-		WorkWritable: true,
-		Limits:       Limits{MemoryMax: 2 << 30, TasksMax: 256, CPUQuotaPercent: 200, RuntimeMax: 60 * time.Minute},
+		Changes: ChangesOnDisk,
+		Limits:  Limits{MemoryMax: 2 << 30, TasksMax: 256, CPUQuotaPercent: 200, RuntimeMax: 60 * time.Minute},
 	},
 	ProfileResearch: {
+		Changes: ChangesInMemory,
 		Network: true,
 		Limits:  Limits{MemoryMax: 2 << 30, TasksMax: 256, CPUQuotaPercent: 200, RuntimeMax: 60 * time.Minute},
 	},
 	ProfileHighRisk: {
-		WorkWritable: true,
-		Throwaway:    true,
-		Limits:       Limits{MemoryMax: 1 << 30, TasksMax: 128, CPUQuotaPercent: 100, RuntimeMax: 30 * time.Minute},
+		Changes: ChangesInMemory,
+		Limits:  Limits{MemoryMax: 1 << 30, TasksMax: 128, CPUQuotaPercent: 100, RuntimeMax: 30 * time.Minute},
 	},
 }
 
@@ -200,41 +212,30 @@ func (l *Launcher) preflight(ctx context.Context) (*Readiness, error) {
 // ProfileLaunch is one command to run under a profile.
 type ProfileLaunch struct {
 	Profile Profile
-	// Work is the host folder mounted at /work: the project for the
-	// read-only and research profiles, the task folder for the standard
-	// profile, and the folder to copy for the high-risk profile.
+	// Work is the host folder shown at /work. It is the read-only lower
+	// layer of the session's overlay and is never written.
 	Work    string
 	Command []string // Command[0] must be an absolute path inside the sandbox
 	Env     map[string]string
-	// ScratchRoot is the host folder the high-risk copy is made in. It is
-	// required for the high-risk profile and ignored otherwise, and must
-	// be inside one of the launcher's WritableRoots.
-	ScratchRoot string
-	Stdin       io.Reader
-	Stdout      io.Writer
-	Stderr      io.Writer
+	Stdin   io.Reader
+	Stdout  io.Writer
+	Stderr  io.Writer
 }
 
 // ProfileResult is the outcome of RunProfile.
 type ProfileResult struct {
-	Result Result
-	Label  Label
-	// Copy is the host path of the high-risk throwaway copy, kept until
-	// Cleanup runs so the caller can collect output from it.
-	Copy    string
+	Result  Result
+	Label   Label
 	Cleanup func() error
 }
 
-// Copy limits for the high-risk profile.
-const (
-	copyMaxBytes = 1 << 30
-	copyMaxFiles = 100000
-)
+// ErrNoDiskWatcher refuses sessions whose changes go to disk until the
+// disk watcher is built.
+var ErrNoDiskWatcher = errors.New("changes on disk need the disk watcher, which is not built yet; refusing to run")
 
 // RunProfile runs pl under its profile. It refuses without a Readiness
 // from Startup on this launcher; it never runs with weaker protection.
-// The returned Cleanup is always set and must be called; for the
-// high-risk profile it deletes the throwaway copy.
+// The returned Cleanup is always set and must be called.
 func (l *Launcher) RunProfile(ctx context.Context, ready *Readiness, pl ProfileLaunch) (ProfileResult, error) {
 	pr := ProfileResult{Label: label(ready, ProfileSettings{}, false, nil), Cleanup: func() error { return nil }}
 	if ready == nil || !ready.ok {
@@ -248,39 +249,15 @@ func (l *Launcher) RunProfile(ctx context.Context, ready *Readiness, pl ProfileL
 	if err != nil {
 		return pr, err
 	}
-	access := ReadOnly
-	if s.WorkWritable {
-		access = ReadWrite
+	if s.Changes != ChangesInMemory {
+		return pr, fmt.Errorf("%s: %w", pl.Profile, ErrNoDiskWatcher)
 	}
 	spec := Spec{
-		Command: pl.Command,
-		Env:     pl.Env,
-		Mounts:  []Mount{{Source: pl.Work, Dest: WorkDest, Access: access}},
-		WorkDir: WorkDest,
-		Network: s.Network,
-	}
-	if s.Throwaway {
-		// The original must pass the mount rules as a read-only mount, or
-		// a copy could carry refused files in. Only the copy is writable,
-		// and the launcher checks it against the writable roots.
-		orig := spec
-		orig.Mounts = []Mount{{Source: pl.Work, Dest: WorkDest, Access: ReadOnly}}
-		checked, files, err := l.prepare(orig)
-		if err != nil {
-			return pr, err
-		}
-		closeAll(files)
-		// Refuse a scratch root outside the writable roots before copying
-		// anything into it, not only when the copy is mounted.
-		if err := l.checkScratchRoot(pl.ScratchRoot); err != nil {
-			return pr, err
-		}
-		cp, cleanup, err := throwawayCopy(checked.Mounts[0].Source, pl.ScratchRoot, copyMaxBytes, copyMaxFiles)
-		if err != nil {
-			return pr, fmt.Errorf("high-risk copy: %w", err)
-		}
-		pr.Copy, pr.Cleanup = cp, cleanup
-		spec.Mounts[0].Source = cp
+		Command:  pl.Command,
+		Env:      pl.Env,
+		Overlays: []Overlay{{Lower: pl.Work, Dest: WorkDest}},
+		WorkDir:  WorkDest,
+		Network:  s.Network,
 	}
 	started := false
 	res, runErr := l.run(ctx, Launch{Spec: spec, Limits: s.Limits, Stdin: pl.Stdin, Stdout: pl.Stdout, Stderr: pl.Stderr},
@@ -288,145 +265,4 @@ func (l *Launcher) RunProfile(ctx context.Context, ready *Readiness, pl ProfileL
 	pr.Result = res
 	pr.Label = label(ready, s, started, runErr)
 	return pr, runErr
-}
-
-// checkScratchRoot refuses a scratch root that is not inside one of the
-// launcher's writable roots once symlinks are resolved.
-func (l *Launcher) checkScratchRoot(root string) error {
-	if err := cleanAbs("scratch root", root); err != nil {
-		return err
-	}
-	rr, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return fmt.Errorf("scratch root: %w", err)
-	}
-	roots, err := resolveRoots(l.WritableRoots)
-	if err != nil {
-		return err
-	}
-	if !insideAny(rr, roots) {
-		return errors.New("scratch root is not inside a writable root")
-	}
-	return nil
-}
-
-// throwawayCopy copies the tree at src into a new folder under root and
-// returns its path and a function that deletes it. Only directories and
-// regular files are copied, with permission bits only (no setuid, setgid
-// or sticky). A symlink or special file anywhere refuses the whole copy,
-// as does going over maxBytes or maxFiles; nothing is skipped silently.
-func throwawayCopy(src, root string, maxBytes int64, maxFiles int) (string, func() error, error) {
-	if err := cleanAbs("scratch root", root); err != nil {
-		return "", nil, err
-	}
-	rr, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return "", nil, fmt.Errorf("scratch root: %w", err)
-	}
-	if within(rr, src) || within(src, rr) {
-		return "", nil, errors.New("scratch root and work folder overlap")
-	}
-	dst, err := os.MkdirTemp(rr, "sb-highrisk-")
-	if err != nil {
-		return "", nil, err
-	}
-	cleanup := func() error { return removeTree(dst) }
-	var bytes int64
-	files := 0
-	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, p)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dst, rel)
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		perm := info.Mode().Perm()
-		switch {
-		case info.IsDir():
-			if rel == "." {
-				return os.Chmod(dst, perm|0o700)
-			}
-			// Owner access is kept so the copy and its cleanup can work.
-			return os.Mkdir(target, perm|0o700)
-		case info.Mode().IsRegular():
-			files++
-			if files > maxFiles {
-				return fmt.Errorf("more than %d files", maxFiles)
-			}
-			if bytes+info.Size() > maxBytes {
-				return fmt.Errorf("more than %d bytes", maxBytes)
-			}
-			n, err := copyFile(p, target, perm, maxBytes-bytes)
-			bytes += n
-			return err
-		default:
-			return fmt.Errorf("%s is not a regular file or directory (%s)", rel, info.Mode().Type())
-		}
-	})
-	if err != nil {
-		cleanup()
-		return "", nil, err
-	}
-	return dst, cleanup, nil
-}
-
-func copyFile(src, dst string, perm fs.FileMode, budget int64) (int64, error) {
-	in, err := os.OpenFile(src, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
-	if err != nil {
-		return 0, err
-	}
-	defer in.Close()
-	st, err := in.Stat()
-	if err != nil {
-		return 0, err
-	}
-	if !st.Mode().IsRegular() {
-		return 0, fmt.Errorf("%s changed to a non-regular file", filepath.Base(src))
-	}
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return 0, err
-	}
-	// One byte over the budget shows a file that grew while copying.
-	n, err := io.Copy(out, io.LimitReader(in, budget+1))
-	if err == nil && n > budget {
-		err = errors.New("file grew past the copy limit")
-	}
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(dst, perm)
-	}
-	return n, err
-}
-
-// removeTree deletes p even if the sandboxed command removed owner
-// permissions from folders inside it.
-func removeTree(p string) error {
-	if err := os.RemoveAll(p); err == nil {
-		return nil
-	}
-	restoreAccess(p)
-	return os.RemoveAll(p)
-}
-
-func restoreAccess(dir string) {
-	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() {
-		return
-	}
-	os.Chmod(dir, 0o700)
-	entries, _ := os.ReadDir(dir)
-	for _, e := range entries {
-		if e.IsDir() {
-			restoreAccess(filepath.Join(dir, e.Name()))
-		}
-	}
 }

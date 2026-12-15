@@ -247,6 +247,17 @@ func Args(spec Spec) ([]string, error) {
 		}
 	}
 	for _, o := range spec.Overlays {
+		// bwrap does not close a descriptor named by a /proc/self/fd path,
+		// so a pinned layer would reach the command as an open descriptor
+		// of the original, and openat through it writes the original. Each
+		// pinned layer is therefore also bound at Dest first: bwrap closes
+		// --ro-bind-fd descriptors once the mounts are done, before the
+		// command starts, and the overlay mounted next covers the binds.
+		for _, fd := range []int{o.lowerFD, o.upperFD, o.workFD} {
+			if fd > 0 {
+				args = append(args, "--ro-bind-fd", strconv.Itoa(fd), o.Dest)
+			}
+		}
 		args = append(args, "--overlay-src", layerPath(o.Lower, o.lowerFD))
 		if o.onDisk() {
 			args = append(args, "--overlay", layerPath(o.Upper, o.upperFD), layerPath(o.Work, o.workFD), o.Dest)
