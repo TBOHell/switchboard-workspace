@@ -21,6 +21,7 @@ func (s *testPrincipalSource) CurrentPrincipal(context.Context) (Principal, erro
 
 type testSessionRepository struct {
 	managed       map[string]ManagedSession
+	reservations  map[string]string
 	registerErrs  []error
 	registerCalls int
 	registered    map[string]agentops.EntryPack
@@ -32,6 +33,23 @@ func (r *testSessionRepository) GetManagedSession(_ context.Context, sessionID s
 		return ManagedSession{}, ErrSessionMissing
 	}
 	return session, nil
+}
+
+func (r *testSessionRepository) ReserveContinuationSessionID(_ context.Context, ownerID, handoffID, sessionID string) error {
+	if _, exists := r.managed[sessionID]; exists {
+		return ErrSessionIDConflict
+	}
+	if r.reservations == nil {
+		r.reservations = make(map[string]string)
+	}
+	if priorHandoff, exists := r.reservations[sessionID]; exists && priorHandoff != handoffID {
+		return ErrSessionIDConflict
+	}
+	if ownerID == "" || handoffID == "" || sessionID == "" {
+		return errors.New("invalid session reservation")
+	}
+	r.reservations[sessionID] = handoffID
+	return nil
 }
 
 func (r *testSessionRepository) RegisterRequestedSession(_ context.Context, ownerID string, session agentops.SessionLifecycle, pack agentops.EntryPack) error {
