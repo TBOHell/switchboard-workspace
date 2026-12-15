@@ -17,6 +17,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -136,8 +138,86 @@ func probeMain(mode string) int {
 			fmt.Println("write=error")
 		}
 		return 0
+	case "etc":
+		json.NewEncoder(os.Stdout).Encode(probeEtc())
+		return 0
 	}
 	return 2
+}
+
+// etcReport is what the probe sees of /etc and name lookups. It holds
+// file names, counts and outcomes only; never addresses or file contents.
+type etcReport struct {
+	FDs         []string `json:"fds"`
+	Entries     []string `json:"etc_entries"` // every path under /etc
+	Nsswitch    bool     `json:"nsswitch_fixed"`
+	Certs       int      `json:"ca_certs"`
+	CertPemSame bool     `json:"cert_pem_same"`
+	WriteResolv string   `json:"write_resolv"`
+	ReplaceEtc  string   `json:"replace_resolv"`
+	DNS         string   `json:"dns"`
+	TLS         string   `json:"tls"`
+}
+
+func probeEtc() etcReport {
+	r := etcReport{FDs: probeFDs()}
+	filepath.WalkDir("/etc", func(p string, d os.DirEntry, err error) error {
+		if err == nil && p != "/etc" {
+			r.Entries = append(r.Entries, p)
+		}
+		return nil
+	})
+	sort.Strings(r.Entries)
+	if b, err := os.ReadFile("/etc/nsswitch.conf"); err == nil {
+		r.Nsswitch = string(b) == fixedNsswitch
+	}
+	ca, _ := os.ReadFile("/etc/ssl/certs/ca-certificates.crt")
+	r.Certs = bytes.Count(ca, []byte("-----BEGIN CERTIFICATE-----"))
+	pem, _ := os.ReadFile("/etc/ssl/cert.pem")
+	r.CertPemSame = len(ca) > 0 && bytes.Equal(ca, pem)
+	r.WriteResolv = errName(func() error {
+		f, err := os.OpenFile("/etc/resolv.conf", os.O_WRONLY|os.O_APPEND, 0)
+		if err != nil {
+			return err
+		}
+		return f.Close()
+	}())
+	r.ReplaceEtc = errName(os.Rename("/etc/hosts", "/etc/resolv.conf"))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if addrs, err := net.DefaultResolver.LookupHost(ctx, probeLookupName); err == nil && len(addrs) > 0 {
+		r.DNS = "ok"
+	} else {
+		r.DNS = "fail"
+	}
+	d := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}}
+	if c, err := d.DialContext(ctx, "tcp", probeLookupName+":443"); err == nil {
+		c.Close()
+		r.TLS = "ok"
+	} else {
+		var ue x509.UnknownAuthorityError
+		if errors.As(err, &ue) {
+			r.TLS = "unknown_authority"
+		} else {
+			r.TLS = "fail"
+		}
+	}
+	return r
+}
+
+// probeLookupName is a public name reserved for documentation (RFC 2606).
+const probeLookupName = "example.com"
+
+func errName(err error) string {
+	var e syscall.Errno
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.As(err, &e):
+		return errnoName(e)
+	default:
+		return "error"
+	}
 }
 
 func probeFDs() []string {
@@ -199,6 +279,10 @@ func errnoName(e syscall.Errno) string {
 		return "EROFS"
 	case syscall.EACCES:
 		return "EACCES"
+	case syscall.EBUSY:
+		return "EBUSY"
+	case syscall.EXDEV:
+		return "EXDEV"
 	}
 	return "errno" + strconv.Itoa(int(e))
 }

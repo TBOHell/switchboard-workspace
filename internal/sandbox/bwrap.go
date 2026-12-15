@@ -34,6 +34,14 @@ type Mount struct {
 	fd int
 }
 
+// dataFile is one launcher-owned file placed read-only in the sandbox from
+// a sealed in-memory copy (--ro-bind-data). Only the launcher creates them,
+// and only from the fixed research list (see etc.go).
+type dataFile struct {
+	fd   int
+	dest string
+}
+
 // Spec is everything the caller chooses about one sandboxed command. Nothing
 // is inherited: the environment is exactly Env, the filesystem is the fixed
 // read-only system view plus Mounts, and there is no network but loopback
@@ -45,9 +53,15 @@ type Spec struct {
 	WorkDir string // absolute path inside the sandbox
 
 	// Network shares the host network namespace (--share-net). It is off
-	// by default. Nothing mediates the shared network: no Gateway, no
-	// allowlist, and no /etc, so host DNS and certificate files are absent.
+	// by default. Nothing mediates the shared network: no Gateway and no
+	// allowlist. Launcher.Run adds, for a Network launch only, read-only
+	// copies of the fixed /etc list (DNS settings and the CA bundle) taken
+	// at launch; nothing else from the host /etc is present.
 	Network bool
+
+	// etcFiles are the launcher's copies of the fixed /etc list. Callers
+	// cannot set them; Args refuses them without Network.
+	etcFiles []dataFile
 
 	// SeccompFD is the descriptor number bwrap reads the filter from. The
 	// launcher must pass exactly this descriptor and close every other
@@ -90,8 +104,18 @@ var systemArgs = []string{
 }
 
 // reservedDests may not be mount destinations, nor may anything below them,
-// because a mount there would replace part of the fixed system view.
-var reservedDests = []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/proc", "/dev"}
+// because a mount there would replace part of the fixed system view. /etc
+// belongs to the launcher: it holds only the fixed research list.
+var reservedDests = []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/proc", "/dev", "/etc"}
+
+// etcDests are the only places a launcher data file may go.
+var etcDests = map[string]bool{
+	"/etc/resolv.conf":                   true,
+	"/etc/hosts":                         true,
+	"/etc/nsswitch.conf":                 true,
+	"/etc/ssl/certs/ca-certificates.crt": true,
+	"/etc/ssl/cert.pem":                  true,
+}
 
 // deniedHostSources may not be mount sources, nor anything below them, nor
 // any folder that contains them. /etc holds host configuration and
@@ -153,6 +177,9 @@ func Args(spec Spec) ([]string, error) {
 		args = append(args, "--setenv", k, spec.Env[k])
 	}
 	args = append(args, systemArgs...)
+	for _, d := range spec.etcFiles {
+		args = append(args, "--ro-bind-data", strconv.Itoa(d.fd), d.dest)
+	}
 	for _, m := range spec.Mounts {
 		flag := "--bind"
 		if m.Access == ReadOnly {
@@ -270,6 +297,23 @@ func validate(spec Spec) error {
 		if within(m.Source, spec.HostRuntimeDir) || within(spec.HostRuntimeDir, m.Source) {
 			return fmt.Errorf("mount %d source overlaps the runtime directory", i)
 		}
+	}
+	if len(spec.etcFiles) > 0 && !spec.Network {
+		return errors.New("/etc data files are only for a network launch")
+	}
+	etcSeen := map[string]bool{}
+	for i, d := range spec.etcFiles {
+		if d.fd <= spec.SeccompFD || fds[d.fd] {
+			return fmt.Errorf("data file %d descriptor %d collides with another descriptor", i, d.fd)
+		}
+		fds[d.fd] = true
+		if !etcDests[d.dest] {
+			return fmt.Errorf("data file %d destination %q is not on the fixed /etc list", i, d.dest)
+		}
+		if etcSeen[d.dest] {
+			return fmt.Errorf("data file destination %s used twice", d.dest)
+		}
+		etcSeen[d.dest] = true
 	}
 	if !within(spec.WorkDir, "/tmp") && !mountedAt(spec.Mounts, spec.WorkDir) {
 		return fmt.Errorf("work directory %s is not inside a mount or /tmp", spec.WorkDir)

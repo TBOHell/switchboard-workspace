@@ -47,6 +47,25 @@ Settings approved by the owner on 2026-12-15 for the bwrap backend. Every profil
 - Read-write mounts must resolve inside one of the launcher's writable roots, which Core configures. `/` is not accepted as a root. The high-risk scratch folder must also be inside a root, and is checked before anything is copied.
 - Refused sources, checked in both directions (a source inside one of these, and a source that contains one): `/proc`, `/sys`, `/dev`, `/run`, `/var`, `/boot`, `/etc`, `/root`, `/tmp/.X11-unix`, `/tmp/.ICE-unix`, the host home itself, its hidden entries and the runtime directory. A home under `/var` (for example `/var/home/<user>`) is allowed for its project folders. `/opt`, `/srv`, `/mnt` and `/media` stay allowed as sources; removable media under `/run/media` is refused with the rest of `/run` (owner, 2026-12-15).
 - Research sessions have host network until the Gateway mediates it, so they should only be given folders whose contents may go online.
+- `/etc` and every path under it are reserved: no caller mount may use them as a destination.
+
+### Fixed `/etc` list for research sessions (built 2026-12-15)
+
+Research sessions get a short fixed list of `/etc` files for name lookup and certificates; every other profile gets no `/etc` at all. The list is in the launcher; a caller cannot add to it, and a spec that names its own `/etc` files is refused.
+
+| Inside the sandbox | Read from the host | Allowed real locations |
+|---|---|---|
+| `/etc/resolv.conf` (required) | `/etc/resolv.conf` | under `/etc`, or systemd-resolved's `stub-resolv.conf` / `resolv.conf` under `/run/systemd/resolve` |
+| `/etc/hosts` (skipped if missing) | `/etc/hosts` | under `/etc` |
+| `/etc/nsswitch.conf` | not read: always the fixed text `hosts: files dns` | — |
+| `/etc/ssl/certs/ca-certificates.crt` and `/etc/ssl/cert.pem` (required) | the first of `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`, `/etc/ssl/cert.pem` | under `/etc` or `/usr/share/ca-certificates` |
+
+- The launcher opens each host file once, checks where it really resolves to (symlinks are followed, then the real path must be in the allowed locations), that it is a regular file and that it is at most 4 MiB, and reads it. A missing required file, a link that points elsewhere (for example into the home or `/run/user`), a directory, a FIFO or an oversized file stops the launch before bwrap starts.
+- Each copy goes into its own sealed memfd and is placed with `--ro-bind-data`, so the sandbox sees a read-only snapshot, not the host file. The descriptors are closed before the agent starts.
+- The host's own `nsswitch.conf` is never copied, so host name-service modules (systemd-resolved, mymachines) are not consulted.
+- The copies are taken at launch: a change to the host's `resolv.conf` during the session (network switch) is not seen until the next session.
+- Host evidence: `evidence/sandbox/research-etc-host-tests-steamdeck-2026-12-15.txt`. No TLS negative control was run.
+- The sandbox root itself is a writable in-memory tmpfs (bwrap's default), so a process can create new paths outside the mounts; they are discarded at exit and do not reach the host.
 - The launcher opens each source once (`O_PATH`), checks the opened object (its real path, and that it is the same file as the path it resolved), and hands bwrap the descriptor (`--bind-fd` / `--ro-bind-fd`). bwrap never looks the path up again, so swapping a path component for a symlink after the check does not change what is mounted. The descriptors are closed before the agent starts.
 
 ### Copy-on-write work folders (decided 2026-12-15, not built yet)

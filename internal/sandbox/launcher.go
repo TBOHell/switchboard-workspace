@@ -153,6 +153,17 @@ type Launcher struct {
 	// host is the home and runtime directory no mount may reach. It comes
 	// from the account database, never from a launch request.
 	host Host
+
+	// etcHostRoot replaces "/" when reading the research /etc list. Only
+	// unit tests set it, to read a fake host tree.
+	etcHostRoot string
+}
+
+func (l *Launcher) etcRoot() string {
+	if l.etcHostRoot == "" {
+		return "/"
+	}
+	return l.etcHostRoot
 }
 
 // Host holds the host paths that must never reach a sandbox.
@@ -453,8 +464,9 @@ func (l *Launcher) systemctl(args ...string) (string, error) {
 // prepare checks spec against the launcher's trusted host and writable
 // roots and pins every mount source. It returns the spec to launch, with
 // each mount's Source set to the path its open descriptor really has and
-// its fd set, and the open descriptors in mount order. The caller must
-// close them.
+// its fd set, and the open descriptors in mount order, followed for a
+// Network spec by the sealed copies of the fixed /etc list. The caller
+// must close them.
 //
 // The checks run twice: on the paths as given, and on the pinned paths.
 // Because bwrap mounts the pinned descriptors (--bind-fd), renaming or
@@ -475,6 +487,9 @@ func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
 		if m.fd != 0 {
 			return Spec{}, nil, errors.New("mount descriptors are set only by the launcher")
 		}
+	}
+	if in.etcFiles != nil {
+		return Spec{}, nil, errors.New("/etc data files are set only by the launcher")
 	}
 	if _, err := Args(spec); err != nil {
 		return Spec{}, nil, err
@@ -506,6 +521,18 @@ func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
 		if spec.Mounts[i].Access == ReadWrite && !insideAny(real, roots) {
 			return fail(fmt.Errorf("mount %d is read-write but its source is not inside a writable root", i))
 		}
+	}
+	if spec.Network {
+		copies, err := snapshotEtc(l.etcRoot())
+		if err != nil {
+			return fail(err)
+		}
+		meta, etc, err := etcFiles(copies, seccompFD+1+len(spec.Mounts))
+		if err != nil {
+			return fail(err)
+		}
+		files = append(files, etc...)
+		spec.etcFiles = meta
 	}
 	if _, err := Args(spec); err != nil {
 		return fail(fmt.Errorf("after resolving mount sources: %w", err))

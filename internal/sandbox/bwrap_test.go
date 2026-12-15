@@ -190,6 +190,38 @@ func TestArgsRefusals(t *testing.T) {
 		{"mount fd below seccomp", func(s *Spec) { s.Mounts[0].fd = 1 }},
 		{"mount fd negative", func(s *Spec) { s.Mounts[0].fd = -4 }},
 		{"mount fds collide", func(s *Spec) { s.Mounts[0].fd = 4; s.Mounts[1].fd = 4 }},
+		{"mount dest etc", func(s *Spec) { s.Mounts[1].Dest = "/etc" }},
+		{"mount dest inside etc", func(s *Spec) { s.Mounts[1].Dest = "/etc/resolv.conf" }},
+		{"etc file without network", func(s *Spec) { s.etcFiles = []dataFile{{fd: 5, dest: "/etc/hosts"}} }},
+		{"etc file off the list", func(s *Spec) {
+			s.Network = true
+			s.etcFiles = []dataFile{{fd: 5, dest: "/etc/passwd"}}
+		}},
+		{"etc file outside etc", func(s *Spec) {
+			s.Network = true
+			s.etcFiles = []dataFile{{fd: 5, dest: "/work/hosts"}}
+		}},
+		{"etc file dest twice", func(s *Spec) {
+			s.Network = true
+			s.etcFiles = []dataFile{{fd: 5, dest: "/etc/hosts"}, {fd: 6, dest: "/etc/hosts"}}
+		}},
+		{"etc file fd is seccomp fd", func(s *Spec) {
+			s.Network = true
+			s.etcFiles = []dataFile{{fd: 3, dest: "/etc/hosts"}}
+		}},
+		{"etc file fd below seccomp", func(s *Spec) {
+			s.Network = true
+			s.etcFiles = []dataFile{{fd: 0, dest: "/etc/hosts"}}
+		}},
+		{"etc file fd is a mount fd", func(s *Spec) {
+			s.Network = true
+			s.Mounts[0].fd = 4
+			s.etcFiles = []dataFile{{fd: 4, dest: "/etc/hosts"}}
+		}},
+		{"etc file fds collide", func(s *Spec) {
+			s.Network = true
+			s.etcFiles = []dataFile{{fd: 5, dest: "/etc/hosts"}, {fd: 5, dest: "/etc/resolv.conf"}}
+		}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -298,5 +330,33 @@ func TestArgsAllowsOtherTopLevelReadOnlySources(t *testing.T) {
 				t.Fatalf("%s not mounted read-only: %q", src, got)
 			}
 		})
+	}
+}
+
+func TestArgsPlacesEtcDataFilesBeforeMounts(t *testing.T) {
+	s := baseSpec()
+	s.Network = true
+	s.Mounts[0].fd, s.Mounts[1].fd = 4, 5
+	s.etcFiles = []dataFile{{fd: 6, dest: "/etc/resolv.conf"}, {fd: 7, dest: "/etc/nsswitch.conf"}}
+	got, err := Args(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(got, " ")
+	want := "--tmpfs /tmp --ro-bind-data 6 /etc/resolv.conf --ro-bind-data 7 /etc/nsswitch.conf --bind-fd 4 /work --ro-bind-fd 5 /opt/toolchain"
+	if !strings.Contains(joined, want) {
+		t.Fatalf("data files not placed after the system view and before mounts:\n%s", joined)
+	}
+}
+
+func TestArgsWithoutNetworkHasNoEtc(t *testing.T) {
+	got, err := Args(baseSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range got {
+		if a == "--ro-bind-data" || strings.HasPrefix(a, "/etc") {
+			t.Fatalf("non-network launch carries /etc: %q", got)
+		}
 	}
 }

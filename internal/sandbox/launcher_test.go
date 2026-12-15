@@ -552,3 +552,83 @@ func TestRunRefusesBeforeStarting(t *testing.T) {
 		t.Fatalf("launcher without a host: %v", err)
 	}
 }
+
+func TestPrepareAddsEtcOnlyForNetwork(t *testing.T) {
+	home, runtime, work := symlinkLayout(t)
+	l := layoutLauncher(home, runtime)
+	l.etcHostRoot = fakeEtc(t)
+
+	r, files, err := l.prepare(symlinkSpec(work))
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeAll(files)
+	if len(r.etcFiles) != 0 || len(files) != 1 {
+		t.Fatalf("offline launch got /etc files: %+v, %d files", r.etcFiles, len(files))
+	}
+
+	spec := symlinkSpec(work)
+	spec.Mounts = append(spec.Mounts, Mount{Source: work, Dest: "/ref", Access: ReadOnly})
+	spec.Network = true
+	r, files, err = l.prepare(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAll(files)
+	if len(r.etcFiles) != 5 || len(files) != 2+5 {
+		t.Fatalf("network launch: %d data files, %d files", len(r.etcFiles), len(files))
+	}
+	for i, d := range r.etcFiles {
+		if d.fd != seccompFD+1+2+i {
+			t.Fatalf("data file %d fd %d does not follow the mounts", i, d.fd)
+		}
+	}
+	if spec.etcFiles != nil {
+		t.Fatal("prepare changed the caller's spec")
+	}
+	args, err := Args(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(strings.Join(args, " "), "--ro-bind-data "); n != 5 {
+		t.Fatalf("%d --ro-bind-data flags: %q", n, args)
+	}
+}
+
+func TestPrepareRefusesCallerEtcFiles(t *testing.T) {
+	home, runtime, work := symlinkLayout(t)
+	l := layoutLauncher(home, runtime)
+	l.etcHostRoot = fakeEtc(t)
+	spec := symlinkSpec(work)
+	spec.Network = true
+	spec.etcFiles = []dataFile{}
+	if _, files, err := l.prepare(spec); err == nil {
+		closeAll(files)
+		t.Fatal("caller-set data files accepted")
+	}
+}
+
+func TestPrepareRefusesBadEtcAndClosesPins(t *testing.T) {
+	home, runtime, work := symlinkLayout(t)
+	l := layoutLauncher(home, runtime)
+	root := fakeEtc(t)
+	replaceWithLink(t, root, "etc/resolv.conf", "../home/user/.ssh/id_ed25519")
+	l.etcHostRoot = root
+	spec := symlinkSpec(work)
+	spec.Network = true
+	before, err := openDescriptors()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, files, err := l.prepare(spec); err == nil {
+		closeAll(files)
+		t.Fatal("bad resolv.conf link accepted")
+	}
+	after, err := openDescriptors()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) > len(before) {
+		t.Fatalf("refused prepare leaked descriptors: %v -> %v", before, after)
+	}
+}

@@ -222,6 +222,66 @@ func TestHostResearchNetwork(t *testing.T) {
 	}
 }
 
+// TestHostResearchEtcList checks the fixed /etc list from inside real
+// sandboxes. The research profile must see exactly the list, read-only,
+// and must resolve names and verify TLS with it; the standard profile is
+// the control and must see no /etc at all.
+func TestHostResearchEtcList(t *testing.T) {
+	f := newProfileFixture(t)
+	read := func(p Profile) (etcReport, Label) {
+		pr, out := f.run(t, p, "etc", "")
+		var r etcReport
+		if err := json.Unmarshal([]byte(out), &r); err != nil {
+			t.Fatalf("%s probe output: %v", p, err)
+		}
+		return r, pr.Label
+	}
+	research, rl := read(ProfileResearch)
+	standard, _ := read(ProfileStandard)
+	t.Logf("research: entries=%q nsswitch_fixed=%v ca_certs>0=%v cert_pem_same=%v write_resolv=%s replace_resolv=%s dns=%s tls=%s fds=%q label=%s",
+		research.Entries, research.Nsswitch, research.Certs > 0, research.CertPemSame, research.WriteResolv, research.ReplaceEtc, research.DNS, research.TLS, research.FDs, rl.Level)
+	t.Logf("standard: entries=%q dns=%s tls=%s fds=%q", standard.Entries, standard.DNS, standard.TLS, standard.FDs)
+
+	if len(standard.Entries) != 0 || standard.DNS != "fail" || standard.TLS == "ok" {
+		t.Errorf("standard profile sees /etc or resolves names: %+v", standard)
+	}
+	wantFiles := map[string]bool{"/etc/nsswitch.conf": true, "/etc/resolv.conf": true, "/etc/ssl/cert.pem": true, "/etc/ssl/certs/ca-certificates.crt": true}
+	wantDirs := map[string]bool{"/etc/ssl": true, "/etc/ssl/certs": true}
+	for _, e := range research.Entries {
+		if e == "/etc/hosts" {
+			continue // optional on the host
+		}
+		if !wantFiles[e] && !wantDirs[e] {
+			t.Errorf("research sees %s, which is not on the fixed list", e)
+		}
+	}
+	for e := range wantFiles {
+		if !slices.Contains(research.Entries, e) {
+			t.Errorf("research is missing %s", e)
+		}
+	}
+	if !research.Nsswitch || research.Certs == 0 || !research.CertPemSame {
+		t.Errorf("research copies wrong: nsswitch_fixed=%v certs=%d cert_pem_same=%v", research.Nsswitch, research.Certs, research.CertPemSame)
+	}
+	if research.WriteResolv != "EROFS" || research.ReplaceEtc == "ok" {
+		t.Errorf("research /etc copies are writable: write=%s replace=%s", research.WriteResolv, research.ReplaceEtc)
+	}
+	if len(research.FDs) != 3 || !strings.HasPrefix(research.FDs[0], "0=") || !strings.HasPrefix(research.FDs[2], "2=") {
+		t.Errorf("research probe holds extra descriptors: %q", research.FDs)
+	}
+	if rl.Level != PartlyEnforced || !slices.Contains(rl.Reasons, ReasonNetwork) {
+		t.Errorf("research label %+v, want partly enforced for the network", rl)
+	}
+	// Name lookup and TLS need a working host network; without one the
+	// positive half cannot be shown, so it is skipped, not passed.
+	if research.DNS != "ok" {
+		t.Skip("research could not resolve names; host may be offline")
+	}
+	if research.TLS != "ok" {
+		t.Errorf("research TLS with the copied CA bundle: %s", research.TLS)
+	}
+}
+
 func TestHostStartupRecoversBeforeSessions(t *testing.T) {
 	h := newHostFixture(t)
 
