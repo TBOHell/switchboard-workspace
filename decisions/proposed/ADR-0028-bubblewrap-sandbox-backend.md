@@ -1,0 +1,81 @@
+# ADR-0028: Bubblewrap with a systemd user scope as the managed sandbox backend
+
+**Status:** Proposed — owner review required. The owner chose the backend and the io_uring block in conversation on 2026-12-14; this ADR records those choices and is not binding until accepted.
+**Supersedes (when accepted):** ADR-0023 (evaluation only; G1 drills are complete).
+**Related:** ADR-0008; ADR-0023; ADR-0024; Sandbox Manager; [G1 feasibility results](../../docs/implementation/g1-feasibility-results.md); [G1 seccomp allow-list review](../../docs/implementation/g1-seccomp-allowlist-review.md).
+
+## Context
+
+ADR-0023 proposed evaluating rootless Podman and then Bubblewrap, and said the final backend needs G1 evidence and a new accepted ADR. G1 drills ran on the Steam Deck target host on 2026-12-14 under the owner's drill-only approval. They covered:
+- the baselines;
+- three follow-ups: a seccomp deny list with the sysrq mask and the userns restriction; io_uring with an allow list; real workloads;
+- a fourth follow-up: the reviewed allow list.
+
+Configured as tested, both candidates enforced filesystem grants, PID isolation, network denial and credential isolation. They differed in four ways:
+- **Lifecycle:** bwrap `--die-with-parent` ends the sandbox with its launcher. A Podman container outlives its client and must be reaped.
+- **Launch cost:** about 26 ms for bwrap in a systemd user scope, against about 141 ms for rootless Podman with `--rootfs`.
+- **State:** bwrap leaves no container state to reconcile after a crash.
+- **Launcher work:** bwrap needs the launcher to supply hardening that Podman partly provides. Podman's default seccomp profile proved weaker than the drill filters: it allows user namespaces, `ptrace`, `keyctl`, `personality` and the x32 ABI, and it has a 64-bit compare gap on netlink.
+
+The drills also showed that Node.js opens an io_uring ring by default on this host. io_uring operations bypass seccomp argument checks, and every workload passed with io_uring denied.
+
+## Decision (proposed)
+
+1. **Backend.** Managed sessions run under Bubblewrap inside a transient systemd user scope. The Sandbox Manager interface stays backend-neutral, so another backend can be added later through a new ADR.
+2. **io_uring is blocked.** `io_uring_setup`, `io_uring_enter` and `io_uring_register` return ENOSYS. Runtimes fall back to their thread pools.
+3. **Seccomp filter.** The starting filter is the reviewed allow list (`seccomp_allowlist.py --trim`):
+   - default ENOSYS; foreign ABIs are killed;
+   - 283 plain allows;
+   - `clone` without `CLONE_NEWUSER`; `clone3` gets ENOSYS;
+   - `ioctl` except TIOCSTI and TIOCLINUX;
+   - `socket` limited to unix, inet, inet6 and netlink minus audit;
+   - EPERM for 24 namespace, mount, tracing, keyring and similar calls.
+
+   The trims, the socket families and the ioctl rule need the owner sign-off listed in the review.
+4. **Launcher duties.** The launcher must:
+   - pass `--unshare-all --die-with-parent --new-session --clearenv --cap-drop ALL --unshare-user --disable-userns --assert-userns-disabled`;
+   - close every inherited fd except the ones it passes on purpose;
+   - supply the seccomp BPF through an fd (`--seccomp`);
+   - bind `/dev/null` over `/proc/sysrq-trigger`;
+   - set RLIMIT_RTPRIO=0 and RLIMIT_NICE=0, and set RLIMIT_MEMLOCK explicitly;
+   - place the process in a systemd user scope with cpu, memory and pids limits;
+   - pass only an explicit environment and explicit bind mounts; no home directory mount and no inherited credential sockets.
+5. **Filter build rules.** When the product builds its filter:
+   - it must refuse to mix unconditional and conditional rules for the same call (libseccomp silently drops the conditional rule);
+   - it must compare int-typed arguments on their low 32 bits;
+   - both behaviours must be covered by tests that check the resulting filter's behaviour, not only the libseccomp return codes.
+6. **Network.** Managed sessions use full network denial (loopback only) until the Gateway is designed and drilled.
+7. **Native apps** such as Flatpak are shown as *Partly enforced* at best. This ADR does not cover them.
+
+## Alternatives
+
+- **Rootless Podman.** It is viable with a custom seccomp JSON profile (the same allow list works), explicit reaping and an explicit `/tmp` mode. It was rejected for its lifecycle behaviour, its launch cost and the container state it leaves after a crash.
+- **bwrap with the deny-list filter.** It works, but new kernel calls are allowed by default. The allow list blocks them until they are reviewed.
+- **Allowing io_uring.** It would give a small, unmeasured performance gain at the cost of a seccomp bypass path. Rejected by the owner.
+- **A VM.** Kept in reserve in case a later threat boundary cannot be met with namespaces.
+
+## Consequences
+
+- The launcher owns hardening that Podman would partly have given. A missed flag weakens isolation without any visible error, so each launcher duty needs a regression drill.
+- SteamOS updates replace `/usr`, which can change the bwrap, systemd and libseccomp versions. The G1 drills, including the libseccomp silent-drop check, must be re-run after OS updates.
+- New kernel calls get ENOSYS until someone adds them to the list. Runtimes that adopt a call without a fallback will break until the list is updated, so ENOSYS hits should be logged during testing.
+- Disk quota and I/O limits need root configuration and are not provided.
+- Agent CLIs, databases, FreeCAD and VS Code have not run under the filter yet. Each needs a run before it is supported.
+
+## Affected components
+
+Sandbox Manager (launcher, filter builder, scope management), the session status UI (enforcement labels), the G1 drill scripts, and future Gateway integration.
+
+## Evidence
+
+- `evidence/g1/` baseline and follow-up files 1 to 4 for 2026-12-14, Steam Deck target host.
+- `scripts/g1-drills/`: the drill scripts, the filter builders and the probe.
+
+Still needed: agent CLI and database runs, long-running sessions, host restart recovery, and Gateway drills.
+
+## Decision request
+
+1. Accept the backend choice: bwrap plus a systemd user scope.
+2. Accept that io_uring is blocked.
+3. Sign off on the allow-list review items: trims, socket families, the ioctl rule, RLIMIT pins and ENOSYS for future calls.
+4. Mark ADR-0023 superseded once this ADR is accepted.

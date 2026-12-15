@@ -182,3 +182,38 @@ Run on the target host on 2026-12-14 under the same drill-only approval. No back
 - Push `2a9b00c` and this commit; open a PR against `impl/m1-agent-operations`.
 - Draft the backend-selection ADR once decisions 1–2 are made.
 - Further drills: agent CLIs and a database under the filters, Krita with the sysrq mask, a call-by-call allow-list review, FreeCAD and VS Code (install needs approval).
+
+## Post-handoff update — owner decisions, allow-list review, fourth follow-up (2026-12-14)
+
+**Owner decisions in conversation:**
+- the backend is bwrap with a systemd user scope;
+- io_uring is blocked;
+- the allow list is the starting filter, with a call-by-call review drafted by the assistant and owner sign-off on flagged items;
+- re-run the workloads under the trimmed list on this host.
+
+None of this approves the ADR-0023 evaluation order, merging, pushing without asking, or app installs.
+
+**Done**
+- `docs/implementation/g1-seccomp-allowlist-review.md`: the review covers all 283 allowed calls by group, 9 candidate trims with evidence, the argument rules, the 60 calls that fall to ENOSYS, and 5 owner sign-off items.
+- `scripts/g1-drills/seccomp_allowlist.py --trim`, `probe.py trimcheck` and `run-followups4.sh` (bwrap only).
+- Evidence file `evidence/g1/g1-followup4-allowlist-trim-steamdeck-2026-12-14.txt`. Every workload passes under the trimmed list, the stderr log was empty, and the evidence was scanned for private data and is clean.
+- `decisions/proposed/ADR-0028-bubblewrap-sandbox-backend.md` (Proposed). The status files, the results document and the ADR index are updated.
+
+**Findings that matter for the product launcher**
+- libseccomp 2.6.0 silently drops a conditional rule for a call that also has an unconditional rule. The builder now refuses to mix the two.
+- int-typed arguments need 32-bit masked compares. Podman's default netlink rule can be bypassed with high bits set. The trimmed filter fixes this.
+- The base allow list never blocked TIOCSTI. The host sysctl did.
+
+## Resume point — after the fourth follow-up (2026-12-14)
+
+**Branch state:** `impl/g1-environment-inventory`. `5c64631`, `619e10a`, `65117bb` and `e10f5d8` are pushed. `2a9b00c`, `d3a1e83` and the commit that adds this section are local only, and pushing needs owner approval. No PR has been opened, and main is untouched.
+
+**Owner decisions pending**
+1. Accept ADR-0028 and mark ADR-0023 superseded.
+2. Sign off on the review items: the trims, socket families, the ioctl rule, RLIMIT pins and ENOSYS for future calls.
+
+**Candidate next work (each needs owner say-so)**
+- Push the local commits and open a PR against `impl/m1-agent-operations`.
+- Agent CLIs and a database under the trimmed filter.
+- Launcher regression drills for each ADR-0028 duty, including the RLIMIT pins (not yet drilled).
+- Krita with the sysrq mask; FreeCAD and VS Code (installing them needs approval).

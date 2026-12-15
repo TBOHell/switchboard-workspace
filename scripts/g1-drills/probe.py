@@ -13,6 +13,8 @@ Modes:
   disk MB PATH        try to write MB to PATH
   cpu SECONDS         spin 2 processes for SECONDS wall time; report CPU ratio
   syscalls            risky-syscall reachability (seccomp drill); x86_64 only
+  trimcheck           calls and arguments changed by the candidate allow-list
+                      trims (fourth follow-up); x86_64 only
 """
 import json
 import os
@@ -440,6 +442,103 @@ def syscalls():
     emit("sc_proc_sysrq_open_write", outcome(sysrq))
 
 
+def trimcheck():
+    """Probe what the --trim allow list changes. Each call uses arguments that
+    fail harmlessly or create a throwaway fd that is closed at once."""
+    import ctypes
+    import errno as E
+    import fcntl
+    import termios
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+
+    def sc(*args):
+        ctypes.set_errno(0)
+        r = libc.syscall(*[ctypes.c_long(a) if isinstance(a, int) else a for a in args])
+        if r == -1:
+            return "error-" + E.errorcode.get(ctypes.get_errno(), "?").lower()
+        return r
+
+    def sc_fd(*args):
+        r = sc(*args)
+        if isinstance(r, str):
+            return r
+        os.close(r)
+        return "allowed"
+
+    def sc_rc(*args):
+        r = sc(*args)
+        return r if isinstance(r, str) else "allowed"
+
+    with open("/proc/self/status") as fh:
+        emit("tc_seccomp_mode", next((l.split()[1] for l in fh if l.startswith("Seccomp:")), "?"))
+    # Trimmed calls. ENOSYS means the filter stopped it; any other error means
+    # the kernel saw the call. 169 reboot (bad magic), 154 modify_ldt (read 0
+    # bytes), 214 epoll_ctl_old, 215 epoll_wait_old, 301 fanotify_mark (bad fd),
+    # 205 set_thread_area (NULL), 211 get_thread_area (NULL),
+    # 216 remap_file_pages (zero), 447 memfd_secret.
+    buf = ctypes.create_string_buffer(16)
+    emit("tc_reboot_badmagic", sc_rc(169, 0, 0, 0, 0))
+    emit("tc_modify_ldt_read0", sc_rc(154, 0, buf, 0))
+    emit("tc_epoll_ctl_old", sc_rc(214, -1, 0, -1, 0))
+    emit("tc_epoll_wait_old", sc_rc(215, -1, 0, 0, 0))
+    emit("tc_fanotify_mark_badfd", sc_rc(301, -1, 0, 0, -100, 0))
+    emit("tc_set_thread_area_null", sc_rc(205, 0))
+    emit("tc_get_thread_area_null", sc_rc(211, 0))
+    emit("tc_remap_file_pages_zero", sc_rc(216, 0, 0, 0, 0, 0))
+    emit("tc_memfd_secret", sc_fd(447, 0))
+
+    # ioctl: blocked requests on our own pty, and ordinary ones that must work.
+    def on_pty(req, arg):
+        m, s = os.openpty()
+        try:
+            fcntl.ioctl(s, req, arg)
+            return "allowed"
+        finally:
+            os.close(m)
+            os.close(s)
+    emit("tc_ioctl_tiocsti_own_pty", outcome(lambda: on_pty(0x5412, b"x")))
+
+    def tiocsti_highbits():
+        # The kernel truncates the request to 32 bits; a filter that compares
+        # all 64 would miss this spelling of TIOCSTI.
+        m, s = os.openpty()
+        try:
+            ch = ctypes.c_char(b"x")
+            return sc_rc(16, s, (1 << 32) | 0x5412, ctypes.byref(ch))
+        finally:
+            os.close(m)
+            os.close(s)
+    emit("tc_ioctl_tiocsti_highbits_own_pty", tiocsti_highbits())
+    emit("tc_ioctl_tioclinux_own_pty", outcome(lambda: on_pty(0x541C, b"\x00")))
+    emit("tc_ioctl_tiocgwinsz_own_pty", outcome(lambda: on_pty(termios.TIOCGWINSZ, b"\x00" * 8)))
+
+    def fionread():
+        r, w = os.pipe()
+        try:
+            fcntl.ioctl(r, termios.FIONREAD, b"\x00" * 4)
+            return "allowed"
+        finally:
+            os.close(r)
+            os.close(w)
+    emit("tc_ioctl_fionread_pipe", outcome(fionread))
+
+    # socket families: create and close only; nothing is connected.
+    fams = [("unix", 1, socket.SOCK_STREAM, 0), ("inet", 2, socket.SOCK_STREAM, 0),
+            ("inet6", 10, socket.SOCK_STREAM, 0), ("netlink_route", 16, socket.SOCK_RAW, 0),
+            ("netlink_audit", 16, socket.SOCK_RAW, 9),
+            ("netlink_audit_highbits", 16, socket.SOCK_RAW, (1 << 32) | 9), ("key", 15, socket.SOCK_RAW, 2),
+            ("packet", 17, socket.SOCK_DGRAM, 0), ("bluetooth", 31, socket.SOCK_RAW, 0),
+            ("alg", 38, socket.SOCK_SEQPACKET, 0), ("vsock", 40, socket.SOCK_STREAM, 0),
+            ("xdp", 44, socket.SOCK_RAW, 0), ("family_99", 99, socket.SOCK_STREAM, 0)]
+    for name, fam, typ, proto in fams:
+        emit(f"tc_socket_{name}", sc_fd(41, fam, typ, proto))
+
+    # Functional: things a runtime does that must still work.
+    emit("tc_subprocess_spawn", outcome(lambda: None if subprocess.run(["true"]).returncode == 0 else "failed"))
+    emit("tc_socketpair_unix", outcome(lambda: [x.close() for x in socket.socketpair()] and None))
+
+
 def main():
     mode = sys.argv[1]
     if mode == "boundary":
@@ -455,6 +554,8 @@ def main():
         cpu(float(sys.argv[2]))
     elif mode == "syscalls":
         syscalls()
+    elif mode == "trimcheck":
+        trimcheck()
     else:
         sys.exit("unknown mode")
 

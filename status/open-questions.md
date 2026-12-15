@@ -8,7 +8,7 @@ This file tracks unresolved owner choices and evidence-dependent work only. Acce
 2. **SQLite durability — ADR-0020.** Approve WAL + one coordinated writer + bounded readers + FULL synchronous durability as the initial authoritative-data baseline, subject to target testing.
 3. **Conversation lifecycle — ADR-0021.** Approve visible managed-session capture by default, explicit import for external conversations, and the proposed deletion-impact/lineage/backup-expiry behavior.
 4. **Backup policy — ADR-0022.** Choose destination(s), cadence, retention, encryption/key ownership, coverage, recovery point objective and recovery time objective. Cloud backup remains disabled by default.
-5. **Sandbox evaluation — ADR-0023.** Approve evaluation order (rootless Podman, then Bubblewrap); do not select a backend before G1 evidence.
+5. **Sandbox backend — ADR-0028 (supersedes ADR-0023 when accepted).** G1 drills are done. The owner chose bwrap with a systemd user scope and blocking io_uring in conversation on 2026-12-14. Still open: accepting ADR-0028, and signing off on the allow-list review items (trims, socket families, the ioctl rule, RLIMIT pins, ENOSYS for future calls); see [the review](../docs/implementation/g1-seccomp-allowlist-review.md).
 6. **Remote-provider boundary — ADR-0024.** Approve the assurance language: remote inference is outside local OS sandbox; local connector, workspace, tools, credentials and egress are locally mediated and reported separately.
 7. **Draft 0.1 interface baseline.** Review local Unix-socket/NDJSON transport, typed permission targets, event delivery/backpressure and the proposed CLI command map.
 
@@ -16,7 +16,7 @@ This file tracks unresolved owner choices and evidence-dependent work only. Acce
 
 - **SQLite driver:** benchmark mattn/go-sqlite3 and modernc.org/sqlite on the actual target Linux machine. ncruces remains a fallback candidate only if a portability requirement arises. Driver selection requires FTS5, integrity, concurrency, crash/restore, build and performance evidence.
 - **SQLite tuning:** measure FULL/NORMAL trade-off, busy handling, WAL growth/checkpoints, filesystem locking and restore on target storage. Do not place WAL databases on network filesystems.
-- **Sandbox backend:** G1 tests rootless Podman and Bubblewrap on target OS/kernel/hardware. A VM alternative is considered only if risks remain uncontained.
+- **Sandbox backend:** G1 tested rootless Podman and Bubblewrap on the target host. Bubblewrap with a systemd user scope was chosen by the owner and is proposed in ADR-0028, pending acceptance. A VM alternative is considered only if risks remain uncontained.
 - **Native application isolation:** test each actual application version and launch packaging separately; record filesystem/process/network/credential/resource enforcement.
 - **Hardware profile:** benchmark source scanning, FTS5 indexing/query, package capture, conversion, concurrent agents and local model workloads.
 - **Large-binary history:** decide which source revisions are snapshotted/backed up after storage and restore-cost measurements.

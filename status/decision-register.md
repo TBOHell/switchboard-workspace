@@ -36,7 +36,7 @@
 - WAL with FULL synchronous durability for authoritative records; see ADR-0020.
 - Managed-session conversation capture/deletion lifecycle; see ADR-0021.
 - Local-first backup policy with user-selected destinations and no cloud default; see ADR-0022.
-- Rootless Podman then Bubblewrap evaluation; see ADR-0023.
+- Rootless Podman then Bubblewrap evaluation; see ADR-0023 (G1 drills done). Proposed backend: Bubblewrap with a systemd user scope, io_uring blocked, reviewed seccomp allow list; see ADR-0028 (owner chose this in conversation; not yet accepted).
 - Remote inference is external and not locally sandboxed; local connector/egress is separately controlled; see ADR-0024.
 - Local API draft: Unix domain sockets + NDJSON; separate session-scoped broker endpoint for managed adapters/tools.
 - Permission selectors are typed objects; deny-wins restrictive intersection; approval is separate from permission.

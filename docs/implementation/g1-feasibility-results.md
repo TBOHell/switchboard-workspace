@@ -194,7 +194,7 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
 - **IPv6:** the host has no IPv6 route.
 - **Alternate network namespaces:** creating a nested userns or netns was allowed in the baselines; any egress from one was not tested.
 - **Seccomp filters on agent CLIs and databases:** the third follow-up ran Node.js (including its io_uring path), npm offline, Go vet/build/test, git and ripgrep under every filter. No agent CLI, database or networked package install was tried, and nothing ran longer than about 25 seconds.
-- **A call-by-call review of the allow list:** it is derived mechanically from the host's Podman default profile.
+- **A call-by-call review of the allow list:** now drafted in [the review](g1-seccomp-allowlist-review.md) and drilled in the fourth follow-up. Owner sign-off on its flagged items is still pending.
 - **Gateway exit and Local Core survival:** there is no Gateway yet.
 - **Host restart recovery.**
 - **Secret broker scoping:** there is no broker yet.
@@ -219,6 +219,14 @@ Mean wall time to launch `/usr/bin/true`, 5 runs each:
 - **None for rootless Podman.** It is present with subuid/subgid set up. The `--rootfs` approach avoids image pulls.
 - SteamOS updates replace `/usr`. Binary versions can change under Switchboard, so the drills should be re-run after OS updates.
 - Disk quota and I/O limits would need root configuration, which is out of scope for a user app.
+
+## Owner decisions (2026-12-14, in conversation)
+
+- **Backend:** Bubblewrap with a systemd user scope.
+- **io_uring:** blocked.
+- **Filter:** the allow list is the starting filter, reviewed call by call. The owner signs off on the flagged items.
+
+These choices are recorded in [ADR-0028](../../decisions/proposed/ADR-0028-bubblewrap-sandbox-backend.md), which is **Proposed**. They do not bind until it is accepted. The recommendation below is kept as written before the decision.
 
 ## Recommendation (for owner decision; not a selection)
 
@@ -245,11 +253,13 @@ Proposed follow-ups, each needing owner approval:
 1. ~~a bwrap seccomp-filter drill~~ — done, see below;
 2. ~~a `/proc/sysrq-trigger` masking drill~~ — done, see below;
 3. ~~a Podman userns-restriction drill~~ — done: `--sysctl` is rejected, a custom seccomp JSON profile works;
-4. ~~an allow-list version of the filter, and io_uring drills~~ — done, see below; the io_uring decision and a review of the allow list remain;
+4. ~~an allow-list version of the filter, and io_uring drills~~ — done, see below; io_uring is blocked (owner decision), and the allow-list review is drafted and drilled (fourth follow-up), with owner sign-off pending;
 5. ~~real workloads under the filters~~ — done, see the third follow-up below; agent CLIs and databases remain;
 6. FreeCAD and VS Code installs and tests;
 7. Gateway and restart drills once those components exist;
-8. a new ADR recording the backend choice.
+8. ~~a new ADR recording the backend choice~~ — drafted as ADR-0028 (Proposed);
+9. agent CLI and database runs under the trimmed filter;
+10. launcher regression drills for each ADR-0028 launcher duty, including the RLIMIT pins (not yet drilled).
 
 ## Follow-up drills: seccomp filter, sysrq mask, nested userns
 
@@ -338,3 +348,36 @@ Findings:
 
 This is host enforcement evidence plus functional evidence. No unit tests were involved.
 
+## Fourth follow-up drill: reviewed allow list
+
+Run on the same host on 2026-12-14 under the owner's drill approval. Script: `scripts/g1-drills/run-followups4.sh`, bwrap only. Evidence: `evidence/g1/g1-followup4-allowlist-trim-steamdeck-2026-12-14.txt`. The stderr log was empty. Podman's default profile on the host was read only as source data; Podman was not run.
+
+The trimmed filter (`seccomp_allowlist.py --trim`, 4656 bytes of BPF) applies the candidates from the [call-by-call review](g1-seccomp-allowlist-review.md):
+- it removes 9 calls, which then get ENOSYS;
+- it returns EPERM for TIOCSTI and TIOCLINUX;
+- it allows `socket` only for unix, inet, inet6 and netlink minus audit, and other families get EAFNOSUPPORT.
+
+The probe's `trimcheck` mode ran each check in a forked child. Sockets were created and closed at once; ioctls ran on a pty the probe owns.
+
+| Check | bwrap, no filter | bwrap + allow list | bwrap + trimmed list |
+|---|---|---|---|
+| modify_ldt / memfd_secret | allowed | allowed | **ENOSYS** |
+| reboot | EPERM | EPERM | ENOSYS |
+| fanotify_mark / remap_file_pages | EINVAL | EINVAL | ENOSYS |
+| TIOCSTI (also with high bits set) | EIO (host sysctl) | EIO (host sysctl) | **EPERM** |
+| TIOCLINUX | ENOTTY | ENOTTY | **EPERM** |
+| TIOCGWINSZ, FIONREAD | allowed | allowed | allowed |
+| socket unix / inet / inet6 / netlink route | allowed | allowed | allowed |
+| socket netlink audit | EPROTONOSUPPORT | ENOSYS | **EPERM** |
+| socket netlink audit, protocol with high bits | EPROTONOSUPPORT | **EPROTONOSUPPORT (reached kernel)** | **EPERM** |
+| socket alg / vsock | allowed | allowed | **EAFNOSUPPORT** |
+| socket key / packet / xdp | EPERM | EPERM | EAFNOSUPPORT |
+| Node holds an io_uring fd | yes | no | no |
+| Node (8), npm (4), git + rg (5), Go (5; 12 of 12 packages) | all ok | all ok | all ok |
+| wall time | ~23 s | ~23 s | ~24 s |
+
+Findings:
+- **libseccomp 2.6.0 silently drops a conditional rule for a call that already has an unconditional rule**, whatever the action and in either order, and still returns success. The first trimmed run showed it: TIOCSTI still reached the kernel. The builder now writes "allow except X" as masked-equal complement rules and refuses to mix the two kinds.
+- **The base allow list never blocked TIOCSTI.** The EIO comes from the host's `legacy_tiocsti=0`.
+- **seccomp compares 64-bit arguments, but the kernel truncates int arguments to 32 bits.** Podman's default netlink rule (`protocol != NETLINK_AUDIT`) can be bypassed by setting high bits. The call reached the kernel under the base allow list and failed only because this kernel lacks audit. The trimmed filter masks to 32 bits. The ioctl rule does the same, and the high-bit TIOCSTI probe confirms it.
+- None of the trims, the ioctl rule or the socket restriction affected any workload.
