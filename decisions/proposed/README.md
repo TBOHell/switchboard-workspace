@@ -9,7 +9,7 @@ Each proposal states context, proposed decision, alternatives, consequences, aff
 - [ADR-0020 — SQLite WAL and FULL durability](ADR-0020-sqlite-wal-full-durability.md)
 - [ADR-0021 — Conversation retention](ADR-0021-conversation-retention.md)
 - [ADR-0022 — Local-first backup policy](ADR-0022-backup-policy.md)
-- [ADR-0023 — Sandbox backend evaluation](ADR-0023-sandbox-backend.md)
+- [ADR-0023 — Sandbox backend evaluation](ADR-0023-sandbox-backend.md) — superseded by [ADR-0028](../accepted/ADR-0028-bubblewrap-sandbox-backend.md) (accepted 2026-12-14); kept for history
 - [ADR-0024 — Remote provider sandbox boundary](ADR-0024-remote-provider-sandbox-boundary.md)
 
 Do not move a proposal to `decisions/accepted/` without explicit owner approval.

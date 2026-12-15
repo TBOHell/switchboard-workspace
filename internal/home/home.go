@@ -87,6 +87,35 @@ func Ensure(root string) error {
 	return nil
 }
 
+// Inspect checks an existing home without creating or changing anything. It
+// rejects a missing home, a symlink, a non-directory, another owner, or a
+// home that is not private.
+func Inspect(root string) error {
+	if root == "" {
+		return errors.New("empty Switchboard home")
+	}
+	info, err := os.Lstat(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return errors.New("Switchboard home does not exist; run \"sb check\" or \"sb serve\" first")
+	}
+	if err != nil {
+		return fmt.Errorf("inspect Switchboard home: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return errors.New("Switchboard home must not be a symlink")
+	}
+	if !info.IsDir() {
+		return errors.New("Switchboard home is not a directory")
+	}
+	if err := requireCurrentOwner(info); err != nil {
+		return fmt.Errorf("unsafe Switchboard home: %w", err)
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return errors.New("existing Switchboard home is not private; restrict it to mode 0700 before use")
+	}
+	return nil
+}
+
 func requireCurrentOwner(info os.FileInfo) error {
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {

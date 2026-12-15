@@ -1,0 +1,8 @@
+# Expected outputs of scripts/seccomp/build_policy.py for agent-x86_64.json.
+# Change these only together with a reviewed policy change.
+# The JSON output does not depend on libseccomp. The BPF bytes are pinned for
+# the libseccomp version named here; other versions may encode the same rules
+# differently, so a BPF difference on another version is reported, not failed.
+json_sha256=1b2b08423d5bfbf27151c0dc4091c7040478505e63f933f5a4ba368ed7ddb3e7
+bpf_sha256=235e195c122558f26a492689c598a8eea315980860a211ad8ec98bf7bf44bd1d
+bpf_libseccomp=2.6.0

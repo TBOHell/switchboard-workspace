@@ -1,0 +1,53 @@
+
+[Capture]
+captured_utc=2026-12-15T00:57:38Z
+effective_uid=1000
+shell=5.3.15(1)-release
+
+[Operating system and kernel]
+os_pretty_name=SteamOS
+os_id=steamos
+os_version_id=3.9.8
+kernel=Linux 7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed
+architecture=x86_64
+init_process=systemd
+
+[CPU and memory]
+logical_cpu_count=8
+cpu_model=AMD Custom APU 0932
+memory_total_kib=15153352
+
+[Filesystem and storage]
+home_mount=ext4 rw,relatime
+home_available_kib=548752944
+switchboard_home_mount=not_configured_in_environment
+
+[Namespaces, cgroups and kernel controls]
+unshare_tool=installed
+user_namespace_visible=yes
+network_namespace_visible=yes
+max_user_namespaces=59068
+unprivileged_userns_clone=unavailable
+seccomp_actions=kill_process kill_thread trap errno user_notif trace log allow
+cgroup_filesystem=cgroup2fs
+cgroup_v2_controllers=cpuset cpu io memory hugetlb pids rdma misc dmem 
+enabled_lsm=capability,landlock,lockdown,yama,bpf
+
+[User session and system services]
+session_type=wayland
+desktop_environment=KDE
+user_systemd_bus=present
+systemd_run=systemd 261 (261.2-1.2-arch)
+
+[Sandbox and packaging tools]
+podman=podman version 6.0.2
+bubblewrap=bubblewrap 0.12.0
+flatpak=Flatpak 1.18.4
+snap=not-installed
+
+[Capture limits]
+read_only=yes
+network_access=none
+privilege_escalation=none
+hostnames_ip_addresses_mac_addresses_serials_and_credentials=not_collected
+note=inventory_presence_and_configuration_are_not_enforcement_evidence

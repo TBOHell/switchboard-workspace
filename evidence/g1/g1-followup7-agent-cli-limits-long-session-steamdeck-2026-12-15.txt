@@ -1,0 +1,199 @@
+# G1 seventh follow-up drill — agent CLI startup, scope limit enforcement and a 20-minute session under ADR-0028
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15; kernel 7.2.15-valve1
+# config = bwrap 0.12.0 hardened (unshare-all, die-with-parent, new-session, clearenv, cap-drop ALL, disable-userns +
+#   assert-userns-disabled, sysrq mask, seccomp 9 = trimmed allow list) inside a transient systemd user scope
+#   (MemoryMax=2G, MemorySwapMax=0, TasksMax=512, CPUQuota=200%) with prlimit pins rtprio 0:0, nice 0:0, memlock 65536:65536
+# agent CLI: the already-installed claude CLI binary bound read-only at /opt/agent/claude; HOME is an empty workspace,
+#   no credentials, loopback-only network; nothing was installed. agent_nofilter_* runs omit only --seccomp.
+#   Agent output is reduced to a class (sigsys, usage_text, auth_required, network_unavailable, empty, other) and never
+#   copied; version_ok checks only that the first line is a semantic version.
+# enforcement: *_scoped runs use the scope; *_unscoped runs drop the scope (pins, bwrap and filter kept) as negative
+#   controls. wall_scoped adds RuntimeMaxSec=5; wall_no_runtime_limit is the same scope without it.
+#   *_unit_* is the scope's LoadState/ActiveState/Result read right after the run, before reset-failed.
+#   mem_scoped exits 143 (SIGTERM), not 137: after the kernel OOM kill the scope's default OOMPolicy=stop makes systemd
+#   stop the unit. Scopes ending in oom-kill or timeout stay loaded as failed until `systemctl --user reset-failed`.
+# long session: one sandbox repeats workloads.sh (build/test workloads) and the SQLite workload until LONG_SECONDS;
+#   the host samples the scope cgroup's memory.current, pids.current and memory.events every 15 s.
+#   long_memory_current_min_mib=0 is the first sample, taken before the sandbox started work.
+# script: scripts/g1-drills/run-followups7.sh (+ longrun.sh, probe.py mem/spawn/cpu/hold)
+# privacy: raw logs stay outside the repo; unit names carry only a random tag; no paths, hostnames or addresses printed
+# stderr (84 bytes) holds only the two bash "Terminated" notices from mem_scoped and wall_scoped
+## tool versions
+bwrap=0.12.0 systemd=261 python=3.14.6 agent_cli=2.1.347
+
+## filter build
+trim_allowlist_allowed_plain=283
+trim_allowlist_allowed_conditional=0
+trim_allowlist_tightened_eperm=24
+trim_allowlist_names_unknown_to_libseccomp=61
+trim_allowlist_io_uring_allowed=False
+trim_allowlist_trim=True
+trim_allowlist_trimmed=9
+trim_allowlist_ioctl_allow_rules=34
+trim_allowlist_bpf_bytes=4656
+
+## agent CLI startup (no credentials, loopback-only network)
+agent_nofilter_version_exit_status=0
+agent_nofilter_version_wall_seconds=0
+agent_nofilter_version_output_bytes=22
+agent_nofilter_version_output_class=other
+agent_nofilter_version_version_ok=yes
+agent_version_exit_status=0
+agent_version_wall_seconds=0
+agent_version_output_bytes=22
+agent_version_output_class=other
+agent_version_version_ok=yes
+agent_help_exit_status=0
+agent_help_wall_seconds=0
+agent_help_output_bytes=22772
+agent_help_output_class=usage_text
+agent_nofilter_print_exit_status=1
+agent_nofilter_print_wall_seconds=0
+agent_nofilter_print_output_bytes=35
+agent_nofilter_print_output_class=auth_required
+agent_print_exit_status=1
+agent_print_wall_seconds=0
+agent_print_output_bytes=35
+agent_print_output_class=auth_required
+
+## limit enforcement (scope limits: 2G memory, no swap, 512 tasks, 200% CPU)
+mem_scoped_unit_load_state=loaded
+mem_scoped_unit_active_state=deactivating
+mem_scoped_unit_result=oom-kill
+mem_scoped_mem_requested_mib=3072
+mem_scoped_last_mem_progress_mib=2032
+mem_scoped_exit_status=143
+mem_scoped_wall_seconds=1
+mem_unscoped_mem_requested_mib=2560
+mem_unscoped_mem_allocated_mib=2560
+mem_unscoped_last_mem_progress_mib=2560
+mem_unscoped_exit_status=0
+mem_unscoped_wall_seconds=1
+spawn_scoped_unit_load_state=not-found
+spawn_scoped_unit_active_state=inactive
+spawn_scoped_unit_result=success
+spawn_scoped_spawn_requested=600
+spawn_scoped_spawn_started=509
+spawn_scoped_spawn_first_failure=eagain
+spawn_scoped_exit_status=0
+spawn_scoped_wall_seconds=1
+spawn_unscoped_spawn_requested=600
+spawn_unscoped_spawn_started=600
+spawn_unscoped_spawn_first_failure=none
+spawn_unscoped_exit_status=0
+spawn_unscoped_wall_seconds=0
+cpu_scoped_unit_load_state=not-found
+cpu_scoped_unit_active_state=inactive
+cpu_scoped_unit_result=success
+cpu_scoped_cpu_wall_seconds=10.02
+cpu_scoped_cpu_child_cpu_seconds=20.12
+cpu_scoped_cpu_ratio_cores=2.01
+cpu_scoped_exit_status=0
+cpu_scoped_wall_seconds=11
+cpu_scoped_workers=4
+cpu_unscoped_cpu_wall_seconds=10.02
+cpu_unscoped_cpu_child_cpu_seconds=39.90
+cpu_unscoped_cpu_ratio_cores=3.98
+cpu_unscoped_exit_status=0
+cpu_unscoped_wall_seconds=10
+cpu_unscoped_workers=4
+wall_scoped_unit_load_state=loaded
+wall_scoped_unit_active_state=failed
+wall_scoped_unit_result=timeout
+wall_scoped_exit_status=143
+wall_scoped_wall_seconds=5
+wall_no_runtime_limit_unit_load_state=not-found
+wall_no_runtime_limit_unit_active_state=inactive
+wall_no_runtime_limit_unit_result=success
+wall_no_runtime_limit_hold_done=True
+wall_no_runtime_limit_exit_status=0
+wall_no_runtime_limit_wall_seconds=8
+units_left_after_enforcement=2
+units_left_after_reset_failed=0
+
+## long-running session (1200s, one sandbox)
+iter_1=ok:24,fail:0,seccomp:2,t:52
+iter_2=ok:24,fail:0,seccomp:2,t:68
+iter_3=ok:24,fail:0,seccomp:2,t:85
+iter_4=ok:24,fail:0,seccomp:2,t:101
+iter_5=ok:24,fail:0,seccomp:2,t:118
+iter_6=ok:24,fail:0,seccomp:2,t:134
+iter_7=ok:24,fail:0,seccomp:2,t:150
+iter_8=ok:24,fail:0,seccomp:2,t:167
+iter_9=ok:24,fail:0,seccomp:2,t:183
+iter_10=ok:24,fail:0,seccomp:2,t:199
+iter_11=ok:24,fail:0,seccomp:2,t:216
+iter_12=ok:24,fail:0,seccomp:2,t:232
+iter_13=ok:24,fail:0,seccomp:2,t:248
+iter_14=ok:24,fail:0,seccomp:2,t:265
+iter_15=ok:24,fail:0,seccomp:2,t:281
+iter_16=ok:24,fail:0,seccomp:2,t:297
+iter_17=ok:24,fail:0,seccomp:2,t:314
+iter_18=ok:24,fail:0,seccomp:2,t:330
+iter_19=ok:24,fail:0,seccomp:2,t:346
+iter_20=ok:24,fail:0,seccomp:2,t:363
+iter_21=ok:24,fail:0,seccomp:2,t:379
+iter_22=ok:24,fail:0,seccomp:2,t:395
+iter_23=ok:24,fail:0,seccomp:2,t:412
+iter_24=ok:24,fail:0,seccomp:2,t:428
+iter_25=ok:24,fail:0,seccomp:2,t:444
+iter_26=ok:24,fail:0,seccomp:2,t:461
+iter_27=ok:24,fail:0,seccomp:2,t:477
+iter_28=ok:24,fail:0,seccomp:2,t:493
+iter_29=ok:24,fail:0,seccomp:2,t:509
+iter_30=ok:24,fail:0,seccomp:2,t:526
+iter_31=ok:24,fail:0,seccomp:2,t:542
+iter_32=ok:24,fail:0,seccomp:2,t:559
+iter_33=ok:24,fail:0,seccomp:2,t:575
+iter_34=ok:24,fail:0,seccomp:2,t:591
+iter_35=ok:24,fail:0,seccomp:2,t:607
+iter_36=ok:24,fail:0,seccomp:2,t:624
+iter_37=ok:24,fail:0,seccomp:2,t:640
+iter_38=ok:24,fail:0,seccomp:2,t:657
+iter_39=ok:24,fail:0,seccomp:2,t:673
+iter_40=ok:24,fail:0,seccomp:2,t:689
+iter_41=ok:24,fail:0,seccomp:2,t:705
+iter_42=ok:24,fail:0,seccomp:2,t:722
+iter_43=ok:24,fail:0,seccomp:2,t:738
+iter_44=ok:24,fail:0,seccomp:2,t:754
+iter_45=ok:24,fail:0,seccomp:2,t:771
+iter_46=ok:24,fail:0,seccomp:2,t:787
+iter_47=ok:24,fail:0,seccomp:2,t:803
+iter_48=ok:24,fail:0,seccomp:2,t:820
+iter_49=ok:24,fail:0,seccomp:2,t:836
+iter_50=ok:24,fail:0,seccomp:2,t:853
+iter_51=ok:24,fail:0,seccomp:2,t:869
+iter_52=ok:24,fail:0,seccomp:2,t:885
+iter_53=ok:24,fail:0,seccomp:2,t:901
+iter_54=ok:24,fail:0,seccomp:2,t:918
+iter_55=ok:24,fail:0,seccomp:2,t:934
+iter_56=ok:24,fail:0,seccomp:2,t:950
+iter_57=ok:24,fail:0,seccomp:2,t:967
+iter_58=ok:24,fail:0,seccomp:2,t:983
+iter_59=ok:24,fail:0,seccomp:2,t:999
+iter_60=ok:24,fail:0,seccomp:2,t:1016
+iter_61=ok:24,fail:0,seccomp:2,t:1032
+iter_62=ok:24,fail:0,seccomp:2,t:1048
+iter_63=ok:24,fail:0,seccomp:2,t:1065
+iter_64=ok:24,fail:0,seccomp:2,t:1081
+iter_65=ok:24,fail:0,seccomp:2,t:1097
+iter_66=ok:24,fail:0,seccomp:2,t:1114
+iter_67=ok:24,fail:0,seccomp:2,t:1130
+iter_68=ok:24,fail:0,seccomp:2,t:1146
+iter_69=ok:24,fail:0,seccomp:2,t:1162
+iter_70=ok:24,fail:0,seccomp:2,t:1179
+iter_71=ok:24,fail:0,seccomp:2,t:1195
+iter_72=ok:24,fail:0,seccomp:2,t:1211
+long_iterations=72
+long_checks_ok=1728
+long_checks_fail=0
+long_failed_checks=
+long_exit_status=0 long_wall_seconds=1217
+long_samples=81
+long_memory_current_min_mib=0 long_memory_current_max_mib=567 long_memory_current_last_mib=140
+long_pids_first=3 long_pids_max=79 long_pids_last=16
+long_memory_events_last=low,0,high,0,max,0,oom,0,oom_kill,0,oom_group_kill,0,sock_throttled,0
+long_scope_left_after_exit=0
+long_processes_left_after_exit=0
+
+stderr_bytes=84

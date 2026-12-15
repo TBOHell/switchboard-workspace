@@ -198,3 +198,92 @@ func TestCreateRestoreMultipleNestedRecords(t *testing.T) {
 		}
 	}
 }
+
+// writeBundleWithTrailer writes a valid one-file bundle, then appends trailer
+// to the compressed stream after the tar end-of-archive marker.
+func writeBundleWithTrailer(t *testing.T, bundle string, trailer []byte) {
+	t.Helper()
+	payload := []byte("expected payload")
+	sum := sha256.Sum256(payload)
+	manifest := Manifest{Version: formatVersion, CreatedAt: time.Now().UTC(), Files: []Entry{{Path: "data/item.txt", Size: int64(len(payload)), SHA256: hex.EncodeToString(sum[:])}}}
+	manifestBytes, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gz := gzip.NewWriter(f)
+	tarw := tar.NewWriter(gz)
+	for _, e := range []struct {
+		name string
+		data []byte
+	}{{manifestName, manifestBytes}, {"data/item.txt", payload}} {
+		if err := tarw.WriteHeader(&tar.Header{Name: e.name, Mode: 0o600, Size: int64(len(e.data)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tarw.Write(e.data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tarw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gz.Write(trailer); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRestoreBoundsDataAfterArchive(t *testing.T) {
+	cases := []struct {
+		name    string
+		trailer []byte
+		wantErr bool
+	}{
+		{"no trailer", nil, false},
+		{"record padding", make([]byte, 10240-1024), false},
+		{"padding at limit", make([]byte, maxTrailingBytes), false},
+		{"oversized zero payload", make([]byte, 64<<20), true},
+		{"one byte over limit", make([]byte, maxTrailingBytes+1), true},
+		{"non-zero trailer", []byte("hidden"), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			bundle := filepath.Join(root, "bundle.tar.gz")
+			writeBundleWithTrailer(t, bundle, tc.trailer)
+			parent := filepath.Join(root, "restore")
+			if err := os.Mkdir(parent, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			destination := filepath.Join(parent, "recovery")
+			_, err := Restore(bundle, destination)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("expected restore to reject data after the archive")
+				}
+				left, readErr := os.ReadDir(parent)
+				if readErr != nil {
+					t.Fatal(readErr)
+				}
+				if len(left) != 0 {
+					t.Fatalf("failed restore left %d entries behind, first %q", len(left), left[0].Name())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("restore: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(destination, "data", "item.txt")); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

@@ -1,0 +1,335 @@
+{
+  "policy": "switchboard agent sandbox seccomp filter",
+  "format": 1,
+  "arch": "x86_64",
+  "status": "Approved by the owner on 2026-12-14 (ADR-0028 and docs/implementation/g1-seccomp-allowlist-review.md). Changes need a review entry and owner approval.",
+  "credit": "The allow list was first derived from the default seccomp profile in the containers-common package (Podman), which is licensed under Apache-2.0, then reviewed and changed call by call. This file is now the source; Podman's profile is used only as a reference for comparison.",
+  "compiler": "scripts/seccomp/build_policy.py",
+  "default": {
+    "errno": "ENOSYS",
+    "reason": "Calls not listed here, including future kernel calls, look missing to libc and runtimes, which then fall back cleanly."
+  },
+  "allow": {
+    "File I/O and metadata": ["read", "write", "pread64", "pwrite64", "readv", "writev", "preadv", "preadv2", "pwritev", "pwritev2", "open", "openat", "openat2", "creat", "close", "close_range", "lseek", "stat", "fstat", "lstat", "newfstatat", "statx", "statfs", "fstatfs", "access", "faccessat", "faccessat2", "truncate", "ftruncate", "fallocate", "fadvise64", "readahead", "sendfile", "copy_file_range", "splice", "tee", "sync_file_range", "fsync", "fdatasync", "flock", "fcntl", "dup", "dup2", "dup3", "getdents", "getdents64", "getcwd", "chdir", "fchdir", "umask"],
+    "Paths and links": ["mkdir", "mkdirat", "rmdir", "rename", "renameat", "renameat2", "link", "linkat", "symlink", "symlinkat", "unlink", "unlinkat", "readlink", "readlinkat"],
+    "Ownership, modes, times": ["chmod", "fchmod", "fchmodat", "fchmodat2", "chown", "fchown", "fchownat", "lchown", "utime", "utimes", "utimensat", "futimesat"],
+    "Extended attributes": ["getxattr", "lgetxattr", "fgetxattr", "setxattr", "lsetxattr", "fsetxattr", "listxattr", "llistxattr", "flistxattr", "removexattr", "lremovexattr", "fremovexattr"],
+    "Device nodes and FIFOs": ["mknod", "mknodat"],
+    "Memory": ["mmap", "munmap", "mprotect", "mremap", "madvise", "msync", "mincore", "brk", "mbind", "get_mempolicy", "set_mempolicy", "membarrier", "pkey_alloc", "pkey_free", "pkey_mprotect"],
+    "Locked memory": ["mlock", "mlock2", "mlockall", "munlock", "munlockall"],
+    "Anonymous files and exec": ["memfd_create", "execve", "execveat"],
+    "Processes and threads": ["fork", "vfork", "exit", "exit_group", "wait4", "waitid", "getpid", "getppid", "gettid", "set_tid_address", "set_robust_list", "get_robust_list", "rseq", "arch_prctl", "prctl", "prlimit64", "getrlimit", "setrlimit", "getrusage", "times"],
+    "Futex and sync": ["futex", "futex_waitv", "futex_wake", "futex_wait", "futex_requeue"],
+    "Signals": ["rt_sigaction", "rt_sigprocmask", "rt_sigreturn", "rt_sigpending", "rt_sigsuspend", "rt_sigtimedwait", "rt_sigqueueinfo", "rt_tgsigqueueinfo", "sigaltstack", "pause", "kill", "tkill", "tgkill", "signalfd", "signalfd4", "restart_syscall"],
+    "pidfd": ["pidfd_open", "pidfd_send_signal", "process_mrelease"],
+    "Identity": ["getuid", "geteuid", "getgid", "getegid", "getresuid", "getresgid", "getgroups", "setuid", "setgid", "setreuid", "setregid", "setresuid", "setresgid", "setfsuid", "setfsgid", "setgroups", "capget", "capset"],
+    "Sessions": ["getpgid", "setpgid", "getpgrp", "getsid", "setsid"],
+    "Scheduling": ["sched_yield", "sched_getaffinity", "sched_setaffinity", "sched_getparam", "sched_setparam", "sched_getscheduler", "sched_setscheduler", "sched_getattr", "sched_setattr", "sched_get_priority_max", "sched_get_priority_min", "sched_rr_get_interval", "getpriority", "setpriority", "ioprio_get", "ioprio_set", "getcpu"],
+    "Time and timers": ["clock_gettime", "clock_getres", "clock_nanosleep", "nanosleep", "gettimeofday", "time", "alarm", "getitimer", "setitimer", "timer_create", "timer_settime", "timer_gettime", "timer_getoverrun", "timer_delete", "timerfd_create", "timerfd_settime", "timerfd_gettime"],
+    "Clock adjust": ["adjtimex", "clock_adjtime"],
+    "Polling and events": ["poll", "ppoll", "select", "pselect6", "epoll_create", "epoll_create1", "epoll_ctl", "epoll_wait", "epoll_pwait", "epoll_pwait2", "eventfd", "eventfd2", "inotify_init", "inotify_init1", "inotify_add_watch", "inotify_rm_watch", "pipe", "pipe2"],
+    "Legacy AIO": ["io_setup", "io_submit", "io_getevents", "io_cancel", "io_destroy"],
+    "Sockets (other than `socket`)": ["socketpair", "bind", "connect", "listen", "accept", "accept4", "shutdown", "getsockname", "getpeername", "getsockopt", "setsockopt", "sendto", "recvfrom", "sendmsg", "recvmsg", "sendmmsg", "recvmmsg"],
+    "SysV IPC and POSIX mq": ["shmget", "shmat", "shmdt", "shmctl", "semget", "semop", "semtimedop", "semctl", "msgget", "msgsnd", "msgrcv", "msgctl", "mq_open", "mq_unlink", "mq_timedsend", "mq_timedreceive", "mq_notify", "mq_getsetattr"],
+    "Self-sandboxing": ["seccomp", "landlock_create_ruleset", "landlock_add_rule", "landlock_restrict_self"],
+    "Sync": ["sync", "syncfs"],
+    "System info": ["uname", "sysinfo", "getrandom"]
+  },
+  "refuse": [
+    {
+      "name": "add_key",
+      "errno": "EPERM",
+      "reason": "Kernel keyrings are not namespaced, and the calls have a history of kernel bugs."
+    },
+    {
+      "name": "fanotify_init",
+      "errno": "EPERM",
+      "reason": "Filesystem-wide monitoring; not needed by agent tooling."
+    },
+    {
+      "name": "fsconfig",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "fsmount",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "fsopen",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "fspick",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "keyctl",
+      "errno": "EPERM",
+      "reason": "Kernel keyrings are not namespaced, and the calls have a history of kernel bugs."
+    },
+    {
+      "name": "mount",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "mount_setattr",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "move_mount",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "name_to_handle_at",
+      "errno": "EPERM",
+      "reason": "File handles bypass path-based reach when paired with open_by_handle_at."
+    },
+    {
+      "name": "open_tree",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "personality",
+      "errno": "EPERM",
+      "reason": "Can turn off address-space randomisation for exec'd programs."
+    },
+    {
+      "name": "pidfd_getfd",
+      "errno": "EPERM",
+      "reason": "Steals a file descriptor from another process."
+    },
+    {
+      "name": "pivot_root",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "process_vm_readv",
+      "errno": "EPERM",
+      "reason": "Reads or writes another process's memory."
+    },
+    {
+      "name": "process_vm_writev",
+      "errno": "EPERM",
+      "reason": "Reads or writes another process's memory."
+    },
+    {
+      "name": "ptrace",
+      "errno": "EPERM",
+      "reason": "Reads or writes another process's memory."
+    },
+    {
+      "name": "request_key",
+      "errno": "EPERM",
+      "reason": "Kernel keyrings are not namespaced, and the calls have a history of kernel bugs."
+    },
+    {
+      "name": "setns",
+      "errno": "EPERM",
+      "reason": "Creates or joins namespaces. bwrap fixes the sandbox's namespaces; the agent must not reshape them."
+    },
+    {
+      "name": "syslog",
+      "errno": "EPERM",
+      "reason": "Reads the kernel log, which can leak kernel addresses."
+    },
+    {
+      "name": "umount2",
+      "errno": "EPERM",
+      "reason": "Changes the mount view that bwrap built, which is what limits file reach."
+    },
+    {
+      "name": "unshare",
+      "errno": "EPERM",
+      "reason": "Creates or joins namespaces. bwrap fixes the sandbox's namespaces; the agent must not reshape them."
+    },
+    {
+      "name": "userfaultfd",
+      "errno": "EPERM",
+      "reason": "Widely used to widen race windows in kernel exploits; agent tooling does not need it."
+    }
+  ],
+  "argument_rules": [
+    {
+      "syscall": "clone",
+      "arg": 0,
+      "reason": "Creating a user namespace is refused; bwrap --disable-userns also blocks it. clone flags are unsigned long, so all 64 bits are compared.",
+      "cases": [
+        {
+          "kind": "flags_clear",
+          "flags": "0x10000000",
+          "label": "CLONE_NEWUSER",
+          "otherwise_errno": "EPERM"
+        }
+      ]
+    },
+    {
+      "syscall": "ioctl",
+      "arg": 1,
+      "reason": "Terminal input injection and console paste are refused regardless of the host's dev.tty.legacy_tiocsti sysctl. cmd is an int, so only the low 32 bits are compared.",
+      "cases": [
+        {
+          "kind": "allow_except",
+          "width": 32,
+          "except": [
+            {
+              "value": "0x5412",
+              "label": "TIOCSTI",
+              "errno": "EPERM"
+            },
+            {
+              "value": "0x541c",
+              "label": "TIOCLINUX",
+              "errno": "EPERM"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "syscall": "socket",
+      "arg": 0,
+      "reason": "Only local, IP and netlink sockets. AF_ALG, AF_VSOCK, AF_PACKET and the rest get EAFNOSUPPORT. Egress is the Gateway's job, not seccomp's.",
+      "cases": [
+        {
+          "kind": "allow_equal",
+          "values": [
+            {
+              "value": 1,
+              "label": "AF_UNIX"
+            },
+            {
+              "value": 2,
+              "label": "AF_INET"
+            },
+            {
+              "value": 10,
+              "label": "AF_INET6"
+            }
+          ]
+        },
+        {
+          "kind": "allow_except",
+          "when_equal": {
+            "value": 16,
+            "label": "AF_NETLINK"
+          },
+          "arg": 2,
+          "width": 32,
+          "except": [
+            {
+              "value": 9,
+              "label": "NETLINK_AUDIT",
+              "errno": "EPERM"
+            }
+          ]
+        },
+        {
+          "kind": "refuse_other_values",
+          "below": 46,
+          "label": "AF_MAX",
+          "errno": "EAFNOSUPPORT",
+          "note": "Each other family below AF_MAX gets its own rule, then one rule refuses every value at or above AF_MAX, including values with high bits set."
+        }
+      ]
+    }
+  ],
+  "never_allow": [
+    {
+      "name": "clone3",
+      "reason": "Flags are passed in memory, so seccomp cannot check CLONE_NEWUSER. libc falls back to clone, which is checked."
+    },
+    {
+      "name": "io_uring_setup",
+      "reason": "Owner decision 2026-12-14: io_uring is blocked. Its operations are not visible to seccomp."
+    },
+    {
+      "name": "io_uring_enter",
+      "reason": "Owner decision 2026-12-14: io_uring is blocked."
+    },
+    {
+      "name": "io_uring_register",
+      "reason": "Owner decision 2026-12-14: io_uring is blocked."
+    },
+    {
+      "name": "reboot",
+      "reason": "Trim approved 2026-12-14: no tool needs it."
+    },
+    {
+      "name": "modify_ldt",
+      "reason": "Trim approved 2026-12-14: legacy 16-bit segments, history of kernel bugs."
+    },
+    {
+      "name": "epoll_ctl_old",
+      "reason": "Trim approved 2026-12-14: never implemented on x86_64."
+    },
+    {
+      "name": "epoll_wait_old",
+      "reason": "Trim approved 2026-12-14: never implemented on x86_64."
+    },
+    {
+      "name": "fanotify_mark",
+      "reason": "Trim approved 2026-12-14: useless once fanotify_init is refused."
+    },
+    {
+      "name": "set_thread_area",
+      "reason": "Trim approved 2026-12-14: 32-bit TLS only."
+    },
+    {
+      "name": "get_thread_area",
+      "reason": "Trim approved 2026-12-14: 32-bit TLS only."
+    },
+    {
+      "name": "remap_file_pages",
+      "reason": "Trim approved 2026-12-14: deprecated and emulated."
+    },
+    {
+      "name": "memfd_secret",
+      "reason": "Trim approved 2026-12-14: memory the host cannot inspect."
+    },
+    {
+      "name": "statmount",
+      "reason": "Exposes the mount table, which bwrap shapes but does not hide."
+    },
+    {
+      "name": "listmount",
+      "reason": "Exposes the mount table, which bwrap shapes but does not hide."
+    },
+    {
+      "name": "bpf",
+      "reason": "Kernel attack surface."
+    },
+    {
+      "name": "perf_event_open",
+      "reason": "Kernel attack surface."
+    },
+    {
+      "name": "open_by_handle_at",
+      "reason": "Opens files by handle, bypassing path-based reach."
+    },
+    {
+      "name": "init_module",
+      "reason": "Host administration."
+    },
+    {
+      "name": "finit_module",
+      "reason": "Host administration."
+    },
+    {
+      "name": "kexec_load",
+      "reason": "Host administration."
+    },
+    {
+      "name": "kexec_file_load",
+      "reason": "Host administration."
+    }
+  ]
+}

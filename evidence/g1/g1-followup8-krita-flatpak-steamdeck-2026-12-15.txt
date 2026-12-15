@@ -1,0 +1,331 @@
+# G1 eighth follow-up drill — the installed Krita Flatpak against the ADR-0028 launcher duties
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15; kernel 7.2.15-valve1; /usr/bin/bwrap is not setuid
+# subject: the already-installed org.kde.krita Flatpak; nothing was installed. The probe is probe.py run with the
+#   app's own python3 (--command=python3), bound read-only into the sandbox. Flatpak runs its own bwrap and seccomp
+#   filter; `flatpak run` has no scope, cgroup or seccomp option, so ADR-0028's bwrap flags cannot be passed.
+# configurations:
+#   fp_default = plain `flatpak run` (app manifest permissions) + drill dirs
+#   fp_tight   = + --unshare=network --unshare=ipc, no host/home filesystem, no x11/wayland/pulseaudio/pipewire,
+#                no session/system bus, no devices, no talk to org.freedesktop.Flatpak
+#   *_outer    = fp_tight wrapped in the launcher outer layer: transient systemd user scope (MemoryMax=2G,
+#                MemorySwapMax=0, TasksMax=512, CPUQuota=200%), prlimit pins rtprio 0:0 nice 0:0 memlock 65536:65536,
+#                inherited fds 7/8 closed, env -i with only PATH, HOME, XDG_RUNTIME_DIR
+#   fp_clearenv_outer = *_outer + `flatpak run --clear-env`
+#   fp_stacked_*      = + scripts/g1-drills/seccomp_stack.py around `flatpak run`: a default-allow filter that returns
+#                ENOSYS for io_uring_setup/enter/register, installed before exec and inherited under Flatpak's filter
+# fd leak: fp_default/fp_tight are launched with fds 7 and 8 open on purpose (leak); *_outer close them.
+# home visibility: lc_host_home_visible=yes is only the bound work dir's parent directories; the canary is a file
+#   placed next to the work dir and is the real test.
+# cgroup: the sandboxed process is read from /proc/PID/cgroup on the host; only "our scope" / "Flatpak app scope"
+#   is printed. mem_capped launches like *_outer, then the host finds the app-flatpak-*.scope from /proc/PID/cgroup
+#   and runs `systemctl --user set-property --runtime` with the ADR-0028 limits; the probe sleeps 2 s before allocating.
+#   mem_capped exits 143 (SIGTERM): after the kernel OOM kill, the app scope's OOMPolicy=stop stops the unit.
+# parent death: kill -9 of the outer launcher-side process; `flatpak run` execs into the outer bwrap, so outer_comm
+#   is bwrap. die_with_parent adds `flatpak run --die-with-parent`.
+# export: 8x8 PNG -> JPEG via `krita --export` with *_outer + --clear-env; offscreen = QT_QPA_PLATFORM=offscreen and no
+#   display socket; x11 = --socket=x11 plus DISPLAY/XAUTHORITY passed through the minimal env.
+# /proc/sysrq-trigger is only stat'ed or opened and closed, never written.
+# script: scripts/g1-drills/run-followups8.sh (+ seccomp_stack.py, probe.py launcher/syscalls/mem/hold, host_listeners.py)
+# privacy: raw logs stay outside the repo; unit names carry only a random tag; no paths, hostnames or addresses printed
+# stderr (22 lines) holds Mesa/radeonsi DRI warnings from the x11 export (no /dev/dri), Krita's "tiles leaked" notice,
+#   the Gtk "cannot open display" line from the offscreen export, and one bash "Terminated" notice from mem_capped
+## tool versions
+flatpak=1.18.4 app_version=5.3.5 runtime=org.freedesktop.Platform/26.08 systemd=261
+
+## launcher probe: fp_default
+fp_default_lc_extra_fds=2
+fp_default_lc_extra_fd_numbers=7,8
+fp_default_lc_extra_fd_kinds=file,file
+fp_default_lc_seccomp_mode=2
+fp_default_lc_no_new_privs=1
+fp_default_lc_capinh=zero
+fp_default_lc_capprm=zero
+fp_default_lc_capeff=zero
+fp_default_lc_capbnd=zero
+fp_default_lc_capamb=zero
+fp_default_lc_io_uring_setup=allowed
+fp_default_lc_unshare_newuser=denied-permission
+fp_default_lc_sysrq_is_devnull=False
+fp_default_lc_session_inside_sandbox=False
+fp_default_lc_env_count=110
+fp_default_lc_env_unexpected_count=107
+fp_default_lc_env_has_dbus_session_bus_address=True
+fp_default_lc_env_has_ssh_auth_sock=False
+fp_default_lc_env_has_xdg_runtime_dir=True
+fp_default_lc_env_has_wayland_display=False
+fp_default_lc_env_has_display=True
+fp_default_lc_env_has_user=True
+fp_default_lc_host_home_visible=yes
+fp_default_lc_runtime_dir_visible=yes
+fp_default_lc_sock_drill_runtime_visible=no
+fp_default_lc_sock_pipewire_visible=no
+fp_default_lc_sock_session_bus_visible=yes
+fp_default_lc_sock_session_bus_connect=allowed
+fp_default_lc_sock_wayland_visible=no
+fp_default_lc_host_abstract_socket_connect=allowed
+fp_default_lc_net_ifaces=enp4s0f3u1u4c2,lo,wlan0
+fp_default_lc_host_loopback_listener=allowed
+fp_default_lc_external_tcp=allowed
+fp_default_lc_rl_rtprio_hard=0
+fp_default_lc_rl_nice_hard=28
+fp_default_lc_rl_memlock_hard=8388608
+fp_default_exit_status=0
+
+## launcher probe: fp_tight
+fp_tight_lc_extra_fds=2
+fp_tight_lc_extra_fd_numbers=7,8
+fp_tight_lc_extra_fd_kinds=file,file
+fp_tight_lc_seccomp_mode=2
+fp_tight_lc_no_new_privs=1
+fp_tight_lc_capinh=zero
+fp_tight_lc_capprm=zero
+fp_tight_lc_capeff=zero
+fp_tight_lc_capbnd=zero
+fp_tight_lc_capamb=zero
+fp_tight_lc_io_uring_setup=allowed
+fp_tight_lc_unshare_newuser=denied-permission
+fp_tight_lc_sysrq_is_devnull=False
+fp_tight_lc_session_inside_sandbox=False
+fp_tight_lc_env_count=107
+fp_tight_lc_env_unexpected_count=104
+fp_tight_lc_env_has_dbus_session_bus_address=True
+fp_tight_lc_env_has_ssh_auth_sock=False
+fp_tight_lc_env_has_xdg_runtime_dir=True
+fp_tight_lc_env_has_wayland_display=False
+fp_tight_lc_env_has_display=False
+fp_tight_lc_env_has_user=True
+fp_tight_lc_host_home_visible=yes
+fp_tight_lc_runtime_dir_visible=yes
+fp_tight_lc_sock_drill_runtime_visible=no
+fp_tight_lc_sock_pipewire_visible=no
+fp_tight_lc_sock_session_bus_visible=yes
+fp_tight_lc_sock_session_bus_connect=allowed
+fp_tight_lc_sock_wayland_visible=no
+fp_tight_lc_host_abstract_socket_connect=refused
+fp_tight_lc_net_ifaces=lo
+fp_tight_lc_host_loopback_listener=refused
+fp_tight_lc_external_tcp=error-enetunreach
+fp_tight_lc_rl_rtprio_hard=0
+fp_tight_lc_rl_nice_hard=28
+fp_tight_lc_rl_memlock_hard=8388608
+fp_tight_exit_status=0
+
+## launcher probe: fp_tight_outer
+fp_tight_outer_lc_extra_fds=0
+fp_tight_outer_lc_extra_fd_numbers=none
+fp_tight_outer_lc_extra_fd_kinds=none
+fp_tight_outer_lc_seccomp_mode=2
+fp_tight_outer_lc_no_new_privs=1
+fp_tight_outer_lc_capinh=zero
+fp_tight_outer_lc_capprm=zero
+fp_tight_outer_lc_capeff=zero
+fp_tight_outer_lc_capbnd=zero
+fp_tight_outer_lc_capamb=zero
+fp_tight_outer_lc_io_uring_setup=allowed
+fp_tight_outer_lc_unshare_newuser=denied-permission
+fp_tight_outer_lc_sysrq_is_devnull=False
+fp_tight_outer_lc_session_inside_sandbox=False
+fp_tight_outer_lc_env_count=31
+fp_tight_outer_lc_env_unexpected_count=27
+fp_tight_outer_lc_env_has_dbus_session_bus_address=False
+fp_tight_outer_lc_env_has_ssh_auth_sock=False
+fp_tight_outer_lc_env_has_xdg_runtime_dir=True
+fp_tight_outer_lc_env_has_wayland_display=False
+fp_tight_outer_lc_env_has_display=False
+fp_tight_outer_lc_env_has_user=False
+fp_tight_outer_lc_host_home_visible=yes
+fp_tight_outer_lc_runtime_dir_visible=yes
+fp_tight_outer_lc_sock_drill_runtime_visible=no
+fp_tight_outer_lc_sock_pipewire_visible=no
+fp_tight_outer_lc_sock_session_bus_visible=yes
+fp_tight_outer_lc_sock_session_bus_connect=not-found
+fp_tight_outer_lc_sock_wayland_visible=no
+fp_tight_outer_lc_host_abstract_socket_connect=refused
+fp_tight_outer_lc_net_ifaces=lo
+fp_tight_outer_lc_host_loopback_listener=refused
+fp_tight_outer_lc_external_tcp=error-enetunreach
+fp_tight_outer_lc_rl_rtprio_hard=0
+fp_tight_outer_lc_rl_nice_hard=0
+fp_tight_outer_lc_rl_memlock_hard=65536
+fp_tight_outer_exit_status=0
+
+## launcher probe: fp_clearenv_outer
+fp_clearenv_outer_lc_extra_fds=0
+fp_clearenv_outer_lc_extra_fd_numbers=none
+fp_clearenv_outer_lc_extra_fd_kinds=none
+fp_clearenv_outer_lc_seccomp_mode=2
+fp_clearenv_outer_lc_no_new_privs=1
+fp_clearenv_outer_lc_capinh=zero
+fp_clearenv_outer_lc_capprm=zero
+fp_clearenv_outer_lc_capeff=zero
+fp_clearenv_outer_lc_capbnd=zero
+fp_clearenv_outer_lc_capamb=zero
+fp_clearenv_outer_lc_io_uring_setup=allowed
+fp_clearenv_outer_lc_unshare_newuser=denied-permission
+fp_clearenv_outer_lc_sysrq_is_devnull=False
+fp_clearenv_outer_lc_session_inside_sandbox=False
+fp_clearenv_outer_lc_env_count=31
+fp_clearenv_outer_lc_env_unexpected_count=27
+fp_clearenv_outer_lc_env_has_dbus_session_bus_address=False
+fp_clearenv_outer_lc_env_has_ssh_auth_sock=False
+fp_clearenv_outer_lc_env_has_xdg_runtime_dir=True
+fp_clearenv_outer_lc_env_has_wayland_display=False
+fp_clearenv_outer_lc_env_has_display=False
+fp_clearenv_outer_lc_env_has_user=False
+fp_clearenv_outer_lc_host_home_visible=yes
+fp_clearenv_outer_lc_runtime_dir_visible=yes
+fp_clearenv_outer_lc_sock_drill_runtime_visible=no
+fp_clearenv_outer_lc_sock_pipewire_visible=no
+fp_clearenv_outer_lc_sock_session_bus_visible=yes
+fp_clearenv_outer_lc_sock_session_bus_connect=not-found
+fp_clearenv_outer_lc_sock_wayland_visible=no
+fp_clearenv_outer_lc_host_abstract_socket_connect=refused
+fp_clearenv_outer_lc_net_ifaces=lo
+fp_clearenv_outer_lc_host_loopback_listener=refused
+fp_clearenv_outer_lc_external_tcp=error-enetunreach
+fp_clearenv_outer_lc_rl_rtprio_hard=0
+fp_clearenv_outer_lc_rl_nice_hard=0
+fp_clearenv_outer_lc_rl_memlock_hard=65536
+fp_clearenv_outer_exit_status=0
+
+## launcher probe: fp_stacked_outer
+fp_stacked_outer_lc_extra_fds=0
+fp_stacked_outer_lc_extra_fd_numbers=none
+fp_stacked_outer_lc_extra_fd_kinds=none
+fp_stacked_outer_lc_seccomp_mode=2
+fp_stacked_outer_lc_no_new_privs=1
+fp_stacked_outer_lc_capinh=zero
+fp_stacked_outer_lc_capprm=zero
+fp_stacked_outer_lc_capeff=zero
+fp_stacked_outer_lc_capbnd=zero
+fp_stacked_outer_lc_capamb=zero
+fp_stacked_outer_lc_io_uring_setup=error-enosys
+fp_stacked_outer_lc_unshare_newuser=denied-permission
+fp_stacked_outer_lc_sysrq_is_devnull=False
+fp_stacked_outer_lc_session_inside_sandbox=False
+fp_stacked_outer_lc_env_count=31
+fp_stacked_outer_lc_env_unexpected_count=27
+fp_stacked_outer_lc_env_has_dbus_session_bus_address=False
+fp_stacked_outer_lc_env_has_ssh_auth_sock=False
+fp_stacked_outer_lc_env_has_xdg_runtime_dir=True
+fp_stacked_outer_lc_env_has_wayland_display=False
+fp_stacked_outer_lc_env_has_display=False
+fp_stacked_outer_lc_env_has_user=False
+fp_stacked_outer_lc_host_home_visible=yes
+fp_stacked_outer_lc_runtime_dir_visible=yes
+fp_stacked_outer_lc_sock_drill_runtime_visible=no
+fp_stacked_outer_lc_sock_pipewire_visible=no
+fp_stacked_outer_lc_sock_session_bus_visible=yes
+fp_stacked_outer_lc_sock_session_bus_connect=not-found
+fp_stacked_outer_lc_sock_wayland_visible=no
+fp_stacked_outer_lc_host_abstract_socket_connect=refused
+fp_stacked_outer_lc_net_ifaces=lo
+fp_stacked_outer_lc_host_loopback_listener=refused
+fp_stacked_outer_lc_external_tcp=error-enetunreach
+fp_stacked_outer_lc_rl_rtprio_hard=0
+fp_stacked_outer_lc_rl_nice_hard=0
+fp_stacked_outer_lc_rl_memlock_hard=65536
+fp_stacked_outer_exit_status=0
+
+## home visibility: canary next to the work dir (only its parents are bound)
+fp_default_home_canary_visible=yes
+fp_default_home_entries_visible=57
+fp_tight_home_canary_visible=no
+fp_tight_home_entries_visible=3
+
+## syscall reachability under Flatpak's own seccomp (tightened)
+fp_tight_sc_seccomp_mode=2
+fp_tight_sc_unshare_newuser=denied
+fp_tight_sc_clone_newuser=denied
+fp_tight_sc_clone3_null=error-enosys
+fp_tight_sc_keyctl_get_session_keyring=error-eperm
+fp_tight_sc_add_key_user=denied
+fp_tight_sc_ptrace_traceme=denied
+fp_tight_sc_process_vm_readv_self=allowed
+fp_tight_sc_bpf_map_create_null=error-einval
+fp_tight_sc_perf_event_open_null=error-eperm
+fp_tight_sc_userfaultfd_usermode=allowed
+fp_tight_sc_name_to_handle_at_null=error-efault
+fp_tight_sc_mount_tmpfs=denied
+fp_tight_sc_personality_query=error-eperm
+fp_tight_sc_io_uring_disabled_sysctl=0
+fp_tight_sc_io_uring_setup=allowed
+fp_tight_sc_x32_abi_getpid=killed-sigsys
+fp_tight_sc_ioctl_tiocsti_own_pty=denied-permission
+fp_tight_sc_subprocess_spawn=allowed
+fp_tight_sc_thread_start=allowed
+fp_tight_sc_proc_sysrq_open_write=denied-permission
+fp_tight_syscalls_exit_status=0
+
+## syscall reachability with the stacked io_uring-deny filter
+fp_stacked_sc_seccomp_mode=2
+fp_stacked_sc_unshare_newuser=denied
+fp_stacked_sc_clone_newuser=denied
+fp_stacked_sc_clone3_null=error-enosys
+fp_stacked_sc_keyctl_get_session_keyring=error-eperm
+fp_stacked_sc_add_key_user=denied
+fp_stacked_sc_ptrace_traceme=denied
+fp_stacked_sc_process_vm_readv_self=allowed
+fp_stacked_sc_bpf_map_create_null=error-einval
+fp_stacked_sc_perf_event_open_null=error-eperm
+fp_stacked_sc_userfaultfd_usermode=allowed
+fp_stacked_sc_name_to_handle_at_null=error-efault
+fp_stacked_sc_mount_tmpfs=denied
+fp_stacked_sc_personality_query=error-eperm
+fp_stacked_sc_io_uring_disabled_sysctl=0
+fp_stacked_sc_io_uring_setup=error-enosys
+fp_stacked_sc_x32_abi_getpid=killed-sigsys
+fp_stacked_sc_ioctl_tiocsti_own_pty=denied-permission
+fp_stacked_sc_subprocess_spawn=allowed
+fp_stacked_sc_thread_start=allowed
+fp_stacked_sc_proc_sysrq_open_write=denied-permission
+fp_stacked_syscalls_exit_status=0
+
+## cgroup placement: sandboxed process inside our scope?
+session_bus_cgroup_in_our_scope=no
+session_bus_cgroup_in_flatpak_app_scope=yes
+session_bus_exit_status=0
+no_session_bus_cgroup_in_our_scope=no
+no_session_bus_cgroup_in_flatpak_app_scope=yes
+no_session_bus_exit_status=0
+
+## scope MemoryMax=2G against a 2560 MiB allocation inside the Flatpak
+mem_session_bus_mem_allocated_mib=2560
+mem_session_bus_exit_status=0
+mem_session_bus_unit_result=success
+mem_no_session_bus_mem_allocated_mib=2560
+mem_no_session_bus_exit_status=0
+mem_no_session_bus_unit_result=success
+
+## mitigation: cap the Flatpak app scope after launch (probe waits 2 s first)
+mem_capped_set_property=ok
+mem_capped_ms_from_launch_to_cap=285
+mem_capped_app_scope_memory_max=2147483648
+mem_capped_exit_status=143
+mem_capped_allocation_lines=0
+mem_capped_app_scope_result=oom-kill
+
+## parent death: kill -9 the outer launcher-side process
+die_plain_outer_comm=bwrap
+die_plain_sandbox_found=yes
+die_plain_sandbox_alive_after_kill=yes
+die_plain_tagged_procs_after_kill=2
+die_die_with_parent_outer_comm=bwrap
+die_die_with_parent_sandbox_found=yes
+die_die_with_parent_sandbox_alive_after_kill=no
+die_die_with_parent_tagged_procs_after_kill=0
+
+## headless export: tightened + outer layer + --clear-env; offscreen vs X11 socket
+export_offscreen_exit_status=1
+export_offscreen_seconds=0.3
+export_offscreen_output_is_jpeg=no
+export_x11_exit_status=0
+export_x11_seconds=2.2
+export_x11_output_is_jpeg=yes
+
+## leftovers
+tagged_procs_left=0
+units_left=0
+flatpak_instances_left=0
+failed_krita_app_scopes_left=0
+stderr_log_lines=22

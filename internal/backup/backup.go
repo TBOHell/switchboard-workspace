@@ -23,6 +23,11 @@ const (
 	formatVersion = 1
 	maxFileBytes  = 16 << 20
 	maxTotalBytes = 64 << 20
+	// maxTrailingBytes bounds the data read after the end-of-archive marker.
+	// Tar writers may pad the archive to a record boundary (10240 bytes for
+	// GNU tar) with zero bytes; anything longer, or any non-zero byte, is
+	// rejected so a crafted bundle cannot force unbounded decompression.
+	maxTrailingBytes = 64 << 10
 )
 
 type Input struct {
@@ -278,8 +283,8 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 	if err := syncDirectories(stage); err != nil {
 		return Manifest{}, fmt.Errorf("sync restored directory tree: %w", err)
 	}
-	if _, err := io.Copy(io.Discard, gz); err != nil {
-		return Manifest{}, fmt.Errorf("verify backup compression stream: %w", err)
+	if err := verifyTrailingPadding(gz); err != nil {
+		return Manifest{}, err
 	}
 	if _, err := os.Lstat(abs); err == nil {
 		return Manifest{}, errors.New("recovery destination appeared during restore")
@@ -410,4 +415,31 @@ func openRegularNoFollow(path string) (*os.File, error) {
 		return nil, errors.New("backup bundle must be a regular file, not a symlink or special file")
 	}
 	return f, nil
+}
+
+// verifyTrailingPadding reads the rest of the decompressed stream after the
+// end-of-archive marker. It accepts at most maxTrailingBytes of zero padding
+// and reads to the end of the stream so gzip verifies its checksum and length.
+func verifyTrailingPadding(r io.Reader) error {
+	buf := make([]byte, 32<<10)
+	var n int64
+	limited := io.LimitReader(r, maxTrailingBytes+1)
+	for {
+		m, err := limited.Read(buf)
+		for _, b := range buf[:m] {
+			if b != 0 {
+				return errors.New("backup has unexpected data after the archive")
+			}
+		}
+		n += int64(m)
+		if n > maxTrailingBytes {
+			return errors.New("backup has too much data after the archive")
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("verify backup compression stream: %w", err)
+		}
+	}
 }
