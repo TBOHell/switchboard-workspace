@@ -238,11 +238,13 @@ func NewLauncher() (*Launcher, error) {
 //
 //	systemd-run --user --scope … -- prlimit … -- env -i -- bwrap ARGS
 //
-// Before starting, every inherited descriptor above 2 is marked
-// close-on-exec, so the chain receives only stdin, stdout, stderr, the
-// sealed filter on descriptor 3 and one pinned descriptor per mount from
-// descriptor 4 on (bwrap mounts them and closes them before the command
-// starts). Cancelling ctx kills the chain; bwrap's
+// The chain starts through this executable under a marker argv[0]; in that
+// child only, every descriptor above the handed-over ones is closed before
+// it execs the chain (fdcloser.go), so the chain receives only stdin,
+// stdout, stderr, the sealed filter on descriptor 3 and one pinned
+// descriptor per mount from descriptor 4 on (bwrap mounts them and closes
+// them before the command starts). The launcher's own descriptor flags are
+// not changed. Cancelling ctx kills the chain; bwrap's
 // --die-with-parent then ends the sandbox.
 //
 // The scope's Description names this process as its owner (pid and start

@@ -19,6 +19,13 @@ import (
 // (the startup checks did not pass or the work folder was refused).
 var ErrSessionsBlocked = errors.New("agent sessions are blocked; refusing to run")
 
+// ErrRunRevoked ends a running sandbox whose session or sandbox.run grant
+// no longer holds, or whose permission could not be rechecked.
+var ErrRunRevoked = errors.New("run stopped: permission no longer granted")
+
+// recheckEvery is how often a running sandbox's permission is rechecked.
+const recheckEvery = time.Second
+
 // ManagedSessionSource resolves a session from Core-owned state.
 // ManagedSessionRepository satisfies it.
 type ManagedSessionSource interface {
@@ -82,6 +89,9 @@ type Runner struct {
 	now        func() time.Time
 	runProfile func(ctx context.Context, ready *sandbox.Readiness, pl sandbox.ProfileLaunch) (sandbox.ProfileResult, error)
 	recordBase func(originals string, id staging.LaunchIdentity, limits staging.SnapshotLimits, now time.Time) (staging.LaunchBase, error)
+	// recheck returns the ticks on which a running sandbox's permission is
+	// checked again, and a stop function.
+	recheck func() (<-chan time.Time, func())
 }
 
 // NewRunner wires the run path. Every argument is required.
@@ -94,7 +104,11 @@ func NewRunner(s Sessions, principals AuthenticatedPrincipalSource, source Manag
 		return nil, errors.New("snapshot limits must be positive")
 	}
 	r := &Runner{sessions: s, principals: principals, source: source, targets: targets,
-		authorizer: authorizer, limits: limits, store: store, now: time.Now, recordBase: staging.RecordLaunchBase}
+		authorizer: authorizer, limits: limits, store: store, now: time.Now, recordBase: staging.RecordLaunchBase,
+		recheck: func() (<-chan time.Time, func()) {
+			t := time.NewTicker(recheckEvery)
+			return t.C, t.Stop
+		}}
 	if s.Launcher != nil {
 		r.runProfile = s.Launcher.RunProfile
 	}
@@ -197,7 +211,11 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunRecord, error) {
 			}
 			*stored = running
 		}
-		pr, err := r.runProfile(ctx, r.sessions.Ready, pl)
+		runCtx, revoked := r.watchPermission(ctx, rec.PrincipalID, session, request)
+		pr, err := r.runProfile(runCtx, r.sessions.Ready, pl)
+		if why := revoked(); why != nil {
+			err = errors.Join(fmt.Errorf("%w: %v", ErrRunRevoked, why), err)
+		}
 		rec.EndedAt = r.now().UTC()
 		rec.Result, rec.Label = pr.Result, pr.Label
 		rec.Changes = pr.Changes
@@ -218,6 +236,64 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunRecord, error) {
 
 // finish writes a run's end state. A run whose sandbox started is ended,
 // whatever its outcome; one that never started is not_started.
+// watchPermission rechecks, on each tick until the run returns, that the
+// session still exists with the same owner and that the sandbox.run
+// request is still allowed. The first failure cancels the returned
+// context, which stops the sandbox; a standard session's changes folder is
+// kept for review. A failed recheck counts as revoked. The returned
+// function stops watching and reports why the run was stopped, if it was.
+func (r *Runner) watchPermission(ctx context.Context, owner string, session agentops.SessionLifecycle,
+	request agentops.AuthorizationRequest) (context.Context, func() error) {
+	runCtx, cancel := context.WithCancel(ctx)
+	ticks, stopTicks := r.recheck()
+	done := make(chan struct{})
+	finished := make(chan struct{})
+	var why error
+	go func() {
+		defer close(finished)
+		defer stopTicks()
+		for {
+			select {
+			case <-done:
+				return
+			case <-runCtx.Done():
+				return
+			case <-ticks:
+			}
+			if err := r.stillAllowed(ctx, owner, session, request); err != nil {
+				why = err
+				cancel()
+				return
+			}
+		}
+	}()
+	return runCtx, func() error {
+		close(done)
+		<-finished
+		cancel()
+		return why
+	}
+}
+
+func (r *Runner) stillAllowed(ctx context.Context, owner string, session agentops.SessionLifecycle,
+	request agentops.AuthorizationRequest) error {
+	ms, err := r.source.GetManagedSession(ctx, session.SessionID)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrSessionMissing, err)
+	}
+	if ms.Lifecycle.SessionID != session.SessionID || ms.Lifecycle.ProjectID != session.ProjectID || ms.OwnerID != owner {
+		return ErrNotAuthorized
+	}
+	decision, err := r.authorizer.Authorize(ctx, ms.Lifecycle, request)
+	if err != nil {
+		return err
+	}
+	if !decision.Allowed {
+		return agentops.ErrPermissionDenied
+	}
+	return nil
+}
+
 func (r *Runner) finish(s StoredRun, rec RunRecord, runErr error) error {
 	s.GrantID = rec.GrantID
 	s.LaunchBase = rec.LaunchBase

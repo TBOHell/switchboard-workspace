@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,10 +81,25 @@ func (m *memRunStore) states() []string {
 	return out
 }
 
+// grantStore can be made to fail List, to check that a failed recheck
+// stops a run.
+type grantStore struct {
+	*agentops.InMemoryPermissionGrantStore
+	err error
+}
+
+func (g *grantStore) List(ctx context.Context, sessionID, projectID string) ([]agentops.PermissionGrant, error) {
+	if g.err != nil {
+		return nil, g.err
+	}
+	return g.InMemoryPermissionGrantStore.List(ctx, sessionID, projectID)
+}
+
 type runFixture struct {
 	runner  *Runner
 	runs    *memRunStore
-	store   *agentops.InMemoryPermissionGrantStore
+	store   *grantStore
+	ticks   chan time.Time
 	target  Target
 	calls   []sandbox.ProfileLaunch
 	order   []string
@@ -109,7 +125,7 @@ func newRunFixture(t *testing.T) *runFixture {
 		SessionID: "session-1", ProjectID: "project-1", TaskID: "task-1", EntryPackID: "pack-1",
 		State: agentops.SessionRunning,
 	}}}
-	f.store = agentops.NewInMemoryPermissionGrantStore()
+	f.store = &grantStore{InMemoryPermissionGrantStore: agentops.NewInMemoryPermissionGrantStore()}
 	authorizer, err := agentops.NewPermissionAuthorizer(f.store)
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +137,9 @@ func newRunFixture(t *testing.T) *runFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Rechecks happen only when a test sends a tick.
+	f.ticks = make(chan time.Time)
+	f.runner.recheck = func() (<-chan time.Time, func()) { return f.ticks, func() {} }
 	base := f.runner.recordBase
 	f.runner.recordBase = func(o string, id staging.LaunchIdentity, l staging.SnapshotLimits, now time.Time) (staging.LaunchBase, error) {
 		f.order = append(f.order, "base")
@@ -364,5 +383,84 @@ func TestTargetsRegister(t *testing.T) {
 	}
 	if _, err := refusing.Resolve("p", "t"); !errors.Is(err, ErrUnknownTarget) {
 		t.Fatalf("a refused folder must not be stored: %v", err)
+	}
+}
+
+// Regression test 8: a run whose permission stops holding is stopped, and
+// a standard session's changes are kept for review. The first case is the
+// negative control: ticks with the grant intact leave the run alone.
+func TestRunStopsWhenPermissionRevoked(t *testing.T) {
+	cases := []struct {
+		name   string
+		change func(*testing.T, *runFixture)
+		stops  bool
+	}{
+		{"still granted", func(*testing.T, *runFixture) {}, false},
+		{"grant revoked", func(t *testing.T, f *runFixture) {
+			if err := f.store.Revoke(context.Background(), "session-1", "project-1", "grant-1"); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"session gone", func(t *testing.T, f *runFixture) { delete(f.session, "session-1") }, true},
+		{"owner changed", func(t *testing.T, f *runFixture) {
+			ms := f.session["session-1"]
+			ms.OwnerID = "someone-else"
+			f.session["session-1"] = ms
+		}, true},
+		{"session ended", func(t *testing.T, f *runFixture) {
+			ms := f.session["session-1"]
+			ms.Lifecycle.State = agentops.SessionCancelled
+			f.session["session-1"] = ms
+		}, true},
+		{"recheck fails", func(t *testing.T, f *runFixture) { f.store.err = errors.New("store unavailable") }, true},
+	}
+	for _, profile := range []sandbox.Profile{sandbox.ProfileStandard, sandbox.ProfileReadOnly} {
+		for _, tc := range cases {
+			t.Run(string(profile)+"/"+tc.name, func(t *testing.T) {
+				f := newRunFixture(t)
+				f.grant(t, "grant-1", profile)
+				inner := f.runner.runProfile
+				f.runner.runProfile = func(ctx context.Context, ready *sandbox.Readiness, pl sandbox.ProfileLaunch) (sandbox.ProfileResult, error) {
+					pr, _ := inner(ctx, ready, pl)
+					// A first tick with nothing changed must pass.
+					f.ticks <- time.Now()
+					tc.change(t, f)
+					f.ticks <- time.Now()
+					if !tc.stops {
+						// This send returns only after the previous
+						// recheck has finished and passed.
+						f.ticks <- time.Now()
+						if ctx.Err() != nil {
+							t.Error("an intact grant must not stop the run")
+						}
+						return pr, nil
+					}
+					select {
+					case <-ctx.Done():
+					case <-time.After(10 * time.Second):
+						t.Fatal("run was not stopped")
+					}
+					pr.Result.UnitResult = "killed"
+					return pr, ctx.Err()
+				}
+				rec, err := f.runner.Run(context.Background(), runReq(profile))
+				last := f.runs.puts[len(f.runs.puts)-1]
+				if !tc.stops {
+					if err != nil || last.State != RunEnded || last.Err != "" {
+						t.Fatalf("run must end normally: err=%v record=%+v", err, last)
+					}
+					return
+				}
+				if !errors.Is(err, ErrRunRevoked) {
+					t.Fatalf("want ErrRunRevoked, got %v", err)
+				}
+				if last.State != RunEnded || !strings.Contains(last.Err, ErrRunRevoked.Error()) {
+					t.Fatalf("the stop must be recorded: %+v", last)
+				}
+				if profile == sandbox.ProfileStandard && (rec.Changes == nil || last.FolderID == "") {
+					t.Fatalf("a stopped standard session's changes must be kept: %+v", last)
+				}
+			})
+		}
 	}
 }
