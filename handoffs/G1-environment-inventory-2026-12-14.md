@@ -322,7 +322,7 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 **Branch state:** `impl/g1-environment-inventory`, pushed under the standing approval. No PR has been opened, and main is untouched.
 
 **Owner decisions pending**
-1. How Flatpak apps fit ADR-0028: wrap `flatpak run` with the mitigations above (and accept the ~0.3 s cap race and X11 exposure), or keep GUI apps outside the agent sandbox labelled *Partly enforced*.
+1. ~~How Flatpak apps fit ADR-0028~~ — decided 2026-12-15: they stay outside the agent sandbox, labelled *Partly enforced* (ADR-0028 item 7).
 2. The product RLIMIT_MEMLOCK value.
 3. Whether to open a PR against `impl/m1-agent-operations`.
 

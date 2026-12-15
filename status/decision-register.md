@@ -3,7 +3,7 @@
 **Status:** Current summary. Detailed rationale is in decisions/accepted/; recommendations awaiting owner review are in decisions/proposed/. Acceptance is a product/architecture decision, not proof of implementation.
 
 ## Accepted
-- Managed sessions run under Bubblewrap in a transient systemd user scope; io_uring is blocked; the reviewed seccomp allow list is the starting filter; supersedes the ADR-0023 evaluation proposal (ADR-0028). Launcher and filter builder are not implemented yet.
+- Managed sessions run under Bubblewrap in a transient systemd user scope; io_uring is blocked; the reviewed seccomp allow list is the starting filter; supersedes the ADR-0023 evaluation proposal (ADR-0028). Launcher and filter builder are not implemented yet. Flatpak GUI apps stay outside the agent sandbox, labelled Partly enforced (owner, 2026-12-15).
 - Handoff artifact reviews are immutable and first-writer-wins per staging submission ID; exact retries are idempotent, conflicting reviews fail, and declined receipt does not block separate authorized artifact review (ADR-0027).
 - TBOHell/switchboard-workspace is the only active Switchboard repository; existing repos remain untouched.
 - One authoritative Local Core/Knowledge Store per Switchboard home; multiple interfaces use the same authority.
@@ -51,7 +51,7 @@
 - Relational table map is a design proposal, not migration-ready DDL.
 
 ## Open/evidence-dependent
-Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox launcher regression drills (done in G1 drills; Go test-suite port pending) and credentialed agent runs through the Gateway (CLI startup under the filter done); remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation (Krita Flatpak drilled in G1 follow-up 8; owner to decide whether Flatpak apps run behind a wrapped `flatpak run` with post-launch scope cap or stay outside the agent sandbox as Partly enforced); GUI toolkit; local model practicality.
+Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox launcher regression drills (done in G1 drills; Go test-suite port pending) and credentialed agent runs through the Gateway (CLI startup under the filter done); remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation (Flatpak GUI apps stay outside the agent sandbox as Partly enforced, owner 2026-12-15; other packagings untested); GUI toolkit; local model practicality.
 
 ## Status meanings
 - **Accepted:** owner-approved direction; implementation may be pending.
