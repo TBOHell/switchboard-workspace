@@ -14,9 +14,9 @@ import (
 )
 
 var (
-	ErrUnauthenticated = errors.New("authenticated principal is unavailable")
-	ErrNotAuthorized   = errors.New("principal is not authorized for this handoff operation")
-	ErrSessionMissing  = errors.New("managed session was not found")
+	ErrUnauthenticated   = errors.New("authenticated principal is unavailable")
+	ErrNotAuthorized     = errors.New("principal is not authorized for this handoff operation")
+	ErrSessionMissing    = errors.New("managed session was not found")
 	ErrSessionIDConflict = errors.New("continuation session ID is already in use")
 )
 
