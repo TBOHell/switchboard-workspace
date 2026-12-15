@@ -1,0 +1,32 @@
+# Sandbox launcher: host tests of copy-on-write overlay mounts (ADR-0028 overlay decision, launcher part)
+# host: Steam Deck (x86_64), Desktop Mode, bubblewrap 0.12.0, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=3 -v ./internal/sandbox/
+#   (whole package, unit and host tests: 873 PASS, 0 FAIL, 0 SKIP over 3 runs; afterwards 0 sb-sandbox-* units
+#    remained). Every line below held in all 3 runs.
+# Evidence class: launcher host test (the Go launcher built the bwrap command). Profiles do not use overlays yet;
+#   nothing here is a claim about RunProfile.
+# setup: temporary folders only. The original holds f ("orig") and gone. The launcher opens the original, the
+#   changes folder and the overlay work folder with O_PATH, checks each is a directory (the changes and work
+#   folders must be inside a writable root), and passes them to bwrap as /proc/self/fd/N in --overlay-src and
+#   --overlay (disk) or --tmp-overlay (memory). The probe (the test binary, mode "overlay") runs with the overlay
+#   as its working folder: reads f, overwrites f, creates g, deletes gone.
+
+## TestHostOverlayOnDisk (--overlay-src FD --overlay FD FD /w)
+probe: before=orig change=ok add=ok delete=ok after=new gone=ENOENT
+original_after: f=orig gone=present g=absent
+changes_folder: f=new g=added gone=character device 0:0 (overlay deletion marker); 3 entries, nothing else
+
+## TestHostOverlayInMemory (--overlay-src FD --tmp-overlay /w)
+probe: before=orig change=ok add=ok delete=ok after=new gone=ENOENT
+original_after: f=orig gone=present g=absent
+disk: the unused changes and work folders stayed empty (memory changes did not reach the disk)
+
+## TestHostOverlayRefusesChangesOutsideRoots (negative control)
+refused before bwrap started: true   (changes folder not inside the writable roots)
+original_after: f=orig gone=present g=absent; changes folder empty
+
+# Finding: bwrap 0.12 accepts /proc/self/fd/N for O_PATH descriptors in --overlay-src and --overlay; the
+#   hand-run drill had used ordinary read descriptors.
+# Cleanup: the overlay work folder again kept a mode-000 inner folder; the test restores permissions first.
+# Not tested here: the memory cap on --tmp-overlay through the launcher (the hand-run drill showed it), an
+#   original changing while the overlay sits on it, and the 2 GiB cap / 50 GiB floor (not built).

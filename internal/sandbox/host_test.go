@@ -150,6 +150,16 @@ func probeMain(mode string) int {
 		}
 		fmt.Printf("app_entries>0=%t write_app=%s var=%s\n", n > 0, errName(os.WriteFile("/app/sb-probe-wrote", []byte("x"), 0o644)), statName("/var"))
 		return 0
+	case "overlay":
+		// Reads, changes, adds and deletes in the working folder, which
+		// is an overlay in the overlay host tests. Fixed test data only.
+		before, _ := os.ReadFile("f")
+		change := errName(os.WriteFile("f", []byte("new"), 0o644))
+		add := errName(os.WriteFile("g", []byte("added"), 0o644))
+		del := errName(os.Remove("gone"))
+		after, _ := os.ReadFile("f")
+		fmt.Printf("before=%s change=%s add=%s delete=%s after=%s gone=%s\n", before, change, add, del, after, statName("gone"))
+		return 0
 	}
 	return 2
 }

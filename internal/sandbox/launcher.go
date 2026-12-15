@@ -477,6 +477,7 @@ func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
 	}
 	spec := in
 	spec.Mounts = append([]Mount(nil), in.Mounts...)
+	spec.Overlays = append([]Overlay(nil), in.Overlays...)
 	spec.SeccompFD = seccompFD
 	if (spec.HostHome != "" && spec.HostHome != l.host.Home) ||
 		(spec.HostRuntimeDir != "" && spec.HostRuntimeDir != l.host.RuntimeDir) {
@@ -486,6 +487,11 @@ func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
 	for _, m := range spec.Mounts {
 		if m.fd != 0 {
 			return Spec{}, nil, errors.New("mount descriptors are set only by the launcher")
+		}
+	}
+	for _, o := range spec.Overlays {
+		if o.lowerFD != 0 || o.upperFD != 0 || o.workFD != 0 {
+			return Spec{}, nil, errors.New("overlay descriptors are set only by the launcher")
 		}
 	}
 	if in.etcFiles != nil {
@@ -527,12 +533,49 @@ func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
 			return fail(fmt.Errorf("mount %d is read-write but its source is not inside a writable root", i))
 		}
 	}
+	// Overlay layers are pinned the same way, with descriptors numbered
+	// on from the mounts. The changes and work folders must be inside a
+	// writable root; the original need not be, as it is never written.
+	pinDir := func(what, p string) (string, int, error) {
+		f, real, err := pinPath(p)
+		if err != nil {
+			return "", 0, fmt.Errorf("%s: %w", what, err)
+		}
+		files = append(files, f)
+		var st syscall.Stat_t
+		if err := syscall.Fstat(int(f.Fd()), &st); err != nil {
+			return "", 0, fmt.Errorf("%s: %w", what, err)
+		}
+		if st.Mode&syscall.S_IFMT != syscall.S_IFDIR {
+			return "", 0, fmt.Errorf("%s is not a directory", what)
+		}
+		return real, seccompFD + len(files), nil
+	}
+	for i := range spec.Overlays {
+		o := &spec.Overlays[i]
+		what := fmt.Sprintf("overlay %d", i)
+		if o.Lower, o.lowerFD, err = pinDir(what+" original", o.Lower); err != nil {
+			return fail(err)
+		}
+		if !o.onDisk() {
+			continue
+		}
+		if o.Upper, o.upperFD, err = pinDir(what+" changes folder", o.Upper); err != nil {
+			return fail(err)
+		}
+		if o.Work, o.workFD, err = pinDir(what+" work folder", o.Work); err != nil {
+			return fail(err)
+		}
+		if !insideAny(o.Upper, roots) || !insideAny(o.Work, roots) {
+			return fail(fmt.Errorf("%s changes or work folder is not inside a writable root", what))
+		}
+	}
 	if spec.Network {
 		copies, err := snapshotEtc(l.etcRoot())
 		if err != nil {
 			return fail(err)
 		}
-		meta, etc, err := etcFiles(copies, seccompFD+1+len(spec.Mounts))
+		meta, etc, err := etcFiles(copies, seccompFD+1+len(files))
 		if err != nil {
 			return fail(err)
 		}

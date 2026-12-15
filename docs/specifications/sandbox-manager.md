@@ -68,9 +68,9 @@ Research sessions get a short fixed list of `/etc` files for name lookup and cer
 - The sandbox root itself is a writable in-memory tmpfs (bwrap's default), so a process can create new paths outside the mounts; they are discarded at exit and do not reach the host.
 - The launcher opens each source once (`O_PATH`), checks the opened object (its real path, and that it is the same file as the path it resolved), and hands bwrap the descriptor (`--bind-fd` / `--ro-bind-fd`). bwrap never looks the path up again, so swapping a path component for a symlink after the check does not change what is mounted. The descriptors are closed before the agent starts.
 
-### Copy-on-write work folders (decided 2026-12-15, not built yet)
+### Copy-on-write work folders (decided 2026-12-15; launcher mounts built, profiles not switched yet)
 
-The owner chose overlays over copies (ADR-0028). The table above describes what the launcher does today; the decided target is:
+The owner chose overlays over copies (ADR-0028). The table above describes what the profiles do today; the decided target is:
 
 | Profile | Work folder | Changes stored in |
 |---|---|---|
@@ -84,6 +84,7 @@ The owner chose overlays over copies (ADR-0028). The table above describes what 
 - Editing part of a large file copies the whole file into the changes folder.
 - The original must not change while an overlay sits on it; Core pauses Live monitoring for it or refuses to start the session.
 - The overlay's internal work folder is left with mode 000; cleanup must restore permissions before removing it.
+- Launcher support (built on `impl/launcher-overlays`): a spec's `Overlays` list names the original (lower), the changes folder and overlay work folder (both empty for RAM), and the mount point. Validation refuses: relative or unclean paths, an original that a mount rule refuses or that is a Flatpak app-files folder, only one of changes/work set, changes or work folders that overlap each other, any original, another overlay's folders or a mount source, a read-write mount over an original, and mount points that nest with each other or with plain mounts. The launcher opens every layer once (`O_PATH`), requires a directory, requires the changes and work folders to be inside a writable root, and passes the layers to bwrap as `/proc/self/fd/N`, so a path swap after the check changes nothing. Host evidence: `evidence/sandbox/overlay-host-tests-steamdeck-2026-12-15.txt`.
 - The Switchboard work folder is `~/Switchboard/work` (owner, 2026-12-15). It is scratch: the Asset Registry never catalogues it, and it must not overlap Switchboard's own storage (database, Managed store). The check is `internal/home.CheckWork` (see the staging review contract); it is not wired into Core yet.
 
 The high-risk copy (current behaviour, until the overlay replaces it) keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.

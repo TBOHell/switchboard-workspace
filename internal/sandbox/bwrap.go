@@ -34,6 +34,42 @@ type Mount struct {
 	fd int
 }
 
+// Overlay is a copy-on-write view of a host folder (ADR-0028). The sandbox
+// sees Lower at Dest and may change it, but every change lands in the
+// changes folder and Lower itself is never written. The changes folder is
+// the difference to review.
+//
+// With Upper and Work empty the changes are kept in memory
+// (--tmp-overlay): they count against the session's memory limit and are
+// gone when the sandbox exits. With both set the changes are kept on disk
+// in Upper; Work is the kernel's own scratch folder for that overlay and
+// must be on the same filesystem as Upper.
+type Overlay struct {
+	Lower string // absolute host path of the original, used read-only
+	Upper string // absolute host path of the changes folder; empty for memory
+	Work  string // absolute host path of the overlay work folder; empty iff Upper is
+	Dest  string // absolute path inside the sandbox
+
+	// lowerFD, upperFD and workFD, when above zero, are the descriptors
+	// the launcher passes for each layer. bwrap is then given
+	// /proc/self/fd/N paths, so the layers are the objects the launcher
+	// checked, not whatever the paths name at mount time. Only the
+	// launcher sets them.
+	lowerFD, upperFD, workFD int
+}
+
+// onDisk reports whether the overlay keeps its changes in a host folder.
+func (o Overlay) onDisk() bool { return o.Upper != "" }
+
+// layerPath is what bwrap is told for one overlay layer: the descriptor
+// path when the launcher pinned it, else the host path.
+func layerPath(path string, fd int) string {
+	if fd > 0 {
+		return "/proc/self/fd/" + strconv.Itoa(fd)
+	}
+	return path
+}
+
 // dataFile is one launcher-owned file placed read-only in the sandbox from
 // a sealed in-memory copy (--ro-bind-data). Only the launcher creates them,
 // and only from the fixed research list (see etc.go).
@@ -50,7 +86,9 @@ type Spec struct {
 	Command []string          // Command[0] must be an absolute path inside the sandbox
 	Env     map[string]string // the complete environment
 	Mounts  []Mount
-	WorkDir string // absolute path inside the sandbox
+	// Overlays are copy-on-write views of host folders; see Overlay.
+	Overlays []Overlay
+	WorkDir  string // absolute path inside the sandbox
 
 	// Network shares the host network namespace (--share-net). It is off
 	// by default. Nothing mediates the shared network: no Gateway and no
@@ -208,6 +246,14 @@ func Args(spec Spec) ([]string, error) {
 			args = append(args, flag, m.Source, m.Dest)
 		}
 	}
+	for _, o := range spec.Overlays {
+		args = append(args, "--overlay-src", layerPath(o.Lower, o.lowerFD))
+		if o.onDisk() {
+			args = append(args, "--overlay", layerPath(o.Upper, o.upperFD), layerPath(o.Work, o.workFD), o.Dest)
+		} else {
+			args = append(args, "--tmp-overlay", o.Dest)
+		}
+	}
 	args = append(args,
 		"--seccomp", strconv.Itoa(spec.SeccompFD),
 		"--chdir", spec.WorkDir,
@@ -258,69 +304,36 @@ func validate(spec Spec) error {
 	}
 	dests := map[string]bool{}
 	fds := map[int]bool{}
+	useFD := func(what string, fd int) error {
+		if fd == 0 {
+			return nil
+		}
+		if fd <= spec.SeccompFD || fds[fd] {
+			return fmt.Errorf("%s descriptor %d collides with another descriptor", what, fd)
+		}
+		fds[fd] = true
+		return nil
+	}
 	for i, m := range spec.Mounts {
+		what := fmt.Sprintf("mount %d", i)
 		if m.Access != ReadOnly && m.Access != ReadWrite {
 			return fmt.Errorf("mount %d has no access mode", i)
 		}
-		if m.fd != 0 {
-			if m.fd <= spec.SeccompFD || fds[m.fd] {
-				return fmt.Errorf("mount %d descriptor %d collides with another descriptor", i, m.fd)
-			}
-			fds[m.fd] = true
-		}
-		if err := cleanAbs(fmt.Sprintf("mount %d source", i), m.Source); err != nil {
+		if err := useFD(what, m.fd); err != nil {
 			return err
 		}
-		if err := cleanAbs(fmt.Sprintf("mount %d destination", i), m.Dest); err != nil {
+		if err := cleanAbs(what+" source", m.Source); err != nil {
 			return err
 		}
-		if m.Dest == "/" || m.Dest == "/tmp" {
-			return fmt.Errorf("mount %d replaces %s", i, m.Dest)
+		if err := checkDest(what, m.Dest, dests); err != nil {
+			return err
 		}
-		for _, r := range reservedDests {
-			if within(m.Dest, r) {
-				return fmt.Errorf("mount %d destination %s is inside reserved %s", i, m.Dest, r)
-			}
+		if err := checkSource(what, m.Source, m.Access, spec); err != nil {
+			return err
 		}
-		if dests[m.Dest] {
-			return fmt.Errorf("mount destination %s used twice", m.Dest)
-		}
-		dests[m.Dest] = true
-		if m.Source == "/" {
-			return fmt.Errorf("mount %d source is the host root", i)
-		}
-		inHome := within(m.Source, spec.HostHome)
-		appFiles := isFlatpakAppFiles(m.Source)
-		if appFiles && m.Access != ReadOnly {
-			return fmt.Errorf("mount %d source is a Flatpak application's files folder, which may only be mounted read-only", i)
-		}
-		for _, d := range deniedHostSources {
-			if appFiles && d == "/var" {
-				continue
-			}
-			if !inHome && within(m.Source, d) {
-				return fmt.Errorf("mount %d source %s is inside %s", i, m.Source, d)
-			}
-			if within(d, m.Source) {
-				return fmt.Errorf("mount %d source %s contains %s", i, m.Source, d)
-			}
-		}
-		// A mount of home, the runtime directory, or any directory that
-		// contains them would expose credentials and session sockets.
-		if within(spec.HostHome, m.Source) {
-			return fmt.Errorf("mount %d source contains the home directory", i)
-		}
-		// Hidden top-level entries of home hold keys, tokens and app
-		// configuration (.ssh, .gnupg, .config, .local and the like).
-		if inHome && m.Source != spec.HostHome {
-			first, _, _ := strings.Cut(strings.TrimPrefix(m.Source, spec.HostHome+"/"), "/")
-			if strings.HasPrefix(first, ".") {
-				return fmt.Errorf("mount %d source is inside a hidden home entry", i)
-			}
-		}
-		if within(m.Source, spec.HostRuntimeDir) || within(spec.HostRuntimeDir, m.Source) {
-			return fmt.Errorf("mount %d source overlaps the runtime directory", i)
-		}
+	}
+	if err := validateOverlays(spec, dests, useFD); err != nil {
+		return err
 	}
 	if len(spec.etcFiles) > 0 && !spec.Network {
 		return errors.New("/etc data files are only for a network launch")
@@ -339,11 +352,171 @@ func validate(spec Spec) error {
 		}
 		etcSeen[d.dest] = true
 	}
-	if !within(spec.WorkDir, "/tmp") && !mountedAt(spec.Mounts, spec.WorkDir) {
+	if !within(spec.WorkDir, "/tmp") && !mountedAt(spec, spec.WorkDir) {
 		return fmt.Errorf("work directory %s is not inside a mount or /tmp", spec.WorkDir)
 	}
 	return nil
 }
+
+// checkDest applies the destination rules shared by mounts and overlays
+// and records dest in dests.
+func checkDest(what, dest string, dests map[string]bool) error {
+	if err := cleanAbs(what+" destination", dest); err != nil {
+		return err
+	}
+	if dest == "/" || dest == "/tmp" {
+		return fmt.Errorf("%s replaces %s", what, dest)
+	}
+	for _, r := range reservedDests {
+		if within(dest, r) {
+			return fmt.Errorf("%s destination %s is inside reserved %s", what, dest, r)
+		}
+	}
+	if dests[dest] {
+		return fmt.Errorf("mount destination %s used twice", dest)
+	}
+	dests[dest] = true
+	return nil
+}
+
+// checkSource applies the host-path rules shared by mount sources and
+// overlay layers. src must already be clean and absolute.
+func checkSource(what, src string, access Access, spec Spec) error {
+	if src == "/" {
+		return fmt.Errorf("%s source is the host root", what)
+	}
+	inHome := within(src, spec.HostHome)
+	appFiles := isFlatpakAppFiles(src)
+	if appFiles && access != ReadOnly {
+		return fmt.Errorf("%s source is a Flatpak application's files folder, which may only be mounted read-only", what)
+	}
+	for _, d := range deniedHostSources {
+		if appFiles && d == "/var" {
+			continue
+		}
+		if !inHome && within(src, d) {
+			return fmt.Errorf("%s source %s is inside %s", what, src, d)
+		}
+		if within(d, src) {
+			return fmt.Errorf("%s source %s contains %s", what, src, d)
+		}
+	}
+	// A mount of home, the runtime directory, or any directory that
+	// contains them would expose credentials and session sockets.
+	if within(spec.HostHome, src) {
+		return fmt.Errorf("%s source contains the home directory", what)
+	}
+	// Hidden top-level entries of home hold keys, tokens and app
+	// configuration (.ssh, .gnupg, .config, .local and the like).
+	if inHome && src != spec.HostHome {
+		first, _, _ := strings.Cut(strings.TrimPrefix(src, spec.HostHome+"/"), "/")
+		if strings.HasPrefix(first, ".") {
+			return fmt.Errorf("%s source is inside a hidden home entry", what)
+		}
+	}
+	if within(src, spec.HostRuntimeDir) || within(spec.HostRuntimeDir, src) {
+		return fmt.Errorf("%s source overlaps the runtime directory", what)
+	}
+	return nil
+}
+
+// validateOverlays checks every overlay. Beyond the shared source and
+// destination rules:
+//   - the original (Lower) is a read-only source and may not be a Flatpak
+//     application's files folder (those are mounted plainly);
+//   - Upper and Work are set together, are writable sources, and neither
+//     overlaps the other;
+//   - no changes or work folder overlaps any original, any mount source or
+//     any other overlay's changes or work folder, so the sandbox cannot
+//     reach the bookkeeping of an overlay, or an original, by another
+//     path;
+//   - no read-write mount overlaps an original, so an original cannot be
+//     changed underneath its overlay from inside the sandbox;
+//   - an overlay destination does not nest with any other destination.
+func validateOverlays(spec Spec, dests map[string]bool, useFD func(string, int) error) error {
+	var writable []string // every Upper and Work so far
+	for i, o := range spec.Overlays {
+		what := fmt.Sprintf("overlay %d", i)
+		for _, fd := range []int{o.lowerFD, o.upperFD, o.workFD} {
+			if err := useFD(what, fd); err != nil {
+				return err
+			}
+		}
+		if err := cleanAbs(what+" original", o.Lower); err != nil {
+			return err
+		}
+		if err := checkSource(what+" original", o.Lower, ReadOnly, spec); err != nil {
+			return err
+		}
+		if isFlatpakAppFiles(o.Lower) {
+			return fmt.Errorf("%s original is a Flatpak application's files folder; mount it read-only instead", what)
+		}
+		if (o.Upper == "") != (o.Work == "") {
+			return fmt.Errorf("%s needs both a changes folder and a work folder, or neither", what)
+		}
+		if o.onDisk() {
+			if o.lowerFD > 0 && (o.upperFD == 0 || o.workFD == 0) {
+				return fmt.Errorf("%s layers are only partly pinned", what)
+			}
+			if err := cleanAbs(what+" changes folder", o.Upper); err != nil {
+				return err
+			}
+			if err := cleanAbs(what+" work folder", o.Work); err != nil {
+				return err
+			}
+			if err := checkSource(what+" changes folder", o.Upper, ReadWrite, spec); err != nil {
+				return err
+			}
+			if err := checkSource(what+" work folder", o.Work, ReadWrite, spec); err != nil {
+				return err
+			}
+			if overlaps(o.Upper, o.Work) {
+				return fmt.Errorf("%s changes folder and work folder overlap", what)
+			}
+			for _, w := range writable {
+				if overlaps(o.Upper, w) || overlaps(o.Work, w) {
+					return fmt.Errorf("%s changes or work folder overlaps another overlay's", what)
+				}
+			}
+			writable = append(writable, o.Upper, o.Work)
+		} else if o.upperFD != 0 || o.workFD != 0 {
+			return fmt.Errorf("%s keeps its changes in memory but has layer descriptors", what)
+		}
+		if err := checkDest(what, o.Dest, dests); err != nil {
+			return err
+		}
+	}
+	for i, o := range spec.Overlays {
+		what := fmt.Sprintf("overlay %d", i)
+		for _, w := range writable {
+			if overlaps(o.Lower, w) {
+				return fmt.Errorf("%s original overlaps an overlay changes or work folder", what)
+			}
+		}
+		for j, m := range spec.Mounts {
+			if m.Access == ReadWrite && overlaps(m.Source, o.Lower) {
+				return fmt.Errorf("mount %d is read-write and overlaps %s original", j, what)
+			}
+			for _, w := range writable {
+				if overlaps(m.Source, w) {
+					return fmt.Errorf("mount %d source overlaps an overlay changes or work folder", j)
+				}
+			}
+			if overlaps(m.Dest, o.Dest) {
+				return fmt.Errorf("mount %d destination and %s destination nest", j, what)
+			}
+		}
+		for j := i + 1; j < len(spec.Overlays); j++ {
+			if overlaps(o.Dest, spec.Overlays[j].Dest) {
+				return fmt.Errorf("%s and overlay %d destinations nest", what, j)
+			}
+		}
+	}
+	return nil
+}
+
+// overlaps reports whether either clean path is within the other.
+func overlaps(a, b string) bool { return within(a, b) || within(b, a) }
 
 // cleanAbs requires an absolute, already-clean path without NUL.
 func cleanAbs(what, p string) error {
@@ -367,9 +540,15 @@ func within(p, dir string) bool {
 	return p == dir || strings.HasPrefix(p, dir+"/")
 }
 
-func mountedAt(mounts []Mount, p string) bool {
-	for _, m := range mounts {
+// mountedAt reports whether p is inside a mount or overlay destination.
+func mountedAt(spec Spec, p string) bool {
+	for _, m := range spec.Mounts {
 		if within(p, m.Dest) {
+			return true
+		}
+	}
+	for _, o := range spec.Overlays {
+		if within(p, o.Dest) {
 			return true
 		}
 	}
