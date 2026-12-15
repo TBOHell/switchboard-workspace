@@ -390,7 +390,7 @@ func TestConcurrentHandoffContinuationsChooseOneNewSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pack := continuationEntryPack(t, handoff.HandoffID, acknowledged.Acknowledgement.AcknowledgedAt.Add(time.Second))
+	pack := continuationEntryPack(t, handoff.HandoffID, published.Digest, acknowledged.Acknowledgement.AcknowledgedAt.Add(time.Second))
 	service.now = func() time.Time { return pack.CreatedAt.Add(time.Second) }
 
 	sessionIDs := []string{"continuation-session-a", "continuation-session-b"}
