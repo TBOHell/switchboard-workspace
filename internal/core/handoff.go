@@ -293,7 +293,16 @@ func (core *HandoffCore) ReviewStagedArtifact(ctx context.Context, handoffID, di
 	if record.Digest != digest {
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
-	if principal.ID == record.Handoff.Actor.ID {
+	sender, err := core.sessions.GetManagedSession(ctx, record.SenderSessionID)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return agentops.HandoffLifecycleRecord{}, ctxErr
+		}
+		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
+	}
+	if sender.Lifecycle.SessionID != record.SenderSessionID ||
+		sender.OwnerID != record.Handoff.Actor.ID ||
+		principal.ID == sender.OwnerID {
 		return agentops.HandoffLifecycleRecord{}, ErrNotAuthorized
 	}
 	request := HandoffReviewAuthorization{
