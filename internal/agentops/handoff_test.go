@@ -112,7 +112,6 @@ func TestDecodeHandoffRequiresSchemaFieldsAndArrayTypes(t *testing.T) {
 	}
 }
 
-
 func TestHandoffDigestCanonicalizesEquivalentTimestampOffsets(t *testing.T) {
 	h := validHandoffFixture()
 	first, err := h.Digest()
