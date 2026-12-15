@@ -10,11 +10,28 @@ import (
 	"strings"
 )
 
+// Access is how a mount may be used inside the sandbox. The zero value is
+// AccessUnset, which Args refuses: every mount must say whether it is
+// writable, so a forgotten field can never mean read-write.
+type Access int
+
+const (
+	AccessUnset Access = iota
+	ReadOnly
+	ReadWrite
+)
+
 // Mount is one explicit bind mount into the sandbox.
 type Mount struct {
-	Source   string // absolute host path
-	Dest     string // absolute path inside the sandbox
-	ReadOnly bool
+	Source string // absolute host path
+	Dest   string // absolute path inside the sandbox
+	Access Access
+
+	// fd, when above zero, is the descriptor number the launcher passes
+	// to bwrap for this mount. bwrap then mounts the object that
+	// descriptor holds (--bind-fd), not whatever Source names at mount
+	// time. Only the launcher sets it.
+	fd int
 }
 
 // Spec is everything the caller chooses about one sandboxed command. Nothing
@@ -76,8 +93,18 @@ var systemArgs = []string{
 // because a mount there would replace part of the fixed system view.
 var reservedDests = []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/proc", "/dev"}
 
-// deniedHostSources may not be mount sources, nor anything below them.
-var deniedHostSources = []string{"/proc", "/sys", "/dev", "/run", "/var/run", "/boot"}
+// deniedHostSources may not be mount sources, nor anything below them, nor
+// any folder that contains them. /etc holds host configuration and
+// secrets, /var holds service state and /var/run, /root is root's home,
+// and the /tmp socket folders reach the X11 and ICE session servers.
+//
+// One exception: a source inside the host home is judged only by the home
+// rules, because some systems keep home under /var (for example
+// /var/home on image-based distributions).
+var deniedHostSources = []string{
+	"/proc", "/sys", "/dev", "/run", "/var", "/boot", "/etc", "/root",
+	"/tmp/.X11-unix", "/tmp/.ICE-unix",
+}
 
 // deniedEnv names reach host services or change how programs load code.
 var deniedEnv = map[string]bool{
@@ -104,10 +131,10 @@ var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // refuses; it never drops or rewrites a requested item.
 //
 // The path checks are lexical. bwrap follows symlinks in mount sources, so
-// the caller must pass sources that are already fully resolved (for example
-// with filepath.EvalSymlinks) or a link inside a workspace could reach a
-// refused path. Launcher.Run resolves every mount source, the host home and
-// the runtime directory, then runs Args again on the resolved spec.
+// a path checked here could name something else by mount time. Launcher.Run
+// therefore opens every mount source, checks the path the open descriptor
+// really has, and has bwrap mount the descriptor (--bind-fd), so what is
+// checked is what is mounted.
 func Args(spec Spec) ([]string, error) {
 	if err := validate(spec); err != nil {
 		return nil, err
@@ -128,10 +155,14 @@ func Args(spec Spec) ([]string, error) {
 	args = append(args, systemArgs...)
 	for _, m := range spec.Mounts {
 		flag := "--bind"
-		if m.ReadOnly {
+		if m.Access == ReadOnly {
 			flag = "--ro-bind"
 		}
-		args = append(args, flag, m.Source, m.Dest)
+		if m.fd > 0 {
+			args = append(args, flag+"-fd", strconv.Itoa(m.fd), m.Dest)
+		} else {
+			args = append(args, flag, m.Source, m.Dest)
+		}
 	}
 	args = append(args,
 		"--seccomp", strconv.Itoa(spec.SeccompFD),
@@ -182,7 +213,17 @@ func validate(spec Spec) error {
 		}
 	}
 	dests := map[string]bool{}
+	fds := map[int]bool{}
 	for i, m := range spec.Mounts {
+		if m.Access != ReadOnly && m.Access != ReadWrite {
+			return fmt.Errorf("mount %d has no access mode", i)
+		}
+		if m.fd != 0 {
+			if m.fd <= spec.SeccompFD || fds[m.fd] {
+				return fmt.Errorf("mount %d descriptor %d collides with another descriptor", i, m.fd)
+			}
+			fds[m.fd] = true
+		}
 		if err := cleanAbs(fmt.Sprintf("mount %d source", i), m.Source); err != nil {
 			return err
 		}
@@ -204,9 +245,13 @@ func validate(spec Spec) error {
 		if m.Source == "/" {
 			return fmt.Errorf("mount %d source is the host root", i)
 		}
+		inHome := within(m.Source, spec.HostHome)
 		for _, d := range deniedHostSources {
-			if within(m.Source, d) {
+			if !inHome && within(m.Source, d) {
 				return fmt.Errorf("mount %d source %s is inside %s", i, m.Source, d)
+			}
+			if within(d, m.Source) {
+				return fmt.Errorf("mount %d source %s contains %s", i, m.Source, d)
 			}
 		}
 		// A mount of home, the runtime directory, or any directory that
@@ -216,7 +261,7 @@ func validate(spec Spec) error {
 		}
 		// Hidden top-level entries of home hold keys, tokens and app
 		// configuration (.ssh, .gnupg, .config, .local and the like).
-		if within(m.Source, spec.HostHome) && m.Source != spec.HostHome {
+		if inHome && m.Source != spec.HostHome {
 			first, _, _ := strings.Cut(strings.TrimPrefix(m.Source, spec.HostHome+"/"), "/")
 			if strings.HasPrefix(first, ".") {
 				return fmt.Errorf("mount %d source is inside a hidden home entry", i)

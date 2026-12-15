@@ -1,0 +1,81 @@
+# Sandbox hardening: the whole host suite after mount hardening (pinned mount descriptors, explicit access, trusted host, writable roots)
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=3 -v ./internal/sandbox/
+#   (540 PASS, 0 FAIL, 0 SKIP over 3 runs, subtests included; afterwards 0 sb-sandbox-* units remained)
+# what changed since the slice 2-4 evidence: every mount is now opened with O_PATH by the launcher, checked
+#   (refused paths, home, runtime directory, writable roots) on the opened object, and handed to bwrap as
+#   --bind-fd / --ro-bind-fd on fd 4, 5, ... after the filter on fd 3. bwrap never re-reads a path.
+#   The probe binary itself is mounted this way as a single file, so a passing launch shows file binds work.
+# full_fds_std_only: inside the sandbox only fds 0-2 are open, so bwrap closed the mount descriptors
+#   before running the probe
+# the high-risk and standard runs now use folders inside the launcher's writable roots; read-only
+#   profiles mount read-only by explicit access mode
+# not shown here (unit tests only, see internal/sandbox/launcher_test.go): a path swapped for a symlink after
+#   it is opened still mounts the original object; symlinks into refused paths, writable mounts outside the
+#   roots, a caller-supplied home and caller-supplied descriptors are refused
+# privacy: values are errno names, counts, levels and booleans only; no paths, no interface names besides lo
+# Lines are identical in all 3 runs except the timing/exit lines marked (varies), which list each value seen.
+## tool versions
+bwrap=0.12.0 systemd=261 go=go1.27.5
+## results
+startup_ok=true audited=0
+valid_run_label=enforced err=<nil>
+other_launcher_label=not-enforced refused=true
+read_only_write=EROFS original_written=false
+research_write=EROFS original_written=false
+control_standard_write=ok original_written=true
+high_risk_write=ok original_written=false copy_written=true label=enforced
+cleanup_copy_removed=true scratch_entries=0
+research_interfaces=3 research_only_lo=false research_label=partly-enforced
+standard_only_lo=true read_only_only_lo=true high_risk_only_lo=true standard_label=enforced high_risk_label=enforced
+control_live_owner_audited=false survivors=3
+dead_owner_audit_action=killed survivors=0 ready=true
+full_fds_std_only=true value=[0=file 1=pipe 2=pipe]
+full_rlimit_rtprio=true value=0:0
+full_rlimit_nice=true value=0:0
+full_rlimit_memlock=true value=65536:65536
+full_new_session=true value=1
+full_env_exact=true value=5
+full_sysrq_masked=true value=true
+full_cap_eff_zero=true value=0000000000000000
+full_io_uring_blocked=true value=ENOSYS
+full_newuser_blocked=true value=EPERM
+full_loopback_only=true value=[lo]
+full_home_absent=true value=ENOENT
+full_runtime_absent=true value=ENOENT
+neg_no_fd_sweep_expected=true value=[0=file 1=pipe 2=pipe 5=pipe 6=pipe]
+neg_no_seccomp_expected=true value=EFAULT
+neg_no_disable_userns_expected=true value=EPERM
+neg_no_disable_userns_no_seccomp_expected=true value=ok
+neg_no_seccomp_keeps_disable_userns_expected=true value=ENOSPC
+neg_no_sysrq_mask_expected=true value=false
+neg_no_new_session_expected=true value=0
+neg_no_clearenv_no_env_i_expected=true value=[DBUS_SESSION_BUS_ADDRESS INVOCATION_ID PATH PWD SB_PROBE_HOME SB_PROBE_RUNTIME SB_SANDBOX_PROBE XDG_RUNTIME_DIR]
+neg_no_clearenv_only_expected=true value=[PATH PWD SB_PROBE_HOME SB_PROBE_RUNTIME SB_SANDBOX_PROBE]
+neg_no_env_i_only_expected=true value=[PATH PWD SB_PROBE_HOME SB_PROBE_RUNTIME SB_SANDBOX_PROBE]
+neg_no_pins_expected=true value=map[memlock:8388608:8388608 nice:0:28 rtprio:0:0]
+neg_share_net_expected=true value=3
+neg_home_bound_expected=true value=present
+neg_runtime_bound_expected=true value=present
+full_survivors=0
+neg_no_die_with_parent_survivors=2
+full_pids_max=true
+full_cpu_max=true
+full_in_unit_scope=true
+full_memory_max=true
+full_swap_max=true
+neg_no_scope_in_unit_scope=false
+neg_no_scope_memory_max=false
+neg_no_scope_swap_max=false
+neg_no_scope_pids_max=false
+neg_no_scope_cpu_max=false
+timeout_unit_result=timeout took_s=2.1 load_after=not-found (varies)
+oom_unit_result=oom-kill exit=137 signal=0 load_after=not-found (varies)
+cancel_survivors=0
+owner_alive_action=left-running own_scope_action=left-running owner_alive_survivors=3
+after_owner_death_survivors=2 orphan_load=loaded
+owner_dead_action=killed own_scope_action=left-running owner_dead_survivors=0 orphan_load_after=not-found own_alive=true
+second_pass_orphan_action=absent
+neg_ignore_owner_action=killed survivors=0
+timeout_unit_result=timeout took_s=2.2 load_after=not-found (varies)
+oom_unit_result=oom-kill exit=-1 signal=15 load_after=not-found (varies)

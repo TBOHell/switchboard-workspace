@@ -40,6 +40,14 @@ Settings approved by the owner on 2026-12-15 for the bwrap backend. Every profil
 | Approved research | project, read-only | host network shared; Gateway mediation later | 2 GiB / 256 / 200% / 60 min |
 | High-risk / untrusted input | throwaway copy only, deleted after collection | none (loopback only) | 1 GiB / 128 / 100% / 30 min |
 
+### Mounts (bwrap backend)
+
+- Every mount names its access, read-only or read-write; a mount with no access mode is refused. There is no default.
+- The host home and runtime directory come from the operating system (the passwd entry and `/run/user/<uid>`), never from the session request. A request that names a different home is refused.
+- Read-write mounts must resolve inside one of the launcher's writable roots, which Core configures. `/` is not accepted as a root. The high-risk scratch folder must also be inside a root, and is checked before anything is copied.
+- Refused sources, checked in both directions (a source inside one of these, and a source that contains one): `/proc`, `/sys`, `/dev`, `/run`, `/var`, `/boot`, `/etc`, `/root`, `/tmp/.X11-unix`, `/tmp/.ICE-unix`, the host home itself, its hidden entries and the runtime directory. A home under `/var` (for example `/var/home/<user>`) is allowed for its project folders.
+- The launcher opens each source once (`O_PATH`), checks the opened object (its real path, and that it is the same file as the path it resolved), and hands bwrap the descriptor (`--bind-fd` / `--ro-bind-fd`). bwrap never looks the path up again, so swapping a path component for a symlink after the check does not change what is mounted. The descriptors are closed before the agent starts.
+
 The high-risk copy keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.
 
 Restart recovery runs on every Switchboard start, before any session: `Startup` runs `Recover`, reports each cleanup to an audit callback, then runs a canary sandbox. Only then does it return the readiness token that `RunProfile` requires.

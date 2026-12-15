@@ -17,8 +17,8 @@ func baseSpec() Spec {
 		Command: []string{"/usr/bin/env"},
 		Env:     map[string]string{"PATH": "/usr/bin", "HOME": "/work", "LANG": "C.UTF-8"},
 		Mounts: []Mount{
-			{Source: testHome + "/projects/demo", Dest: "/work"},
-			{Source: "/opt/toolchain", Dest: "/opt/toolchain", ReadOnly: true},
+			{Source: testHome + "/projects/demo", Dest: "/work", Access: ReadWrite},
+			{Source: "/opt/toolchain", Dest: "/opt/toolchain", Access: ReadOnly},
 		},
 		WorkDir:        "/work",
 		SeccompFD:      3,
@@ -176,6 +176,19 @@ func TestArgsRefusals(t *testing.T) {
 		{"dest lib64", func(s *Spec) { s.Mounts[0].Dest = "/lib64" }},
 		{"dest relative", func(s *Spec) { s.Mounts[0].Dest = "work" }},
 		{"duplicate dest", func(s *Spec) { s.Mounts[1].Dest = "/work" }},
+		{"no access mode", func(s *Spec) { s.Mounts[0].Access = AccessUnset }},
+		{"unknown access mode", func(s *Spec) { s.Mounts[0].Access = Access(9) }},
+		{"mount etc", func(s *Spec) { s.Mounts[1].Source = "/etc" }},
+		{"mount inside etc", func(s *Spec) { s.Mounts[1].Source = "/etc/ssl" }},
+		{"mount inside var", func(s *Spec) { s.Mounts[1].Source = "/var/lib/docker" }},
+		{"mount var", func(s *Spec) { s.Mounts[1].Source = "/var" }},
+		{"mount root home", func(s *Spec) { s.Mounts[1].Source = "/root" }},
+		{"mount X11 sockets", func(s *Spec) { s.Mounts[1].Source = "/tmp/.X11-unix" }},
+		{"mount ICE sockets", func(s *Spec) { s.Mounts[1].Source = "/tmp/.ICE-unix/1" }},
+		{"mount fd is seccomp fd", func(s *Spec) { s.Mounts[0].fd = 3 }},
+		{"mount fd below seccomp", func(s *Spec) { s.Mounts[0].fd = 1 }},
+		{"mount fd negative", func(s *Spec) { s.Mounts[0].fd = -4 }},
+		{"mount fds collide", func(s *Spec) { s.Mounts[0].fd = 4; s.Mounts[1].fd = 4 }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -195,6 +208,7 @@ func TestArgsAllowsOrdinaryHomeSubdirectories(t *testing.T) {
 		testHome + "/projects/.cache-not-top-level",
 		"/home/user2/shared", // a sibling of home is not inside it
 		"/srv/data",
+		"/tmp/scratch", // /tmp itself is allowed; only its socket directories are not
 	} {
 		s := baseSpec()
 		s.Mounts[0].Source = src
@@ -212,5 +226,56 @@ func TestArgsDoesNotChangeSpec(t *testing.T) {
 	}
 	if !reflect.DeepEqual(s, before) {
 		t.Error("Args changed its input")
+	}
+}
+
+// A mount whose source contains a denied directory is refused even when
+// the denied directory is not named directly: a parent of /etc exposes it.
+func TestArgsRefusesParentsOfDeniedSources(t *testing.T) {
+	s := baseSpec()
+	s.HostHome = "/srv/home/user"
+	s.Mounts[1].Source = "/tmp"
+	if _, err := Args(s); err == nil {
+		t.Error("a mount of /tmp, which contains /tmp/.X11-unix, was accepted")
+	}
+}
+
+// Home may sit under a denied tree (SteamOS and Fedora Atomic put it in
+// /var/home); ordinary project directories inside it still mount, hidden
+// entries inside it are still refused, and the rest of /var stays denied.
+func TestArgsHomeUnderVar(t *testing.T) {
+	const home = "/var/home/user"
+	ok := baseSpec()
+	ok.HostHome = home
+	ok.Mounts[0].Source = home + "/projects/demo"
+	if _, err := Args(ok); err != nil {
+		t.Fatalf("project under /var/home refused: %v", err)
+	}
+	for _, src := range []string{home, home + "/.ssh", "/var/home", "/var/lib/flatpak", "/var/home/other"} {
+		s := ok
+		s.Mounts = append([]Mount(nil), ok.Mounts...)
+		s.Mounts[0].Source = src
+		if _, err := Args(s); err == nil {
+			t.Errorf("%s accepted", src)
+		}
+	}
+}
+
+func TestArgsMountsPinnedDescriptors(t *testing.T) {
+	s := baseSpec()
+	s.Mounts[0].fd = 4
+	s.Mounts[1].fd = 5
+	got, err := Args(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(got, " ")
+	for _, want := range []string{"--bind-fd 4 /work", "--ro-bind-fd 5 /opt/toolchain"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("missing %q in %s", want, joined)
+		}
+	}
+	if strings.Contains(joined, testHome+"/projects/demo") {
+		t.Errorf("a pinned mount still names its path: %s", joined)
 	}
 }
