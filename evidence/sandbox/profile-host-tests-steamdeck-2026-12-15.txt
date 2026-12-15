@@ -1,0 +1,44 @@
+# Sandbox launcher slice 4: host tests of session wiring (Startup, the four profiles, run labels), each with a control
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=3 -v ./internal/sandbox/
+#   (the whole host suite, slices 2 and 3 included: 180 PASS, 0 FAIL, 0 SKIP over 3 runs;
+#    afterwards 0 sb-sandbox-* units remained). Every line below appeared identically in all 3 runs.
+# setup: Startup(host, audit) runs Recover, then a /usr/bin/true canary sandbox; only then is a
+#   Readiness returned. The probe (the test binary) is copied into a temp work folder and run as /work/probe.
+# startup_ok / audited: Startup on a host with no orphaned scopes
+# valid_run_label: a read-only profile run with a Readiness from this launcher
+# other_launcher_label: the same Readiness given to a launcher with different tools is refused (not-enforced)
+# *_write: the probe tries to create a file in /work; original_written says whether it appeared in the host folder
+# control_standard_write: the standard profile mounts read-write, so the same probe does write the original;
+#   this shows the read-only, research and high-risk checks can fail
+# high_risk_*: the probe writes into a throwaway copy made under a separate scratch folder; cleanup_* is after Cleanup()
+# *_only_lo: the network interfaces the probe sees are loopback only; the research profile is the control
+#   (it shares the host network, so it sees more than lo)
+# control_live_owner_*: Startup while an orphanable sandbox's launcher is alive: not touched, not audited
+# dead_owner_*: Startup after that launcher is SIGKILLed: the scope is killed and the audit callback receives it
+# privacy: values are errno names, counts, levels and booleans only; no interface names besides lo, no paths
+## tool versions
+bwrap=0.12.0 systemd=261 go=go1.27.5
+## results
+startup_ok=true audited=0
+valid_run_label=enforced err=<nil>
+other_launcher_label=not-enforced refused=true
+read_only_write=EROFS original_written=false
+research_write=EROFS original_written=false
+control_standard_write=ok original_written=true
+high_risk_write=ok original_written=false copy_written=true label=enforced
+cleanup_copy_removed=true scratch_entries=0
+research_interfaces=3 research_only_lo=false research_label=partly-enforced
+standard_only_lo=true read_only_only_lo=true high_risk_only_lo=true standard_label=enforced high_risk_label=enforced
+control_live_owner_audited=false survivors=3
+dead_owner_audit_action=killed survivors=0 ready=true
+PASS TestHostStartupCanaryAndLabels
+PASS TestHostProfileWorkFolderAccess
+PASS TestHostHighRiskWritesOnlyTheCopy
+PASS TestHostResearchNetwork
+PASS TestHostStartupRecoversBeforeSessions
+## not shown by these tests
+- research DNS and TLS: there is no /etc in the sandbox, so name lookup and certificates are absent; only interface visibility was checked
+- an audit log: Startup calls a callback; no audit-log writer exists yet
+- network mediation: no Gateway; the research label is partly-enforced for that reason
+- a reboot drill: recovery was shown with a killed launcher, not across a reboot

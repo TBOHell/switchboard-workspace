@@ -1,6 +1,6 @@
 # Sandbox Manager specification
 
-**Status:** Default local execution isolation requirement adopted. Backend selected after G1: bwrap with a systemd user scope ([ADR-0028](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md)). The launcher is built in `internal/sandbox` (filter loader, argument builder and `Launcher.Run`); its duties were checked on the drill host by opt-in host tests with negative controls. Not yet wired to a session or the Gateway.
+**Status:** Default local execution isolation requirement adopted. Backend selected after G1: bwrap with a systemd user scope ([ADR-0028](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md)). The launcher is built in `internal/sandbox` (filter loader, argument builder, `Launcher.Run` and `Launcher.Recover` for scopes left by a dead launcher); its duties were checked on the drill host by opt-in host tests with negative controls. Session wiring (`Launcher.Startup`, `Launcher.RunProfile`) applies the four profiles below and labels each run. Not yet wired to the Gateway.
 
 ## Purpose
 Create, configure, monitor and destroy scoped execution environments for Switchboard-managed agents and sandboxed tools. A sandbox is an isolation policy/boundary, not synonymous with a container.
@@ -30,6 +30,21 @@ No privileged container by default; no unrestricted home mount; no container-eng
 
 ## Logical profiles
 Read-only inspection, standard scoped task, approved research access, and high-risk/untrusted-input profile. Actual enforcement varies by backend and is reported per local component/dimension.
+
+Settings approved by the owner on 2026-12-15 for the bwrap backend. Every profile keeps the base protections (seccomp filter with io_uring blocked, RLIMIT pins, cleared environment, no home or runtime directory, die-with-parent). Limits are memory / tasks / CPU quota / wall time.
+
+| Profile | Work folder at `/work` | Network | Limits |
+|---|---|---|---|
+| Read-only inspection | project, read-only | none (loopback only) | 1 GiB / 64 / 100% / 15 min |
+| Standard scoped task | task folder, read-write | none (loopback only) | 2 GiB / 256 / 200% / 60 min |
+| Approved research | project, read-only | host network shared; Gateway mediation later | 2 GiB / 256 / 200% / 60 min |
+| High-risk / untrusted input | throwaway copy only, deleted after collection | none (loopback only) | 1 GiB / 128 / 100% / 30 min |
+
+The high-risk copy keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.
+
+Restart recovery runs on every Switchboard start, before any session: `Startup` runs `Recover`, reports each cleanup to an audit callback, then runs a canary sandbox. Only then does it return the readiness token that `RunProfile` requires.
+
+Run labels: **Enforced** only when the launcher started the sandbox and the startup checks passed. **Partly enforced** for Flatpak apps, for the research profile until the Gateway mediates its network, or when the scope state could not be read after the run. **Not enforced** when the sandbox did not start or the checks did not pass. A label is never set from configuration alone.
 
 ## Failure behavior
 If requested isolation is unavailable, refuse or require explicit owner-approved lower-assurance mode under policy. Never silently downgrade to unrestricted execution. Sandbox failure stops/contains task without committing partial output to authoritative locations.

@@ -44,9 +44,10 @@ func TestLimitsRefusals(t *testing.T) {
 }
 
 func TestChainArgsExactLayout(t *testing.T) {
-	got := chainArgs(DefaultTools, "sb-sandbox-0123456789abcdef", goodLimits(), []string{"--unshare-all", "--", "/bin/true"}, runOptions{})
+	got := chainArgs(DefaultTools, "sb-sandbox-0123456789abcdef", Owner{PID: 4242, StartTime: 987654}, goodLimits(), []string{"--unshare-all", "--", "/bin/true"}, runOptions{})
 	want := []string{
 		"/usr/bin/systemd-run", "--user", "--scope", "--quiet", "--unit=sb-sandbox-0123456789abcdef",
+		"--description=switchboard-sandbox owner=4242:987654",
 		"-p", "MemoryMax=2147483648", "-p", "MemorySwapMax=0", "-p", "TasksMax=512",
 		"-p", "CPUQuota=200%", "-p", "RuntimeMaxSec=1800", "--",
 		"/usr/bin/prlimit", "--rtprio=0:0", "--nice=0:0", "--memlock=65536:65536", "--",
@@ -61,13 +62,13 @@ func TestChainArgsExactLayout(t *testing.T) {
 func TestChainArgsNegativeControlsRemoveOneDuty(t *testing.T) {
 	b := []string{"--", "/bin/true"}
 	l := goodLimits()
-	if got := chainArgs(DefaultTools, "u", l, b, runOptions{skipPins: true}); strings.Contains(strings.Join(got, " "), "prlimit") {
+	if got := chainArgs(DefaultTools, "u", Owner{PID: 1, StartTime: 1}, l, b, runOptions{skipPins: true}); strings.Contains(strings.Join(got, " "), "prlimit") {
 		t.Fatalf("skipPins kept prlimit: %q", got)
 	}
-	if got := chainArgs(DefaultTools, "u", l, b, runOptions{skipEnvClear: true}); strings.Contains(strings.Join(got, " "), "/usr/bin/env") {
+	if got := chainArgs(DefaultTools, "u", Owner{PID: 1, StartTime: 1}, l, b, runOptions{skipEnvClear: true}); strings.Contains(strings.Join(got, " "), "/usr/bin/env") {
 		t.Fatalf("skipEnvClear kept env -i: %q", got)
 	}
-	if got := chainArgs(DefaultTools, "u", l, b, runOptions{skipScope: true}); got[0] != "/usr/bin/prlimit" {
+	if got := chainArgs(DefaultTools, "u", Owner{PID: 1, StartTime: 1}, l, b, runOptions{skipScope: true}); got[0] != "/usr/bin/prlimit" {
 		t.Fatalf("skipScope kept systemd-run: %q", got)
 	}
 }

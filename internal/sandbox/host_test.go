@@ -36,9 +36,17 @@ import (
 
 const probeEnv = "SB_SANDBOX_PROBE"
 
+// launcherModeEnv makes the test binary act as a launcher process that
+// starts one hold sandbox and then waits to be killed. Restart recovery
+// tests use it to leave a scope behind whose owner has died.
+const launcherModeEnv = "SB_TEST_LAUNCHER"
+
 func TestMain(m *testing.M) {
 	if mode := os.Getenv(probeEnv); mode != "" {
 		os.Exit(probeMain(mode))
+	}
+	if tag := os.Getenv(launcherModeEnv); tag != "" {
+		os.Exit(launcherMain(tag))
 	}
 	os.Exit(m.Run())
 }
@@ -115,6 +123,19 @@ func probeMain(mode string) int {
 		return 0
 	case "noop":
 		return 0
+	case "write":
+		// Tries to create a file in the working directory (/work).
+		err := os.WriteFile("sb-probe-wrote", []byte("x"), 0o644)
+		var e syscall.Errno
+		switch {
+		case err == nil:
+			fmt.Println("write=ok")
+		case errors.As(err, &e):
+			fmt.Println("write=" + errnoName(e))
+		default:
+			fmt.Println("write=error")
+		}
+		return 0
 	}
 	return 2
 }
@@ -174,6 +195,10 @@ func errnoName(e syscall.Errno) string {
 		return "ENOSPC"
 	case syscall.ENOENT:
 		return "ENOENT"
+	case syscall.EROFS:
+		return "EROFS"
+	case syscall.EACCES:
+		return "EACCES"
 	}
 	return "errno" + strconv.Itoa(int(e))
 }
@@ -215,26 +240,52 @@ func newHostFixture(t *testing.T) hostFixture {
 	if out, _ := exec.Command(DefaultTools.Systemctl, "--user", "is-system-running").Output(); len(bytes.TrimSpace(out)) == 0 {
 		t.Skip("host test: no user systemd manager")
 	}
-	l, err := NewLauncher()
+	h, err := loadFixture()
 	if err != nil {
 		t.Fatal(err)
+	}
+	return h
+}
+
+func loadFixture() (hostFixture, error) {
+	l, err := NewLauncher()
+	if err != nil {
+		return hostFixture{}, err
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		t.Fatal(err)
+		return hostFixture{}, err
 	}
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
-		t.Fatal(err)
+		return hostFixture{}, err
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		t.Fatal(err)
+		return hostFixture{}, err
 	}
 	runtime := os.Getenv("XDG_RUNTIME_DIR")
 	if runtime == "" {
 		runtime = fmt.Sprintf("/run/user/%d", os.Getuid())
 	}
-	return hostFixture{l: l, probe: exe, home: filepath.Clean(home), runtime: filepath.Clean(runtime)}
+	return hostFixture{l: l, probe: exe, home: filepath.Clean(home), runtime: filepath.Clean(runtime)}, nil
+}
+
+// launcherMain starts one hold sandbox without --die-with-parent, so the
+// sandbox outlives this process when the test kills it. The probe's
+// "ready" line goes to stdout.
+func launcherMain(tag string) int {
+	h, err := loadFixture()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	_, err = h.l.run(context.Background(), Launch{Spec: h.spec("hold", tag), Limits: hostLimits(), Stdout: os.Stdout},
+		runOptions{editArgs: without("--die-with-parent", 0)})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
 }
 
 func (h hostFixture) spec(mode string, extra ...string) Spec {
@@ -672,5 +723,144 @@ func TestHostCancelEndsSandbox(t *testing.T) {
 	}
 	if len(left) != 0 {
 		t.Fatal("sandbox survived cancellation")
+	}
+}
+
+// startOrphanable starts a launcher subprocess holding one sandbox and
+// returns the subprocess, the sandbox tag and the sandbox's unit name.
+func (h hostFixture) startOrphanable(t *testing.T) (*exec.Cmd, string, string) {
+	t.Helper()
+	tag := fmt.Sprintf("sborphan%d", time.Now().UnixNano())
+	cmd := exec.Command(h.probe, "-test.run=^$")
+	cmd.Env = append(os.Environ(), launcherModeEnv+"="+tag)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cmd.Process.Kill()
+		cmd.Wait()
+		for _, p := range waitGone(tag, 0) {
+			syscall.Kill(p, syscall.SIGKILL)
+		}
+	})
+	ready := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(out).ReadString('\n')
+		ready <- line
+		io.Copy(io.Discard, out)
+	}()
+	select {
+	case line := <-ready:
+		if line != "ready\n" {
+			t.Fatalf("orphanable probe not ready: %q", line)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("orphanable probe did not start")
+	}
+	pids := tagged(tag)
+	if len(pids) == 0 {
+		t.Fatal("orphanable sandbox has no tagged processes")
+	}
+	unit := strings.TrimSuffix(readCgroup(pids[0])["unit"], ".scope")
+	if !unitNamePattern.MatchString(unit) {
+		t.Fatalf("orphanable sandbox is not in a sandbox scope: %q", unit)
+	}
+	return cmd, tag, unit
+}
+
+func actionFor(rs []Recovered, unit string) string {
+	for _, r := range rs {
+		if r.Unit == unit {
+			return r.Action
+		}
+	}
+	return "absent"
+}
+
+func TestHostRecoverEndsOrphanedScopes(t *testing.T) {
+	h := newHostFixture(t)
+
+	// A sandbox this process owns. Recover must never touch it.
+	mine := h.startHold(t, hostLimits(), runOptions{})
+	mineUnit := strings.TrimSuffix(readCgroup(mine.pid)["unit"], ".scope")
+	t.Cleanup(func() {
+		syscall.Kill(mine.pid, syscall.SIGKILL)
+		<-mine.done
+		for _, p := range waitGone(mine.tag, 3*time.Second) {
+			syscall.Kill(p, syscall.SIGKILL)
+		}
+	})
+
+	launcher, tag, orphan := h.startOrphanable(t)
+
+	// Owner alive: both scopes are left running.
+	rs, err := h.l.Recover()
+	if err != nil {
+		t.Fatalf("recover with live owners: %v", err)
+	}
+	aliveOrphan, aliveMine := actionFor(rs, orphan), actionFor(rs, mineUnit)
+	t.Logf("owner_alive_action=%s own_scope_action=%s owner_alive_survivors=%d", aliveOrphan, aliveMine, len(tagged(tag)))
+	if aliveOrphan != RecoverLeftRunning || aliveMine != RecoverLeftRunning || len(tagged(tag)) == 0 {
+		t.Fatalf("live owners: orphan=%s mine=%s", aliveOrphan, aliveMine)
+	}
+
+	// Kill the launcher. Without --die-with-parent the sandbox outlives it:
+	// this is the state a launcher crash leaves behind.
+	launcher.Process.Kill()
+	launcher.Wait()
+	time.Sleep(300 * time.Millisecond)
+	before := len(tagged(tag))
+	t.Logf("after_owner_death_survivors=%d orphan_load=%s", before, h.unitLoaded(t, orphan))
+	if before == 0 {
+		t.Fatal("precondition: sandbox did not outlive its launcher")
+	}
+
+	rs, err = h.l.Recover()
+	if err != nil {
+		t.Fatalf("recover after owner death: %v", err)
+	}
+	deadOrphan, deadMine := actionFor(rs, orphan), actionFor(rs, mineUnit)
+	left := waitGone(tag, 3*time.Second)
+	load := h.unitLoaded(t, orphan)
+	t.Logf("owner_dead_action=%s own_scope_action=%s owner_dead_survivors=%d orphan_load_after=%s own_alive=%v",
+		deadOrphan, deadMine, len(left), load, len(tagged(mine.tag)) > 0)
+	if deadOrphan != RecoverKilled || len(left) != 0 || load == "loaded" {
+		t.Errorf("orphan not recovered: action=%s survivors=%d load=%s", deadOrphan, len(left), load)
+	}
+	if deadMine != RecoverLeftRunning || len(tagged(mine.tag)) == 0 {
+		t.Errorf("own scope touched: action=%s", deadMine)
+	}
+
+	// A second pass finds nothing left of the orphan.
+	rs, err = h.l.Recover()
+	if err != nil {
+		t.Fatalf("second recover: %v", err)
+	}
+	t.Logf("second_pass_orphan_action=%s", actionFor(rs, orphan))
+	if a := actionFor(rs, orphan); a != "absent" {
+		t.Errorf("second pass saw the orphan again: %s", a)
+	}
+}
+
+// The owner check is what keeps a live sandbox running: treat the owner
+// as dead and the same scope is killed.
+func TestHostRecoverNegativeIgnoreOwner(t *testing.T) {
+	h := newHostFixture(t)
+	hr := h.startHold(t, hostLimits(), runOptions{})
+	unit := strings.TrimSuffix(readCgroup(hr.pid)["unit"], ".scope")
+	r, err := h.l.recoverScope(unit+".scope", func(Owner) bool { return false })
+	left := waitGone(hr.tag, 3*time.Second)
+	t.Logf("neg_ignore_owner_action=%s survivors=%d", r.Action, len(left))
+	for _, p := range left {
+		syscall.Kill(p, syscall.SIGKILL)
+	}
+	syscall.Kill(hr.pid, syscall.SIGKILL)
+	<-hr.done
+	if err != nil || r.Action != RecoverKilled || len(left) != 0 {
+		t.Fatalf("ignoring the owner should kill the live sandbox: action=%s survivors=%d err=%v", r.Action, len(left), err)
 	}
 }
