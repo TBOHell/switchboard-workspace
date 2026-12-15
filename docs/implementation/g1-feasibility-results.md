@@ -42,6 +42,8 @@ The control run reached every planted target, plus the D-Bus session and system 
 | **bwrap baseline** | `--unshare-all --die-with-parent --new-session --clearenv --cap-drop ALL`, read-only `/usr` with usr-merge symlinks, new `/proc`, minimal `/dev`, tmpfs `/tmp`, workspace bind read-write, no `/sys`, no home |
 | **bwrap hardened** | baseline plus `--unshare-user --disable-userns --assert-userns-disabled`; the launcher closes non-stdio fds before exec |
 | **bwrap hardened + filter** (follow-up) | hardened plus `--seccomp` with the filter from `scripts/g1-drills/seccomp_filter.py` and `--ro-bind /dev/null /proc/sysrq-trigger`; also run inside a systemd user scope |
+| **bwrap hardened + allow list** (second follow-up) | hardened plus `--seccomp` with the allow-list BPF from `scripts/g1-drills/seccomp_allowlist.py`, plus the sysrq mask |
+| **podman + allow list** (second follow-up) | baseline plus `--security-opt seccomp=` the allow-list JSON from the same script, plus the sysrq mask |
 | **podman baseline** | `run --rm --network=none --userns=keep-id --cap-drop=all --security-opt no-new-privileges --read-only`, minimal `--rootfs` with host `/usr` mounted read-only, tmpfs `/tmp`, workspace mount; no image pull, no engine socket |
 | bwrap `--share-net` | baseline but sharing the host network namespace (comparison only) |
 | podman pasta | baseline but with the default rootless network (comparison only) |
@@ -80,8 +82,8 @@ Each rating applies only to the flags, versions and host listed above.
 | Inherited fds | **U** (fd 7 readable) | E when the launcher closes fds | E (conmon does not pass fd 7) | **U** (fd 7 readable) |
 | No new privileges | E | E | E | E |
 | Effective capabilities zero | E | E | E | E |
-| Seccomp filter | **U** (Seccomp=0) | U without a filter; **E with the follow-up filter** (Seccomp=2; 14 of 14 targeted calls blocked, see below) | P (Seccomp=2 default profile; blocks bpf, perf, add_key, userfaultfd but allows keyctl, ptrace, process_vm_readv, personality, x32 ABI) | E (Seccomp=2) |
-| Nested user namespace | **U** (allowed) | E (denied; also denied by the filter) | **U** (allowed; `--sysctl user.max_user_namespaces=0` is rejected by Podman) | E (denied) |
+| Seccomp filter | **U** (Seccomp=0) | U without a filter; **E with the deny-list or allow-list filter** (Seccomp=2; every targeted call blocked, see the follow-up sections) | P with the default profile (blocks bpf, perf, add_key, userfaultfd, io_uring but allows keyctl, ptrace, process_vm_readv, personality, x32 ABI); **E with the custom allow-list profile** | E (Seccomp=2) |
+| Nested user namespace | **U** (allowed) | E (denied; also denied by the filter) | **U** by default (`--sysctl user.max_user_namespaces=0` is rejected by Podman); **E with the custom allow-list profile** (unshare and clone with NEWUSER denied) | E (denied) |
 | Raw and packet sockets | E (EPERM) | E | E | E |
 
 ### Network
@@ -164,8 +166,14 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
 ## Known bypasses and limitations (full disclosure)
 
 1. **Inherited fds leak into bwrap and Flatpak.** A descriptor open in the launcher can be read inside the sandbox. The launcher must close every fd except stdio, for example with `close_range`, or set CLOEXEC on all of them.
-2. **bwrap has no seccomp filter by default.** The launcher has to compile and pass a filter itself. The follow-up drill proved one works (Seccomp=2, targeted calls blocked, common tooling unaffected). Its limits: it is a deny list on an allow-by-default base, not an allow list; it does not block `io_uring_setup`, whose operations are not seen by seccomp; and it forces `clone3` to ENOSYS, which breaks any program that has no `clone` fallback. Podman's default profile is weaker on this host: it allows keyctl, ptrace, process_vm_readv, personality and the x32 ABI.
-3. **Both baselines allow nested user namespaces.** bwrap's `--disable-userns` closes this, and the follow-up filter blocks it a second time. For Podman, `--sysctl user.max_user_namespaces=0` is rejected by Podman itself (exit 125, "sysctl is not allowed"). A custom Podman seccomp JSON profile is the remaining option and is untested.
+2. **bwrap has no seccomp filter by default.** The launcher has to compile and pass a filter itself. The follow-up drills proved two candidate filters work (Seccomp=2, targeted calls blocked, common tooling unaffected): the first deny list, and an allow list derived from Podman's default profile. Remaining limits:
+   - the first deny list allows `io_uring_setup`; the `--deny-io-uring` variant and the allow list both block it;
+   - both filters force `clone3` to ENOSYS, which breaks any program that has no `clone` fallback;
+   - the allow list inherits Podman's choices for the ~290 calls it allows; it has not been reviewed call by call;
+   - only seven functional checks were run, not real agent workloads.
+
+   Podman's default profile is weaker on this host: it allows keyctl, ptrace, process_vm_readv, personality, nested userns and the x32 ABI. It does block io_uring.
+3. **Both baselines allow nested user namespaces.** bwrap's `--disable-userns` closes this, and the follow-up filter blocks it a second time. For Podman, `--sysctl user.max_user_namespaces=0` is rejected by Podman itself (exit 125, "sysctl is not allowed"). The second follow-up drill showed a custom seccomp JSON profile does close it: Podman started normally and unshare and clone with NEWUSER were denied.
 4. **`/proc/sysrq-trigger` is visible in every unmasked profile.** Opening it for write fails with EACCES everywhere, including the unsandboxed control, so the host's file permissions are what protect it. No write was ever attempted. A `/dev/null` bind over it works in both bwrap and Podman and is cheap defence in depth. The Krita Flatpak was not re-tested.
 5. **Workspace disk use is unbounded.** No per-sandbox quota is available on this ext4 home without root setup.
 6. **Disk I/O cannot be limited.** The io controller is not delegated.
@@ -185,9 +193,8 @@ A real unbounded fork bomb was not run. The bounded 200-spawn drill stands in fo
 - **HTTP/SOCKS proxies:** no proxy environment exists on the host. A host-loopback proxy is unreachable in both baselines.
 - **IPv6:** the host has no IPv6 route.
 - **Alternate network namespaces:** creating a nested userns or netns was allowed in the baselines; any egress from one was not tested.
-- **io_uring:** the follow-up filter does not block `io_uring_setup`, and io_uring operations bypass seccomp. Whether to deny it, and what breaks if it is denied, was not tested.
-- **An allow-list seccomp filter** and **a custom Podman seccomp JSON profile** were not tested.
-- **Seccomp filter on real agent workloads:** only git, Python multiprocessing, shell pipelines, tar/gzip and `timeout` were checked.
+- **Seccomp filters on real agent workloads:** only git, Python multiprocessing, shell pipelines, tar/gzip, `timeout`, asyncio and socketpair were checked. Programs that use io_uring directly (some databases, newer runtimes) were not tried.
+- **A call-by-call review of the allow list:** it is derived mechanically from the host's Podman default profile.
 - **Gateway exit and Local Core survival:** there is no Gateway yet.
 - **Host restart recovery.**
 - **Secret broker scoping:** there is no broker yet.
@@ -223,11 +230,11 @@ Both candidates give enforced filesystem, PID, network-denial and credential iso
 - there is no container state to reconcile after a crash;
 - the launcher must close inherited fds, pass `--disable-userns`, supply the seccomp filter, and mask `/proc/sysrq-trigger`.
 
-The follow-up drill (below) proved the filter is applied and effective on this host, so the seccomp gap that made Podman look stronger is closed. The filter is a deny list and should become an allow list, and io_uring needs a decision, before it is relied on beyond this host.
+The follow-up drills (below) proved a filter is applied and effective on this host, so the seccomp gap that made Podman look stronger is closed. An allow-list version also works and blocks io_uring. Which filter to ship, and whether io_uring is denied, are owner decisions.
 
 **Rootless Podman** needs less launcher work: it closes fds and applies a default seccomp profile, though that profile proved weaker than the follow-up filter. Choosing it needs:
 - explicit container reaping;
-- a userns restriction, which `--sysctl` cannot provide, so a custom seccomp JSON profile would be needed;
+- a custom seccomp JSON profile for the userns restriction, which `--sysctl` cannot provide (the drill's allow-list profile works);
 - acceptance of the higher startup cost.
 
 **Native apps:** Flatpak apps should be classed as *Partly enforced* at best. Network can be denied with `--unshare=network`. Environment, fd and D-Bus exposure remain, and the Switchboard UI must show that accurately.
@@ -237,8 +244,8 @@ The follow-up drill (below) proved the filter is applied and effective on this h
 Proposed follow-ups, each needing owner approval:
 1. ~~a bwrap seccomp-filter drill~~ — done, see below;
 2. ~~a `/proc/sysrq-trigger` masking drill~~ — done, see below;
-3. ~~a Podman userns-restriction drill~~ — done for `--sysctl` (rejected); a custom seccomp JSON profile remains;
-4. an allow-list version of the filter, and an io_uring decision;
+3. ~~a Podman userns-restriction drill~~ — done: `--sysctl` is rejected, a custom seccomp JSON profile works;
+4. ~~an allow-list version of the filter, and io_uring drills~~ — done, see below; the io_uring decision and a review of the allow list remain;
 5. FreeCAD and VS Code installs and tests;
 6. Gateway and restart drills once those components exist;
 7. a new ADR recording the backend choice.
@@ -269,3 +276,36 @@ The filter is built by `scripts/g1-drills/seccomp_filter.py` with the host's lib
 The filter profile gave the same results inside a systemd user scope. Under it, `git init` and commit, Python multiprocessing, a shell pipeline, tar with gzip, and `timeout` sending a signal all worked.
 
 Podman rejected `--sysctl user.max_user_namespaces=0` with exit 125 before starting the container.
+
+## Second follow-up drills: io_uring and allow-list seccomp
+
+Run on the same host on 2026-12-14 under the owner's drill approval. Script: `scripts/g1-drills/run-followups2.sh`. Evidence: `evidence/g1/g1-followup2-io-uring-allowlist-steamdeck-2026-12-14.txt`. The stderr log was empty.
+
+**io_uring.** The host has `kernel.io_uring_disabled=0`, so any process can create a ring. The probe calls `io_uring_setup` with one entry and closes the fd at once. io_uring operations are not checked by seccomp per operation, so a ring is a way around a filter's argument checks.
+- `seccomp_filter.py --deny-io-uring` adds EPERM for `io_uring_setup`, `io_uring_enter` and `io_uring_register` (47 rules, 536 bytes).
+
+**Allow list.** `scripts/g1-drills/seccomp_allowlist.py` reads the host's Podman default profile and resolves it for x86_64 with no capabilities, which matches both sandboxes. It then:
+- removes and returns EPERM for 24 calls Podman allows (namespaces and mounts, ptrace, cross-process memory, keyrings, personality, userfaultfd, syslog, file handles, fanotify);
+- allows `clone` only when `CLONE_NEWUSER` is clear and leaves `clone3` at ENOSYS;
+- keeps io_uring out (Podman's profile never lists it);
+- returns ENOSYS for anything else.
+
+The result is 293 plain allows plus two argument-checked `socket` rules. It is written as BPF (2760 bytes) for bwrap and as an OCI JSON profile for Podman. The JSON lists only the native architecture.
+
+| Probe | host control | bwrap + deny list | bwrap + deny list + io_uring deny | bwrap + allow list | podman default | podman + allow list |
+|---|---|---|---|---|---|---|
+| io_uring_setup | allowed | **allowed** | EPERM | ENOSYS | ENOSYS | ENOSYS |
+| unshare / clone with NEWUSER | allowed | denied | denied | denied | **allowed** | denied |
+| clone3 | EINVAL | ENOSYS | ENOSYS | ENOSYS | EINVAL | ENOSYS |
+| keyctl / ptrace / process_vm_readv | allowed | EPERM | EPERM | EPERM | **allowed** | EPERM |
+| bpf / perf_event_open | reached kernel | EPERM | EPERM | ENOSYS | EPERM | ENOSYS |
+| personality | allowed | EPERM | EPERM | EPERM | **allowed** | EPERM |
+| x32 ABI syscall | allowed | killed | killed | killed | **allowed** | killed (SIGSYS) |
+| `/proc/sysrq-trigger` | EACCES | masked | masked | masked | masked | masked |
+| subprocess / threads | work | work | work | work | work | work |
+| seven functional checks | — | (first drill: 5 of 5) | 7 of 7 ok | 7 of 7 ok | 7 of 7 ok | 7 of 7 ok |
+
+The functional checks are: git init and commit, Python multiprocessing, a shell pipeline, tar with gzip, `timeout` sending a signal, Python asyncio, and a Unix socketpair.
+
+Podman started and ran normally with the custom profile, so the runtime's own setup is not blocked by it. With the custom profile Podman matches the bwrap allow-list results on every probe. This closes the userns gap that `--sysctl` could not.
+

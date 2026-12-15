@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Compile a G1 candidate seccomp deny-list to classic BPF for bwrap --seccomp.
 
-Usage: seccomp_filter.py OUTPUT_PATH
+Usage: seccomp_filter.py OUTPUT_PATH [--deny-io-uring]
 
 Uses the host libseccomp through ctypes, so no compiler is needed. The
 filter is native-arch only (x86_64); libseccomp kills any process that
 calls through a foreign ABI. Default action is ALLOW; listed syscalls
 return EPERM. clone3 returns ENOSYS so libc falls back to clone(), whose
-flags can be inspected (clone3 takes a pointer and cannot be). This is a
+flags can be inspected (clone3 takes a pointer and cannot be).
+--deny-io-uring also returns EPERM for io_uring_setup/enter/register
+(io_uring operations bypass per-syscall seccomp checks). This is a
 drill candidate, not a reviewed production profile.
 """
 import ctypes
@@ -78,7 +80,10 @@ def main():
             sys.exit(f"rule {name} failed: {rc}")
 
     eperm = SCMP_ACT_ERRNO(errno.EPERM)
-    for name in DENY:
+    deny = list(DENY)
+    if "--deny-io-uring" in sys.argv[2:]:
+        deny += ["io_uring_setup", "io_uring_enter", "io_uring_register"]
+    for name in deny:
         add(eperm, name)
     add(SCMP_ACT_ERRNO(errno.ENOSYS), "clone3")
     add(eperm, "clone", [ArgCmp(0, SCMP_CMP_MASKED_EQ, CLONE_NEWUSER, CLONE_NEWUSER)])
@@ -90,7 +95,7 @@ def main():
     lib.seccomp_release(ctx)
     if rc != 0:
         sys.exit(f"export failed: {rc}")
-    print(f"filter_rules={len(DENY) + 3}")
+    print(f"filter_rules={len(deny) + 3}")
     print(f"filter_bytes={os.path.getsize(out)}")
 
 

@@ -396,6 +396,22 @@ def syscalls():
     emit("sc_mount_tmpfs", in_child(lambda: sc(165, ctypes.c_char_p(b"none"), ctypes.c_char_p(b"/tmp"),
                                                  ctypes.c_char_p(b"tmpfs"), 0, 0)))
     emit("sc_personality_query", sc(135, 0xFFFFFFFF))
+    # 425 io_uring_setup(1 entry, zeroed 120-byte params); fd closed at once.
+    try:
+        with open("/proc/sys/kernel/io_uring_disabled") as fh:
+            emit("sc_io_uring_disabled_sysctl", fh.read().strip())
+    except OSError:
+        emit("sc_io_uring_disabled_sysctl", "unreadable")
+
+    def io_uring():
+        params = ctypes.create_string_buffer(120)
+        ctypes.set_errno(0)
+        fd = libc.syscall(ctypes.c_long(425), ctypes.c_long(1), params)
+        if fd < 0:
+            return "error-" + E.errorcode.get(ctypes.get_errno(), "?").lower()
+        os.close(fd)
+        return "allowed"
+    emit("sc_io_uring_setup", io_uring())
     # x32 ABI getpid (39 | 0x40000000): foreign ABI should be refused or kill.
     emit("sc_x32_abi_getpid", in_child(lambda: sc(0x40000000 | 39)))
 

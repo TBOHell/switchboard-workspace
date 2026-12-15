@@ -108,3 +108,31 @@ Run on the target host on 2026-12-14 under the owner's drill approval ("i aprove
 3. Decide whether to deny io_uring and whether the filter must become an allow list before adoption.
 
 **Next action:** owner review of the results document; then draft the backend-selection ADR.
+
+## Post-handoff update — G1 second follow-up drills (io_uring, allow-list seccomp)
+
+Run on the target host on 2026-12-14 under the same drill-only approval. No backend was selected and nothing was decided on io_uring.
+
+**Files changed**
+- `scripts/g1-drills/seccomp_allowlist.py` (new): derives an allow-list policy from the host's Podman default profile (x86_64, no capabilities), tightens 24 calls to EPERM, allows `clone` only without `CLONE_NEWUSER`, and writes both BPF for bwrap and an OCI JSON profile for Podman.
+- `scripts/g1-drills/seccomp_filter.py`: new `--deny-io-uring` option.
+- `scripts/g1-drills/probe.py`: `syscalls` mode now reports `kernel.io_uring_disabled` and tries `io_uring_setup` (fd closed at once).
+- `scripts/g1-drills/run-followups2.sh` (new): probe and seven functional checks under each new profile.
+- `evidence/g1/g1-followup2-io-uring-allowlist-steamdeck-2026-12-14.txt` (new).
+- `docs/implementation/g1-feasibility-results.md`: seccomp and nested-userns rows, bypasses 2–3, untested items, recommendation, new section.
+
+**Evidence summary** (host enforcement evidence, not unit tests)
+- The host allows io_uring (`io_uring_disabled=0`). The first deny-list filter lets `io_uring_setup` through; the `--deny-io-uring` variant, the allow list and Podman's default profile all block it.
+- The allow list under bwrap and as a custom Podman profile blocks every targeted call, including nested userns in Podman. Podman starts normally with it.
+- All seven functional checks (git, multiprocessing, pipeline, tar/gzip, timeout, asyncio, socketpair) pass under every new profile.
+- The stderr log was empty. Evidence was scanned for private data and is clean.
+
+**Not tested:** real agent workloads, programs that use io_uring directly, a call-by-call review of the allow list, Krita with the sysrq mask.
+
+**Open questions for the owner**
+1. Approve the ADR-0023 evaluation order (open item 5).
+2. Choose a backend.
+3. Deny io_uring or not (the drills found nothing that broke when it was denied).
+4. Adopt the allow list as the starting filter, and who reviews it.
+
+**Next action:** owner review; then draft the backend-selection ADR.
