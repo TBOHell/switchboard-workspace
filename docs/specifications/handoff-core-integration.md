@@ -43,7 +43,7 @@ Staging review approval is not apply. The Core must not bypass Staging or write 
 The orchestration service should depend on narrow interfaces rather than concrete storage or transport implementations:
 
 - **AuthenticatedPrincipalSource:** returns the principal established by the trusted IPC/authentication layer. It must not accept an actor ID copied from an agent request as proof of identity.
-- **ManagedSessionRepository:** resolves canonical session state by session ID and verifies project/task ownership.
+- **ManagedSessionRepository:** resolves canonical session state by session ID and verifies project/task ownership. It atomically reserves a globally unique continuation session ID for one owner/handoff pair before the lifecycle transition, then idempotently promotes that reservation to the Requested session.
 - **RecipientDirectory:** resolves a requested recipient selector to a canonical recipient identity using the handoff's exact project and task, and rejects unknown, ineligible, or self recipients.
 - **ContinueEntryPackFactory:** builds a new Continue Entry Pack from current project instructions, source versions, accepted decisions, relevant handoffs and repository observations. The pack must have no stale references and must bind the exact published handoff ID and digest. Once continuation is recorded, retries must use the stored Entry Pack rather than rebuild context.
 - **HandoffLifecycleStore:** persists or stores lifecycle records behind the existing Agent Operations interface. The in-memory implementation remains development-only until a persistence contract is approved.
@@ -83,10 +83,11 @@ Receipt is not artifact approval or acceptance of work.
 2. Require a received acknowledgement for the exact handoff digest.
 3. Ask ContinueEntryPackFactory to assemble current context for the same project/task and explicit handoff; the handoff reference must carry the exact published handoff digest.
 4. Validate the Entry Pack and reject it if any source reference is stale.
-5. Allocate a new session ID through Core and verify it is not already bound to a managed session.
-6. Create a new Requested session through Agent Operations, persisting the exact Entry Pack with the continuation record.
-7. Register the Requested session using that stored session and pack.
-8. If registration fails, a retry must reconcile from the stored session and exact Entry Pack; it must not rebuild context or allocate a new continuation identity.
+5. Allocate a new session ID through Core.
+6. Atomically reserve that ID through ManagedSessionRepository for the exact owner/handoff pair; reject existing or conflicting reservations before committing the lifecycle transition.
+7. Create a new Requested session through Agent Operations, persisting the exact Entry Pack with the continuation record.
+8. Register the Requested session using that stored session and pack, promoting its reservation.
+9. If registration fails, a retry must reconcile from the stored session and exact Entry Pack; it must not rebuild context or allocate a new continuation identity.
 
 Continuation does not resume the sender session, launch an adapter, create a sandbox, or grant permissions. Those are later lifecycle operations.
 
