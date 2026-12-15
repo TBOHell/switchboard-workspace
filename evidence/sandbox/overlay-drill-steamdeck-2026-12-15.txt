@@ -30,3 +30,20 @@ available_memory_after=7.6Gi (released when the sandbox exited)
 # Writes to a --tmp-overlay count against the scope's MemoryMax; with swap off they cannot spill to disk.
 # --tmp-overlay requires at least one --overlay-src (bwrap refuses it otherwise).
 # The tmpfs upper layer is private to the sandbox's mount namespace and is gone when the sandbox exits.
+
+## 3. Changes-folder encoding (input for the apply path's change-manifest reader)
+# method: hand-run bwrap --unshare-all, --overlay-src ORIG --overlay UPPER WORK /w, as the desktop user.
+# inside: rm -rf redo; mkdir redo; echo n>redo/new; mv mvdir moved; mv file file2; append to keep/a and
+#   chmod 600; rm link; ln -s keep/a link2; touch -d 2001-01-01 keep
+upper_whiteouts=file,link,mvdir (character device 0:0 each)
+upper_redo=directory with xattr user.overlay.opaque=y (replaced directory; original contents hidden)
+upper_moved=directory holding a full copy of m (directory rename = whiteout + full copy; no redirect xattr)
+upper_file2=regular file with user.overlay.origin (file rename = whiteout + copied-up file)
+upper_keep/a=regular file mode 600, 4 bytes, user.overlay.origin (whole file copied up on append)
+upper_keep=directory with user.overlay.origin,user.overlay.impure (metadata-only change: mtime)
+upper_link2=symlink -> keep/a (symlinks are stored as symlinks, target text unchanged)
+upper_root=user.overlay.uuid,user.overlay.impure
+# Findings: an unprivileged (user-namespace) overlay uses the user.overlay.* xattr namespace, not
+#   trusted.overlay.*. Renames are not recorded as renames; they appear as a deletion plus an addition.
+#   A directory present in UPPER is not by itself a change: it may only carry metadata or be a path
+#   to changed children. Cleanup again needed chmod -R u+rwx before removal.

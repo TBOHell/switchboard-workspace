@@ -43,6 +43,17 @@ Before apply, create recoverable operation record and capture expected prior sta
 ## 8. Acceptance
 Tampered submission invalidates approval; stale base blocks apply; duplicate delivery is idempotent; unknown type quarantined; failed apply preserves evidence; rejection leaves authority unchanged.
 
+## 9. Sandbox work-folder submissions
+
+A disk-backed sandbox session (ADR-0028, copy-on-write work folders) leaves its results in the overlay changes folder. After the session exits, the changes folder becomes a submission:
+
+1. **Change manifest.** `internal/staging.ReadChanges` compares the changes folder with the originals and lists each added, modified or deleted path with type, mode, size and SHA-256. It never writes to either folder. Host-observed encoding: a deletion is a 0:0 character device, a replaced directory has `user.overlay.opaque=y`, and a rename appears as a deletion plus an addition. A file copied up only for a metadata change (for example a timestamp) with identical content and mode is not listed.
+2. **Refusals.** The manifest is refused with `ErrRefused` for special files, setuid/setgid/sticky bits, names with control characters or invalid UTF-8, absolute symlinks or symlinks that leave the work folder, overlay redirect or metacopy markers (not interpreted), and the entry, per-file and total-size limits. A symlinked folder among the originals is never followed.
+3. **Base record.** `RecordBase` fingerprints the original of every path the manifest touches (absent for additions; a whole-tree digest for directories). `CheckBase` at apply time lists paths whose originals no longer match; any listed path blocks apply (state Stale). Originals the session did not touch do not make a submission stale.
+
+Evidence: unit tests in `internal/staging` and the host test `TestHostReadChangesFromRealOverlay`, which reads a changes folder written by a real bwrap user-namespace overlay (evidence/sandbox/overlay-drill-steamdeck-2026-12-15.txt section 3; evidence/staging/manifest-host-test-steamdeck-2026-12-15.txt). The apply handlers that consume the manifest are not built yet.
+
+Open owner decisions are listed in status/open-questions.md (Staging).
 
 ## Handoff receipt and artifact review separation
 

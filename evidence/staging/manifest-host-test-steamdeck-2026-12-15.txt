@@ -1,0 +1,20 @@
+# Staging change-manifest reader: host test against a real overlay changes folder
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15
+# tool versions: bwrap=0.12.0
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v -run Host ./internal/staging/
+# method: the test creates originals in a temporary folder, runs a bwrap --unshare-all session with
+#   --overlay-src ORIG --overlay UPPER WORK /w that deletes, renames, replaces a directory, appends to
+#   and chmods a file, touches a file without changing it and swaps a symlink, then calls
+#   staging.ReadChanges(UPPER, ORIG) with the production whiteout and xattr probes. Paths are omitted.
+# Evidence class: host test of internal/staging only. The Go sandbox launcher does not build overlay
+#   mounts yet; nothing here is a claim about the launcher or about any apply handler.
+result=PASS
+manifest=deleted file file; added file file2; modified file keep/a; deleted symlink link;
+  added symlink link2; added dir moved; added file moved/m; deleted dir mvdir; added file redo/new;
+  deleted file redo/old
+not_listed=keep/same (copied up for a timestamp only; same content and mode)
+original_keep/a_after=unchanged
+fresh_base_check=no stale paths
+# reasoning, not a separate run: redo/old can only be reported if the reader saw user.overlay.opaque=y on
+#   redo, and without the 0:0 device probe the deletions at file, link and mvdir would be refused as
+#   special files. The passing expectation therefore depends on both probes working on this host.
