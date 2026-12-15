@@ -10,13 +10,13 @@ import (
 )
 
 type testHandoffReviewPermissionSource struct {
-	session    agentops.SessionLifecycle
-	grants     []agentops.PermissionGrant
-	err        error
-	principal  string
-	projectID  string
-	taskID     string
-	calls      int
+	session   agentops.SessionLifecycle
+	grants    []agentops.PermissionGrant
+	err       error
+	principal string
+	projectID string
+	taskID    string
+	calls     int
 }
 
 func (s *testHandoffReviewPermissionSource) GetHandoffReviewSession(_ context.Context, principalID, projectID, taskID string) (agentops.SessionLifecycle, []agentops.PermissionGrant, error) {
@@ -35,7 +35,7 @@ func TestPermissionGrantHandoffReviewAuthorizerRequiresExactGrant(t *testing.T) 
 		session: session,
 		grants: []agentops.PermissionGrant{{
 			GrantID: "review-handoff-1", SessionID: session.SessionID, ProjectID: session.ProjectID,
-			Resource: agentops.PermissionResource{Kind: "handoff", ID: "handoff-1"},
+			Resource:  agentops.PermissionResource{Kind: "handoff", ID: "handoff-1"},
 			Operation: agentops.PermissionHandoffReview, ApprovedAt: now.Add(-time.Minute),
 		}},
 	}
@@ -69,7 +69,7 @@ func TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard(t *t
 	}
 	exactGrant := agentops.PermissionGrant{
 		GrantID: "review-handoff-1", SessionID: session.SessionID, ProjectID: session.ProjectID,
-		Resource: agentops.PermissionResource{Kind: "handoff", ID: request.HandoffID},
+		Resource:  agentops.PermissionResource{Kind: "handoff", ID: request.HandoffID},
 		Operation: agentops.PermissionHandoffReview, ApprovedAt: now.Add(-time.Minute),
 	}
 	tests := []struct {
@@ -90,14 +90,14 @@ func TestPermissionGrantHandoffReviewAuthorizerRejectsWrongScopeAndWildcard(t *t
 		{
 			name: "different handoff", session: session, grants: []agentops.PermissionGrant{{
 				GrantID: "other-handoff", SessionID: session.SessionID, ProjectID: session.ProjectID,
-				Resource: agentops.PermissionResource{Kind: "handoff", ID: "handoff-2"},
+				Resource:  agentops.PermissionResource{Kind: "handoff", ID: "handoff-2"},
 				Operation: agentops.PermissionHandoffReview, ApprovedAt: now.Add(-time.Minute),
 			}},
 		},
 		{
 			name: "wildcard resource", session: session, grants: []agentops.PermissionGrant{{
 				GrantID: "wildcard-review", SessionID: session.SessionID, ProjectID: session.ProjectID,
-				Resource: agentops.PermissionResource{Kind: "handoff", ID: "*"},
+				Resource:  agentops.PermissionResource{Kind: "handoff", ID: "*"},
 				Operation: agentops.PermissionHandoffReview, ApprovedAt: now.Add(-time.Minute),
 			}},
 		},
