@@ -48,12 +48,15 @@ func (r *testSessionRepository) ReserveContinuationSessionID(_ context.Context, 
 	if ownerID == "" || handoffID == "" || sessionID == "" {
 		return errors.New("invalid session reservation")
 	}
-	r.reservations[sessionID] = handoffID
+	r.reservations[sessionID] = ownerID + "\x00" + handoffID
 	return nil
 }
 
 func (r *testSessionRepository) RegisterRequestedSession(_ context.Context, ownerID string, session agentops.SessionLifecycle, pack agentops.EntryPack) error {
 	r.registerCalls++
+	if r.reservations[session.SessionID] != ownerID+"\x00"+pack.ContinuationHandoff {
+		return errors.New("requested session does not hold its matching continuation reservation")
+	}
 	if len(r.registerErrs) > 0 {
 		err := r.registerErrs[0]
 		r.registerErrs = r.registerErrs[1:]
