@@ -84,7 +84,9 @@ type HandoffReviewAuthorizer interface {
 }
 
 // HandoffReviewPermissionSource resolves the reviewer's currently active
-// managed session and its exact grants from trusted Core-owned records.
+// managed session and exact grants from trusted Core-owned records. It must
+// prove that the canonical session belongs to principalID and exactly matches
+// projectID/taskID; it must never fall back to a role or wildcard capability.
 type HandoffReviewPermissionSource interface {
 	GetHandoffReviewSession(ctx context.Context, principalID, projectID, taskID string) (agentops.SessionLifecycle, []agentops.PermissionGrant, error)
 }
@@ -190,8 +192,14 @@ func (core *HandoffCore) principal(ctx context.Context) (Principal, error) {
 		return Principal{}, err
 	}
 	principal, err := core.principals.CurrentPrincipal(ctx)
-	if err != nil || strings.TrimSpace(principal.ID) == "" ||
-		strings.TrimSpace(principal.ID) != principal.ID || strings.IndexFunc(principal.ID, unicode.IsControl) >= 0 {
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return Principal{}, ctxErr
+		}
+		return Principal{}, ErrUnauthenticated
+	}
+	if strings.TrimSpace(principal.ID) == "" || strings.TrimSpace(principal.ID) != principal.ID ||
+		strings.IndexFunc(principal.ID, unicode.IsControl) >= 0 {
 		return Principal{}, ErrUnauthenticated
 	}
 	return principal, nil
@@ -317,7 +325,14 @@ func (core *HandoffCore) Continue(ctx context.Context, handoffID, digest string)
 		return agentops.HandoffLifecycleRecord{}, errors.New("continuation Entry Pack timestamp is outside the permitted interval")
 	}
 	sessionID, err := core.sessionIDs.SessionIDForHandoff(ctx, handoffID)
-	if err != nil || strings.TrimSpace(sessionID) == "" || strings.TrimSpace(sessionID) != sessionID {
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return agentops.HandoffLifecycleRecord{}, ctxErr
+		}
+		return agentops.HandoffLifecycleRecord{}, fmt.Errorf("Core could not allocate a continuation session ID: %w", err)
+	}
+	if strings.TrimSpace(sessionID) == "" || strings.TrimSpace(sessionID) != sessionID ||
+		strings.IndexFunc(sessionID, unicode.IsControl) >= 0 {
 		return agentops.HandoffLifecycleRecord{}, errors.New("Core could not allocate a canonical continuation session ID")
 	}
 	// Reserve the ID atomically before the lifecycle's one-way transition. A
