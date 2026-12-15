@@ -325,6 +325,37 @@ func TestAcknowledgeUsesAuthenticatedRecipient(t *testing.T) {
 	}
 }
 
+func TestPublishRetriesAreIdempotentAndContradictionsConflict(t *testing.T) {
+	f := newHandoffCoreFixture(t)
+	replayed, err := f.core.Publish(context.Background(), "sender-session", "recipient-selector", f.handoff)
+	if err != nil || replayed.Digest != f.record.Digest {
+		t.Fatalf("identical publish retry must return the original handoff: %#v %v", replayed, err)
+	}
+
+	changed := f.handoff
+	changed.Objective = "contradictory reuse of the same handoff ID"
+	f.recipients.id = "different-recipient"
+	if _, err := f.core.Publish(context.Background(), "sender-session", "recipient-selector", changed); !errors.Is(err, agentops.ErrHandoffConflict) {
+		t.Fatalf("contradictory publish retry must conflict, got %v", err)
+	}
+}
+
+func TestAcknowledgeRetriesAreIdempotentAndContradictionsConflict(t *testing.T) {
+	f := newHandoffCoreFixture(t)
+	f.actAs("recipient")
+	first, err := f.core.Acknowledge(context.Background(), f.record.Handoff.HandoffID, f.record.Digest, agentops.HandoffReceiptReceived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := f.core.Acknowledge(context.Background(), f.record.Handoff.HandoffID, f.record.Digest, agentops.HandoffReceiptReceived)
+	if err != nil || replayed.Acknowledgement == nil || replayed.Acknowledgement.AcknowledgedAt != first.Acknowledgement.AcknowledgedAt {
+		t.Fatalf("identical acknowledgement retry must return the stored receipt: %#v %v", replayed, err)
+	}
+	if _, err := f.core.Acknowledge(context.Background(), f.record.Handoff.HandoffID, f.record.Digest, agentops.HandoffReceiptDeclined); !errors.Is(err, agentops.ErrHandoffConflict) {
+		t.Fatalf("contradictory acknowledgement retry must conflict, got %v", err)
+	}
+}
+
 func TestContinueCreatesNewRequestedSessionWithExactHandoffContext(t *testing.T) {
 	f := newHandoffCoreFixture(t)
 	f.acknowledge(t)
