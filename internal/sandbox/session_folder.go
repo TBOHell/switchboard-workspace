@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"syscall"
 	"unsafe"
@@ -351,4 +352,32 @@ func unlinkat(dir int, name string, flags int) error {
 		return e
 	}
 	return nil
+}
+
+// ListSessionFolders returns the session folders under work, by name. It
+// only reads: nothing is locked, changed or removed. A work folder with no
+// sessions folder yet has none. Entries that are not session folders are
+// skipped.
+func ListSessionFolders(work string) ([]SessionFolder, error) {
+	sessions, err := openSessions(work, false)
+	if errors.Is(err, syscall.ENOENT) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(sessions), sessionsDir)
+	defer f.Close()
+	names, err := f.Readdirnames(-1)
+	if err != nil {
+		return nil, fmt.Errorf("list session folders: %w", err)
+	}
+	slices.Sort(names)
+	var out []SessionFolder
+	for _, name := range names {
+		if sessionIDPattern.MatchString(name) {
+			out = append(out, SessionFolder{Work: work, ID: name})
+		}
+	}
+	return out, nil
 }

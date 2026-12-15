@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/TBOHell/switchboard-workspace/internal/agentops"
@@ -46,6 +47,7 @@ type RunRequest struct {
 // RunRecord is what Core records about one run: who asked, what ran where,
 // under which grant, with what enforcement level and outcome.
 type RunRecord struct {
+	RunID       string // the durable record's ID; empty if nothing was stored
 	PrincipalID string
 	SessionID   string
 	ProjectID   string
@@ -76,6 +78,7 @@ type Runner struct {
 	targets    *Targets
 	authorizer *agentops.PermissionAuthorizer
 	limits     staging.SnapshotLimits
+	store      RunStore
 	now        func() time.Time
 	runProfile func(ctx context.Context, ready *sandbox.Readiness, pl sandbox.ProfileLaunch) (sandbox.ProfileResult, error)
 	recordBase func(originals string, id staging.LaunchIdentity, limits staging.SnapshotLimits, now time.Time) (staging.LaunchBase, error)
@@ -83,15 +86,15 @@ type Runner struct {
 
 // NewRunner wires the run path. Every argument is required.
 func NewRunner(s Sessions, principals AuthenticatedPrincipalSource, source ManagedSessionSource,
-	targets *Targets, authorizer *agentops.PermissionAuthorizer, limits staging.SnapshotLimits) (*Runner, error) {
-	if principals == nil || source == nil || targets == nil || authorizer == nil {
-		return nil, errors.New("runner needs principals, sessions, targets and an authorizer")
+	targets *Targets, authorizer *agentops.PermissionAuthorizer, limits staging.SnapshotLimits, store RunStore) (*Runner, error) {
+	if principals == nil || source == nil || targets == nil || authorizer == nil || store == nil {
+		return nil, errors.New("runner needs principals, sessions, targets, an authorizer and a run store")
 	}
 	if limits.MaxEntries <= 0 || limits.MaxBytes <= 0 {
 		return nil, errors.New("snapshot limits must be positive")
 	}
 	r := &Runner{sessions: s, principals: principals, source: source, targets: targets,
-		authorizer: authorizer, limits: limits, now: time.Now, recordBase: staging.RecordLaunchBase}
+		authorizer: authorizer, limits: limits, store: store, now: time.Now, recordBase: staging.RecordLaunchBase}
 	if s.Launcher != nil {
 		r.runProfile = s.Launcher.RunProfile
 	}
@@ -101,6 +104,12 @@ func NewRunner(s Sessions, principals AuthenticatedPrincipalSource, source Manag
 // Run starts one command for the session. A denied or unresolvable request
 // never reaches the sandbox. The record is returned also on error, as far
 // as it got.
+//
+// An authorized run is recorded durably before anything else happens: as
+// preparing before the launch base is taken, and as running, with the
+// launch base and the session folder, before the sandbox starts. A run
+// that cannot be recorded does not start. After a Core crash, startup
+// reconcile finds the record and keeps the changes (ReconcileRuns).
 func (r *Runner) Run(ctx context.Context, req RunRequest) (RunRecord, error) {
 	rec := RunRecord{SessionID: req.SessionID, TargetID: req.TargetID, Profile: req.Profile}
 	fail := func(err error) (RunRecord, error) {
@@ -138,8 +147,23 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunRecord, error) {
 		Operation:           agentops.PermissionSandboxRun,
 		ConfigurationDigest: RunConfigurationDigest(target.Path, string(req.Profile)),
 	}
+	var stored *StoredRun
 	decision, err := r.authorizer.Execute(ctx, session, request, func(ctx context.Context) error {
 		rec.StartedAt = r.now().UTC()
+		id, err := newRunID()
+		if err != nil {
+			return err
+		}
+		stored = &StoredRun{
+			RunID: id, PrincipalID: rec.PrincipalID, SessionID: session.SessionID,
+			ProjectID: session.ProjectID, TaskID: session.TaskID, TargetID: target.TargetID,
+			Profile: string(req.Profile), State: RunPreparing, StartedAt: rec.StartedAt,
+		}
+		if err := r.store.Put(*stored); err != nil {
+			stored = nil
+			return fmt.Errorf("recording run: %w", err)
+		}
+		rec.RunID = id
 		if settings.Changes == sandbox.ChangesOnDisk {
 			lb, err := r.recordBase(target.Path, staging.LaunchIdentity{
 				Session: session.SessionID, Project: session.ProjectID,
@@ -150,10 +174,30 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunRecord, error) {
 			}
 			rec.LaunchBase = &lb
 		}
-		pr, err := r.runProfile(ctx, r.sessions.Ready, sandbox.ProfileLaunch{
+		running := *stored
+		running.State, running.LaunchBase = RunRunning, rec.LaunchBase
+		pl := sandbox.ProfileLaunch{
 			Profile: req.Profile, Work: target.Path, Command: req.Command, Env: req.Env,
 			Stdin: req.Stdin, Stdout: req.Stdout, Stderr: req.Stderr,
-		})
+		}
+		if settings.Changes == sandbox.ChangesOnDisk {
+			// Recorded with the folder, while the sandbox holds its lock
+			// and before anything starts.
+			pl.OnSessionFolder = func(sf sandbox.SessionFolder) error {
+				running.Work, running.FolderID = sf.Work, sf.ID
+				if err := r.store.Put(running); err != nil {
+					return err
+				}
+				*stored = running
+				return nil
+			}
+		} else {
+			if err := r.store.Put(running); err != nil {
+				return fmt.Errorf("recording run: %w", err)
+			}
+			*stored = running
+		}
+		pr, err := r.runProfile(ctx, r.sessions.Ready, pl)
 		rec.EndedAt = r.now().UTC()
 		rec.Result, rec.Label = pr.Result, pr.Label
 		rec.Changes = pr.Changes
@@ -163,8 +207,44 @@ func (r *Runner) Run(ctx context.Context, req RunRequest) (RunRecord, error) {
 		return err
 	})
 	rec.GrantID = decision.GrantID
+	if stored != nil {
+		err = errors.Join(err, r.finish(*stored, rec, err))
+	}
 	if err != nil {
 		return fail(err)
 	}
 	return rec, nil
+}
+
+// finish writes a run's end state. A run whose sandbox started is ended,
+// whatever its outcome; one that never started is not_started.
+func (r *Runner) finish(s StoredRun, rec RunRecord, runErr error) error {
+	s.GrantID = rec.GrantID
+	s.LaunchBase = rec.LaunchBase
+	if rec.Changes != nil {
+		s.Work, s.FolderID = rec.Changes.Work, rec.Changes.ID
+	}
+	// A sandbox that was reached always reports a label; one that never
+	// started says so. No label means the run stopped before the sandbox.
+	s.State = RunNotStarted
+	if rec.Label.Level != "" && !slices.Contains(rec.Label.Reasons, sandbox.ReasonNotStarted) {
+		s.State = RunEnded
+	}
+	if !rec.EndedAt.IsZero() {
+		end := rec.EndedAt
+		s.EndedAt = &end
+	}
+	s.ExitCode, s.Signal = rec.Result.ExitCode, int(rec.Result.Signal)
+	s.Unit, s.UnitResult = rec.Result.Unit, rec.Result.UnitResult
+	if rec.Result.DiskBreach != nil {
+		s.DiskBreach = rec.Result.DiskBreach.String()
+	}
+	s.Enforcement, s.Reasons = string(rec.Label.Level), rec.Label.Reasons
+	if runErr != nil {
+		s.Err = runErr.Error()
+	}
+	if err := r.store.Put(s); err != nil {
+		return fmt.Errorf("recording run end: %w", err)
+	}
+	return nil
 }

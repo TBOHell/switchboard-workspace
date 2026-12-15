@@ -229,6 +229,12 @@ type ProfileLaunch struct {
 	Stdin   io.Reader
 	Stdout  io.Writer
 	Stderr  io.Writer
+	// OnSessionFolder, if set, is called for a profile that keeps changes
+	// on disk once the session folder exists and its lock is held, before
+	// the sandbox starts. Core uses it to record the folder durably, so a
+	// crash after this point leaves a record pointing at the kept changes.
+	// An error refuses the session: the folder is removed and nothing runs.
+	OnSessionFolder func(SessionFolder) error
 }
 
 // ProfileResult is the outcome of RunProfile.
@@ -312,6 +318,12 @@ func (l *Launcher) runOnDisk(ctx context.Context, ready *Readiness, pl ProfileLa
 	lock, err := sf.Lock()
 	if err != nil {
 		return pr, errors.Join(err, RemoveSessionFolder(sf))
+	}
+	if pl.OnSessionFolder != nil {
+		if err := pl.OnSessionFolder(sf); err != nil {
+			relErr := lock.Release()
+			return pr, errors.Join(fmt.Errorf("refusing to start: recording session folder: %w", err), relErr, RemoveSessionFolder(sf))
+		}
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()

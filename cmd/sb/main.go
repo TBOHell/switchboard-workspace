@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/TBOHell/switchboard-workspace/internal/core"
 	"github.com/TBOHell/switchboard-workspace/internal/healthipc"
@@ -83,6 +84,20 @@ func serve(root string, stdout io.Writer) error {
 	sessions := core.StartSessions(ctx, root, nil, func(r core.Recovered) {
 		fmt.Fprintf(stdout, "Recovered sandbox scope %s: %s\n", r.Unit, r.Action)
 	})
+	// Runs left unfinished by a Core that stopped are marked abandoned and
+	// their changes kept; nothing is deleted. A store or reconcile failure
+	// blocks sessions.
+	if runs, err := core.OpenFileRunStore(filepath.Join(root, "staging", "runs")); err != nil {
+		sessions.Block(fmt.Errorf("run records: %w", err))
+	} else {
+		_ = sessions.Reconcile(runs, time.Now, func(r core.RunRecovery) {
+			if r.RunID == "" {
+				fmt.Fprintf(stdout, "Session folder %s: %s\n", r.FolderID, r.Recovery)
+				return
+			}
+			fmt.Fprintf(stdout, "Run %s (session %s): %s\n", r.RunID, r.SessionID, r.Recovery)
+		})
+	}
 	if sessions.Blocked() {
 		fmt.Fprintf(stdout, "Agent sessions: blocked: %v\n", sessions.Err)
 	} else {

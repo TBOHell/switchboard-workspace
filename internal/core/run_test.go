@@ -35,8 +35,54 @@ func (s runSessions) GetManagedSession(_ context.Context, id string) (ManagedSes
 	return ms, nil
 }
 
+// memRunStore records every Put in order, for checking what was written
+// and when.
+type memRunStore struct {
+	puts  []StoredRun
+	fail  func(StoredRun) error
+	order *[]string
+}
+
+func (m *memRunStore) Put(s StoredRun) error {
+	if m.order != nil {
+		*m.order = append(*m.order, "put:"+s.State)
+	}
+	if m.fail != nil {
+		if err := m.fail(s); err != nil {
+			return err
+		}
+	}
+	m.puts = append(m.puts, s)
+	return nil
+}
+
+func (m *memRunStore) List() ([]StoredRun, error) {
+	latest := map[string]StoredRun{}
+	var ids []string
+	for _, s := range m.puts {
+		if _, ok := latest[s.RunID]; !ok {
+			ids = append(ids, s.RunID)
+		}
+		latest[s.RunID] = s
+	}
+	out := make([]StoredRun, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, latest[id])
+	}
+	return out, nil
+}
+
+func (m *memRunStore) states() []string {
+	var out []string
+	for _, s := range m.puts {
+		out = append(out, s.State)
+	}
+	return out
+}
+
 type runFixture struct {
 	runner  *Runner
+	runs    *memRunStore
 	store   *agentops.InMemoryPermissionGrantStore
 	target  Target
 	calls   []sandbox.ProfileLaunch
@@ -69,8 +115,9 @@ func newRunFixture(t *testing.T) *runFixture {
 		t.Fatal(err)
 	}
 	s := Sessions{Ready: &sandbox.Readiness{}}
+	f.runs = &memRunStore{order: &f.order}
 	f.runner, err = NewRunner(s, runPrincipal{"owner-1"}, f.session, targets, authorizer,
-		staging.SnapshotLimits{MaxEntries: 1000, MaxBytes: 1 << 20})
+		staging.SnapshotLimits{MaxEntries: 1000, MaxBytes: 1 << 20}, f.runs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,11 +130,21 @@ func newRunFixture(t *testing.T) *runFixture {
 		if ready != s.Ready {
 			t.Error("runner must pass Core's readiness")
 		}
+		var changes *sandbox.SessionFolder
+		if pl.OnSessionFolder != nil {
+			sf := sandbox.SessionFolder{Work: "/work", ID: "00112233445566ff"}
+			if err := pl.OnSessionFolder(sf); err != nil {
+				return sandbox.ProfileResult{Label: sandbox.Label{Level: sandbox.NotEnforced,
+					Reasons: []string{sandbox.ReasonNotStarted}}}, err
+			}
+			changes = &sf
+		}
 		f.order = append(f.order, "run")
 		f.calls = append(f.calls, pl)
 		return sandbox.ProfileResult{
-			Result: sandbox.Result{Unit: "switchboard-test.scope", UnitResult: "success"},
-			Label:  sandbox.Label{Level: sandbox.PartlyEnforced, Reasons: []string{"test"}},
+			Result:  sandbox.Result{Unit: "switchboard-test.scope", UnitResult: "success"},
+			Label:   sandbox.Label{Level: sandbox.PartlyEnforced, Reasons: []string{"test"}},
+			Changes: changes,
 		}, nil
 	}
 	return f
@@ -134,8 +191,19 @@ func TestRunExactGrantRunsWithCoreIdentity(t *testing.T) {
 	if len(f.calls) != 1 || f.calls[0].Work != f.target.Path || f.calls[0].Profile != sandbox.ProfileStandard {
 		t.Fatalf("sandbox must run once on the registered folder: %#v", f.calls)
 	}
-	if !reflect.DeepEqual(f.order, []string{"base", "run"}) {
-		t.Fatalf("the launch base must be recorded before the sandbox starts: %v", f.order)
+	want := []string{"put:preparing", "base", "put:running", "run", "put:ended"}
+	if !reflect.DeepEqual(f.order, want) {
+		t.Fatalf("the run must be recorded, with its launch base, before the sandbox starts:\n got %v\nwant %v", f.order, want)
+	}
+	running := f.runs.puts[1]
+	if running.FolderID != "00112233445566ff" || running.Work != "/work" || running.LaunchBase == nil ||
+		running.LaunchBase.Session != "session-1" || running.TargetID != "target-1" || running.RunID != rec.RunID {
+		t.Fatalf("running record must name the session folder and launch base: %#v", running)
+	}
+	end := f.runs.puts[2]
+	if end.GrantID != "grant-std" || end.EndedAt == nil || end.Unit != "switchboard-test.scope" ||
+		end.Enforcement != string(sandbox.PartlyEnforced) || end.FolderID != running.FolderID {
+		t.Fatalf("end record: %#v", end)
 	}
 	lb := rec.LaunchBase
 	if lb == nil || lb.Session != "session-1" || lb.Project != "project-1" || lb.Task != "task-1" || lb.Target != "target-1" {
@@ -155,7 +223,7 @@ func TestRunMemoryProfileTakesNoLaunchBase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec.LaunchBase != nil || !reflect.DeepEqual(f.order, []string{"run"}) {
+	if rec.LaunchBase != nil || !reflect.DeepEqual(f.order, []string{"put:preparing", "put:running", "run", "put:ended"}) {
 		t.Fatalf("a memory profile keeps no changes and needs no base: %v %#v", f.order, rec.LaunchBase)
 	}
 }
@@ -205,8 +273,8 @@ func TestRunRefusesWithoutExactGrant(t *testing.T) {
 			if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
 				t.Fatalf("want %v, got %v", c.want, err)
 			}
-			if len(f.calls) != 0 || len(f.order) != 0 {
-				t.Fatalf("a refused run must not reach the sandbox or snapshot: %v", f.order)
+			if len(f.calls) != 0 || len(f.order) != 0 || len(f.runs.puts) != 0 {
+				t.Fatalf("a refused run must not reach the store, sandbox or snapshot: %v", f.order)
 			}
 			if rec.Err == "" {
 				t.Fatal("the record must carry the refusal")
@@ -222,6 +290,33 @@ func TestRunRefusesWhenLaunchBaseFails(t *testing.T) {
 	_, err := f.runner.Run(context.Background(), runReq(sandbox.ProfileStandard))
 	if !errors.Is(err, staging.ErrSnapshotTooLarge) || len(f.calls) != 0 {
 		t.Fatalf("no launch base, no run: %v %d", err, len(f.calls))
+	}
+	if !reflect.DeepEqual(f.runs.states(), []string{RunPreparing, RunNotStarted}) || f.runs.puts[1].Err == "" {
+		t.Fatalf("a run refused at the launch base is recorded as not started: %#v", f.runs.puts)
+	}
+}
+
+// A run that cannot be recorded does not start: neither before the launch
+// base nor once the session folder exists.
+func TestRunRefusesWhenRecordFails(t *testing.T) {
+	boom := errors.New("disk full")
+	for _, state := range []string{RunPreparing, RunRunning} {
+		for _, p := range []sandbox.Profile{sandbox.ProfileStandard, sandbox.ProfileReadOnly} {
+			t.Run(state+"/"+string(p), func(t *testing.T) {
+				f := newRunFixture(t)
+				f.grant(t, "g", p)
+				f.runs.fail = func(s StoredRun) error {
+					if s.State == state {
+						return boom
+					}
+					return nil
+				}
+				_, err := f.runner.Run(context.Background(), runReq(p))
+				if !errors.Is(err, boom) || len(f.calls) != 0 {
+					t.Fatalf("unrecorded run must not start: %v, %d calls", err, len(f.calls))
+				}
+			})
+		}
 	}
 }
 
