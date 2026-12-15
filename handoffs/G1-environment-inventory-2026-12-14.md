@@ -81,3 +81,30 @@ The owner told the agent to run all G1 drills on the Steam Deck ("i aprove all k
 3. Approve the follow-up drills listed in the results document.
 
 **Next action:** the owner reviews `docs/implementation/g1-feasibility-results.md`. After that, run the bwrap seccomp and `/proc/sysrq-trigger` masking drills, then draft the backend-selection ADR.
+
+## Post-handoff update — G1 follow-up drills (seccomp filter, sysrq mask, nested userns)
+
+Run on the target host on 2026-12-14 under the owner's drill approval ("i aprove all keep working"). That approval covers drills only. It does not approve the ADR-0023 evaluation order or select a backend.
+
+**Files changed**
+- `scripts/g1-drills/seccomp_filter.py` (new): compiles a deny-list seccomp BPF filter with the host's libseccomp through Python ctypes (the host has no compiler).
+- `scripts/g1-drills/run-followups.sh` (new): runs the syscall probe on the host and under each profile, tries a Podman userns sysctl, masks `/proc/sysrq-trigger`, and checks common tooling under the filter.
+- `scripts/g1-drills/probe.py`: new `syscalls` mode. Risky calls run in forked children; `/proc/sysrq-trigger` is only opened, never written.
+- `evidence/g1/g1-followup-seccomp-steamdeck-2026-12-14.txt` (new): key=value output.
+- `docs/implementation/g1-feasibility-results.md`: seccomp, nested-userns and sysrq rows; bypasses 2–4; untested items; recommendation; new follow-up section.
+
+**Evidence summary**
+- bwrap hardened + filter: Seccomp=2. All 14 targeted calls were blocked (EPERM, ENOSYS for clone3, SIGSYS for x32). Subprocesses, threads, git, Python multiprocessing, tar and `timeout` still work. Same result inside a systemd user scope. This is host enforcement evidence, not unit-test evidence.
+- Podman's default profile is weaker: it allows keyctl, ptrace, process_vm_readv, personality, the x32 ABI and nested user namespaces.
+- Podman rejects `--sysctl user.max_user_namespaces=0` (exit 125).
+- `/proc/sysrq-trigger` open-for-write fails with EACCES everywhere, including the host control. A `/dev/null` mask works in bwrap and Podman.
+- Evidence was scanned: no hostnames, home paths, addresses or secrets.
+
+**Not tested:** io_uring (not blocked by the filter, and its operations bypass seccomp), an allow-list filter, a custom Podman seccomp JSON profile, the filter on real agent workloads, Krita with the sysrq mask.
+
+**Open questions for the owner**
+1. Approve the ADR-0023 evaluation order (open item 5).
+2. Choose a backend. The seccomp condition on the bwrap recommendation is now met on this host.
+3. Decide whether to deny io_uring and whether the filter must become an allow list before adoption.
+
+**Next action:** owner review of the results document; then draft the backend-selection ADR.

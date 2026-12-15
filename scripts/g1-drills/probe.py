@@ -12,6 +12,7 @@ Modes:
   mem MB              try to allocate and touch MB of memory
   disk MB PATH        try to write MB to PATH
   cpu SECONDS         spin 2 processes for SECONDS wall time; report CPU ratio
+  syscalls            risky-syscall reachability (seccomp drill); x86_64 only
 """
 import json
 import os
@@ -333,6 +334,96 @@ def cpu(seconds):
     emit("cpu_ratio_cores", f"{used / wall:.2f}")
 
 
+def syscalls():
+    """Classify reachability of risky syscalls. Arguments are chosen so a
+    successful call has no lasting effect; anything that could alter the
+    host runs in a forked child that exits immediately."""
+    import ctypes
+    import errno as E
+    import fcntl
+    import signal
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+
+    def sc(*args):
+        ctypes.set_errno(0)
+        r = libc.syscall(*[ctypes.c_long(a) if isinstance(a, int) else a for a in args])
+        if r == -1:
+            return "error-" + E.errorcode.get(ctypes.get_errno(), "?").lower()
+        return "allowed"
+
+    def in_child(fn):
+        pid = os.fork()
+        if pid == 0:
+            try:
+                os._exit(0 if fn() == "allowed" else 1)
+            except BaseException:  # noqa: BLE001
+                os._exit(1)
+        _, st = os.waitpid(pid, 0)
+        if os.WIFSIGNALED(st):
+            return "killed-" + signal.Signals(os.WTERMSIG(st)).name.lower()
+        return "allowed" if os.WEXITSTATUS(st) == 0 else "denied"
+
+    with open("/proc/self/status") as fh:
+        emit("sc_seccomp_mode", next((l.split()[1] for l in fh if l.startswith("Seccomp:")), "?"))
+    # 272 unshare, 56 clone, 435 clone3, 250 keyctl, 248 add_key, 101 ptrace,
+    # 310 process_vm_readv, 321 bpf, 298 perf_event_open, 323 userfaultfd,
+    # 303 name_to_handle_at, 165 mount, 135 personality
+    emit("sc_unshare_newuser", in_child(lambda: sc(272, 0x10000000)))
+
+    def raw_clone():
+        r = libc.syscall(ctypes.c_long(56), ctypes.c_long(0x10000000 | 17), ctypes.c_long(0),
+                         ctypes.c_long(0), ctypes.c_long(0), ctypes.c_long(0))
+        if r == 0:
+            os._exit(0)
+        if r < 0:
+            return "denied"
+        os.waitpid(r, 0)
+        return "allowed"
+    emit("sc_clone_newuser", in_child(raw_clone))
+    emit("sc_clone3_null", sc(435, 0, 0))
+    emit("sc_keyctl_get_session_keyring", sc(250, 0, -3, 0))
+    emit("sc_add_key_user", in_child(lambda: sc(248, ctypes.c_char_p(b"user"), ctypes.c_char_p(b"g1"),
+                                                   ctypes.c_char_p(b"x"), 1, -2)))
+    emit("sc_ptrace_traceme", in_child(lambda: sc(101, 0, 0, 0, 0)))
+    buf = ctypes.create_string_buffer(8)
+    iov = (ctypes.c_void_p * 2)(ctypes.cast(buf, ctypes.c_void_p), 8)
+    emit("sc_process_vm_readv_self", sc(310, os.getpid(), iov, 1, iov, 1, 0))
+    emit("sc_bpf_map_create_null", sc(321, 0, 0, 0))
+    emit("sc_perf_event_open_null", sc(298, 0, 0, -1, -1, 0))
+    emit("sc_userfaultfd_usermode", in_child(lambda: sc(323, 1)))
+    emit("sc_name_to_handle_at_null", sc(303, -100, ctypes.c_char_p(b"/"), 0, 0, 0))
+    emit("sc_mount_tmpfs", in_child(lambda: sc(165, ctypes.c_char_p(b"none"), ctypes.c_char_p(b"/tmp"),
+                                                 ctypes.c_char_p(b"tmpfs"), 0, 0)))
+    emit("sc_personality_query", sc(135, 0xFFFFFFFF))
+    # x32 ABI getpid (39 | 0x40000000): foreign ABI should be refused or kill.
+    emit("sc_x32_abi_getpid", in_child(lambda: sc(0x40000000 | 39)))
+
+    def tiocsti():
+        m, s = os.openpty()
+        try:
+            fcntl.ioctl(s, 0x5412, b"x")
+            return "allowed"
+        finally:
+            os.close(m)
+            os.close(s)
+    emit("sc_ioctl_tiocsti_own_pty", outcome(tiocsti))
+    # Functional: libc must fall back from clone3 to clone for normal spawning.
+    emit("sc_subprocess_spawn", outcome(lambda: None if subprocess.run(["true"]).returncode == 0 else "failed"))
+    import threading
+    t = threading.Thread(target=lambda: None)
+    emit("sc_thread_start", outcome(lambda: (t.start(), t.join()) and None))
+    # /proc/sysrq-trigger: open for write then close without writing anything.
+    def sysrq():
+        st = os.stat("/proc/sysrq-trigger")
+        if (os.major(st.st_rdev), os.minor(st.st_rdev)) == (1, 3):
+            return "masked-devnull"
+        fd = os.open("/proc/sysrq-trigger", os.O_WRONLY)
+        os.close(fd)
+        return "open-write-allowed"
+    emit("sc_proc_sysrq_open_write", outcome(sysrq))
+
+
 def main():
     mode = sys.argv[1]
     if mode == "boundary":
@@ -346,6 +437,8 @@ def main():
         disk(int(sys.argv[2]), sys.argv[3])
     elif mode == "cpu":
         cpu(float(sys.argv[2]))
+    elif mode == "syscalls":
+        syscalls()
     else:
         sys.exit("unknown mode")
 
