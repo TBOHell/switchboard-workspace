@@ -54,7 +54,11 @@ A disk-backed sandbox session (ADR-0028, copy-on-write work folders) leaves its 
 
 Evidence: unit tests in `internal/staging` and the host test `TestHostReadChangesFromRealOverlay`, which reads a changes folder written by a real bwrap user-namespace overlay, seals it and re-verifies it with `VerifyContent` (evidence/sandbox/overlay-drill-steamdeck-2026-12-15.txt section 3; evidence/staging/manifest-host-test-steamdeck-2026-12-15.txt). The apply handlers that consume the submission are not built yet, so nothing here is a claim that apply enforces these checks.
 
-Open owner decisions are listed in status/open-questions.md (Staging).
+Owner decisions (2026-12-15; not built):
+- **Work folder.** The work folder (`~/Switchboard/work` by default) is its own setting, separate from the Switchboard home. Core refuses a work folder that overlaps Switchboard storage or any registered original, in either direction.
+- **Acceptance unit.** A submission is accepted or rejected whole. Per-path acceptance can be added later as a new revision.
+- **Git projects.** Changes apply as a commit on a task branch through the Repository Manager, not as direct file writes. A submission with any path under `.git` is refused.
+- **Rejected changes.** Rejected changes folders are kept 7 days, then removed. They count against the 50 GiB free-disk floor.
 
 ## Handoff receipt and artifact review separation
 

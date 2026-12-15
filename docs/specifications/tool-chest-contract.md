@@ -17,6 +17,8 @@ Capability vocabulary includes Open, Create, Read, Edit, Export, Convert, Analyz
 
 Level does not imply capability breadth or sandbox enforcement.
 
+**Operator.** Each tool also declares who operates it: `user` (the owner works in the application, as with Krita in the Workshop) or `agent` (an agent drives a separate per-session instance through its broker endpoint, ADR-0029). This is a field, not a further integration level. An agent-operated tool runs in its own sandbox, never inside the agent's, with a throwaway profile; its outputs leave only through Staging and Review; agents get only the narrow broker operations the tool declares (for a browser: navigate, read page, click, type, save), never the raw automation protocol. A tool may declare both operators with separate capability, permission and enforcement entries.
+
 ## 4. Execution environment
 Declare native host, Flatpak, rootless container, Bubblewrap, embedded process or remote service. Record actual enforcement state per filesystem/network/process/resource dimension. Remote services are outside local process isolation.
 

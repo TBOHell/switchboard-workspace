@@ -1,6 +1,6 @@
 # ADR-0029: Agent-operated application instances
 
-**Status:** Proposed — owner review required. Writing this proposal and running an offline browser drill were approved on 2026-12-15 ("yes to all"); the decisions below are not.  
+**Status:** Accepted 2026-12-15 by the owner ("Your recommendations keep working"): proposal items 1–9 approved, open questions decided as recorded under *Owner decisions*. Acceptance records the decision only; nothing below is enforced until it is built and tested.  
 **Related:** ADR-0011, ADR-0012, ADR-0017, ADR-0025, ADR-0028, [Tool Chest contract](../../docs/specifications/tool-chest-contract.md), [Sandbox Manager](../../docs/specifications/sandbox-manager.md), [Network Gateway](../../docs/specifications/network-gateway.md), [Staging and Review contract](../../docs/specifications/staging-review-contract.md), [Local API wire protocol](../../docs/interfaces/local-api-wire-protocol.md).
 
 ## Context
@@ -74,6 +74,18 @@ Host evidence: `evidence/g1/g1-followup9-chromium-offline-steamdeck-2026-12-15.t
 - **Resource use.** One page: about 312 MiB memory (peak 318 MiB) and 141 of 256 tasks. Several tabs or instances would need a higher task limit than the standard profile.
 - **Not checked.** Fonts and rendered output (no `/etc/fonts` mount; only text was read), GPU, display, audio, long runs, or a second instance.
 
-## Decision request
+## Owner decisions (2026-12-15)
 
-Approve, amend or reject items 1–9 of the proposal and choose a direction for each open question. Nothing here is accepted until the owner says so.
+The owner approved proposal items 1–9 and chose these directions for the open questions:
+
+1. **ADR-0028 item 7 — option (a) with a narrow launcher exception.** The launcher may mount a Flatpak application's own files folder read-only from a system install (`/var/lib/flatpak/app/<id>/<arch>/<branch>/<commit>/files`). Nothing else under `/var` is allowed, nothing is mounted read-write, and the launcher never runs `flatpak run`. This amends ADR-0028 item 7 for agent-operated applications only; user-operated Flatpak GUI apps keep the item 7 decision.
+2. **Chromium's internal sandbox.** `--no-sandbox` is accepted for local pages only, labelled *Partly enforced*: the outer bwrap is the only OS boundary between web content and the browser process.
+3. **Open-web browsing waits for the Gateway** (G2/G3). No open-web instance runs before then, including under the research profile.
+4. **Gateway browsing route type** is added to the Network Gateway specification as a documentation change only. Nothing is built.
+5. **Narrow broker operations first** (navigate, read page, click, type, save). Raw CDP is not relayed to agents.
+6. **Tool Chest contract field**, not a new integration level: each tool declares whether the user or an agent operates it.
+7. **Visible instances stay deferred.**
+
+## What is not decided
+
+This acceptance does not approve the ADR-0023 evaluation order, the Tool Chest contract as a whole (still v0.1 draft), or any Gateway implementation.
