@@ -518,6 +518,11 @@ func (l *Launcher) prepare(in Spec) (Spec, []*os.File, error) {
 		files = append(files, f)
 		spec.Mounts[i].Source = real
 		spec.Mounts[i].fd = seccompFD + 1 + i
+		if isFlatpakAppFiles(real) {
+			if err := checkAppFiles(f); err != nil {
+				return fail(fmt.Errorf("mount %d: %w", i, err))
+			}
+		}
 		if spec.Mounts[i].Access == ReadWrite && !insideAny(real, roots) {
 			return fail(fmt.Errorf("mount %d is read-write but its source is not inside a writable root", i))
 		}

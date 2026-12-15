@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -25,6 +26,31 @@ func baseSpec() Spec {
 		HostHome:       testHome,
 		HostRuntimeDir: testRuntime,
 	}
+}
+
+// testAppFiles has the shape of a system Flatpak application's files folder.
+var testAppFiles = "/var/lib/flatpak/app/org.example.App/x86_64/stable/" + strings.Repeat("0123456789abcdef", 4) + "/files"
+
+func TestArgsAcceptsReadOnlyFlatpakAppFiles(t *testing.T) {
+	s := baseSpec()
+	s.Mounts[1] = Mount{Source: testAppFiles, Dest: "/app", Access: ReadOnly}
+	got, err := Args(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"--ro-bind", testAppFiles, "/app"}
+	if !containsRun(got, want) {
+		t.Fatalf("args lack %q: %q", want, got)
+	}
+}
+
+func containsRun(args, run []string) bool {
+	for i := 0; i+len(run) <= len(args); i++ {
+		if slices.Equal(args[i:i+len(run)], run) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestArgsExactLayout(t *testing.T) {
@@ -183,6 +209,30 @@ func TestArgsRefusals(t *testing.T) {
 		{"mount inside etc", func(s *Spec) { s.Mounts[1].Source = "/etc/ssl" }},
 		{"mount inside var", func(s *Spec) { s.Mounts[1].Source = "/var/lib/docker" }},
 		{"mount var", func(s *Spec) { s.Mounts[1].Source = "/var" }},
+		{"flatpak app files read-write", func(s *Spec) { s.Mounts[1].Source = testAppFiles; s.Mounts[1].Access = ReadWrite }},
+		{"flatpak active link", func(s *Spec) {
+			s.Mounts[1].Source = "/var/lib/flatpak/app/org.example.App/x86_64/stable/active/files"
+		}},
+		{"flatpak below app files", func(s *Spec) { s.Mounts[1].Source = testAppFiles + "/bin" }},
+		{"flatpak commit folder", func(s *Spec) { s.Mounts[1].Source = strings.TrimSuffix(testAppFiles, "/files") }},
+		{"flatpak short commit", func(s *Spec) {
+			s.Mounts[1].Source = "/var/lib/flatpak/app/org.example.App/x86_64/stable/" + strings.Repeat("a", 63) + "/files"
+		}},
+		{"flatpak upper-case commit", func(s *Spec) {
+			s.Mounts[1].Source = "/var/lib/flatpak/app/org.example.App/x86_64/stable/" + strings.Repeat("A", 64) + "/files"
+		}},
+		{"flatpak two-part id", func(s *Spec) {
+			s.Mounts[1].Source = "/var/lib/flatpak/app/example.App/x86_64/stable/" + strings.Repeat("a", 64) + "/files"
+		}},
+		{"flatpak runtime files", func(s *Spec) {
+			s.Mounts[1].Source = "/var/lib/flatpak/runtime/org.example.Platform/x86_64/stable/" + strings.Repeat("a", 64) + "/files"
+		}},
+		{"flatpak repo", func(s *Spec) { s.Mounts[1].Source = "/var/lib/flatpak/repo" }},
+		{"flatpak root", func(s *Spec) { s.Mounts[1].Source = "/var/lib/flatpak" }},
+		{"flatpak traversal", func(s *Spec) { s.Mounts[1].Source = testAppFiles + "/../../../../../../../lib/docker" }},
+		{"flatpak other var tree", func(s *Spec) {
+			s.Mounts[1].Source = "/var/lib/other/app/org.example.App/x86_64/stable/" + strings.Repeat("a", 64) + "/files"
+		}},
 		{"mount root home", func(s *Spec) { s.Mounts[1].Source = "/root" }},
 		{"mount X11 sockets", func(s *Spec) { s.Mounts[1].Source = "/tmp/.X11-unix" }},
 		{"mount ICE sockets", func(s *Spec) { s.Mounts[1].Source = "/tmp/.ICE-unix/1" }},

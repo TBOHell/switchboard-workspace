@@ -78,7 +78,7 @@ Host evidence: `evidence/g1/g1-followup9-chromium-offline-steamdeck-2026-12-15.t
 
 The owner approved proposal items 1–9 and chose these directions for the open questions:
 
-1. **ADR-0028 item 7 — option (a) with a narrow launcher exception.** The launcher may mount a Flatpak application's own files folder read-only from a system install (`/var/lib/flatpak/app/<id>/<arch>/<branch>/<commit>/files`). Nothing else under `/var` is allowed, nothing is mounted read-write, and the launcher never runs `flatpak run`. This amends ADR-0028 item 7 for agent-operated applications only; user-operated Flatpak GUI apps keep the item 7 decision.
+1. **ADR-0028 item 7 — option (a) with a narrow launcher exception.** The launcher may mount a Flatpak application's own files folder read-only from a system install (`/var/lib/flatpak/app/<id>/<arch>/<branch>/<commit>/files`). Nothing else under `/var` is allowed, nothing is mounted read-write, and the launcher never runs `flatpak run`. This amends ADR-0028 item 7 for agent-operated applications only; user-operated Flatpak GUI apps keep the item 7 decision. Built on `impl/launcher-flatpak-app` (2026-12-15); see the sandbox manager specification.
 2. **Chromium's internal sandbox.** `--no-sandbox` is accepted for local pages only, labelled *Partly enforced*: the outer bwrap is the only OS boundary between web content and the browser process.
 3. **Open-web browsing waits for the Gateway** (G2/G3). No open-web instance runs before then, including under the research profile.
 4. **Gateway browsing route type** is added to the Network Gateway specification as a documentation change only. Nothing is built.

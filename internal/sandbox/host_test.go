@@ -141,6 +141,15 @@ func probeMain(mode string) int {
 	case "etc":
 		json.NewEncoder(os.Stdout).Encode(probeEtc())
 		return 0
+	case "appfiles":
+		// Reports what the sandbox sees of a read-only mount at /app.
+		// Counts and outcomes only, never names.
+		n := -1
+		if ents, err := os.ReadDir("/app"); err == nil {
+			n = len(ents)
+		}
+		fmt.Printf("app_entries>0=%t write_app=%s var=%s\n", n > 0, errName(os.WriteFile("/app/sb-probe-wrote", []byte("x"), 0o644)), statName("/var"))
+		return 0
 	}
 	return 2
 }

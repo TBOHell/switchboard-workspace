@@ -130,6 +130,23 @@ var deniedHostSources = []string{
 	"/tmp/.X11-unix", "/tmp/.ICE-unix",
 }
 
+// flatpakAppFiles is the one source allowed under /var (ADR-0029): the
+// files folder of one commit of a system-installed Flatpak application,
+// named by its commit, never by the "active" link. It may only be mounted
+// read-only. Nothing above or below it, and no runtime, repo or user data
+// folder, matches.
+var flatpakAppFiles = regexp.MustCompile(`^/var/lib/flatpak/app/` +
+	`[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*){2,}/` + // application ID
+	`[a-z0-9_]+/` + // architecture
+	`[A-Za-z0-9_][A-Za-z0-9_.-]*/` + // branch
+	`[0-9a-f]{64}/files$`) // commit
+
+// isFlatpakAppFiles reports whether p has the shape of a Flatpak
+// application's files folder.
+func isFlatpakAppFiles(p string) bool {
+	return flatpakAppFiles.MatchString(p) && filepath.Clean(p) == p
+}
+
 // deniedEnv names reach host services or change how programs load code.
 var deniedEnv = map[string]bool{
 	"SSH_AUTH_SOCK":            true,
@@ -273,7 +290,14 @@ func validate(spec Spec) error {
 			return fmt.Errorf("mount %d source is the host root", i)
 		}
 		inHome := within(m.Source, spec.HostHome)
+		appFiles := isFlatpakAppFiles(m.Source)
+		if appFiles && m.Access != ReadOnly {
+			return fmt.Errorf("mount %d source is a Flatpak application's files folder, which may only be mounted read-only", i)
+		}
 		for _, d := range deniedHostSources {
+			if appFiles && d == "/var" {
+				continue
+			}
 			if !inHome && within(m.Source, d) {
 				return fmt.Errorf("mount %d source %s is inside %s", i, m.Source, d)
 			}

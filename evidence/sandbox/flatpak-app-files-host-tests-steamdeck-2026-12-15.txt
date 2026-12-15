@@ -1,0 +1,22 @@
+# Sandbox launcher: host test of the read-only Flatpak application files mount (ADR-0029 item 1)
+# host: Steam Deck (x86_64), Desktop Mode, bubblewrap 0.12.0, 2026-12-15
+# command: SWITCHBOARD_HOST_TESTS=1 go test -count=3 -v ./internal/sandbox/
+#   (whole package, unit and host tests: 714 PASS, 0 FAIL, 0 SKIP over 3 runs; afterwards 0 sb-sandbox-* units
+#    remained). Every line below appeared identically in all 3 runs.
+# setup: FlatpakAppFiles resolves the system install's "active" link for org.chromium.Chromium (x86_64, stable)
+#   to /var/lib/flatpak/app/<id>/<arch>/<branch>/<64-hex commit>/files. The launcher pins it, checks the pinned
+#   path has that shape and is a root-owned directory not writable by group or others, and mounts it read-only
+#   at /app with --ro-bind-fd. The probe (the test binary) runs in mode "appfiles".
+# app_entries>0: /app lists at least one entry (count only, no names)
+# write_app: create a file in /app; var: stat /var inside the sandbox
+# refused lines: a launch with that mount source returned an error before bwrap started
+flatpak-app-files: app_entries>0=true write_app=EROFS var=ENOENT
+refused read-write: true            (the same files folder, read-write)
+refused active link: true           (<branch>/active/files, not the commit path)
+refused commit folder: true         (<commit>, one level above files)
+refused apps folder: true           (/var/lib/flatpak/app)
+refused flatpak root: true          (/var/lib/flatpak)
+# Not tested on the host: a matching path that is not root-owned (no such folder can be made under /var
+#   without root). The unit test TestCheckAppFilesRefusesNonRootOrFile covers the check on a temporary folder.
+# Not shown: running the application from /app under the launcher. The G1 ADR-0029 drill ran Chromium from a
+#   copy of these files; this test covers the mount only.
