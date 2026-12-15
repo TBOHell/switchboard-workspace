@@ -121,11 +121,11 @@ Evidence: `evidence/sandbox/overlay-drill-steamdeck-2026-12-15.txt` (hand-run dr
 Also on 2026-12-15 the owner kept `/opt`, `/srv`, `/mnt` and `/media` allowed as read-only mount sources ("your recomendations"): they hold plain files, not host services, and a folder there is mounted only when a session names it. Removable media under `/run/media` stays refused with the rest of `/run`, which holds the session bus and other host service sockets; opening the owner's own card folder alone can be revisited if projects move to an SD card. The real exposure is what a session's folders contain and whether it has network: until the Gateway mediates research traffic, research sessions should only get folders whose contents may go online. Unit tests pin both rules (`internal/sandbox/bwrap_test.go`).
 
 Also on 2026-12-15 the owner decided the apply-path questions ("Your recommendations keep working"):
-1. The work folder (`~/Switchboard/work` by default) is its own setting, separate from the Switchboard home. Core checks that it does not overlap Switchboard storage or any registered original.
+1. The work folder (`~/Switchboard/work` by default) is its own setting, separate from the Switchboard home. Core checks that it does not overlap Switchboard storage or any registered original. The check is built on `impl/work-folder` (unit tests only, not wired into Core yet).
 2. A submission is accepted or rejected whole at first; per-file acceptance can come later.
 3. Git projects apply as a commit on a task branch through the Repository Manager; a submission that changes anything under `.git` is refused.
 4. Rejected changes folders are kept 7 days, then removed; they count against the 50 GiB free-disk floor.
-5. The approved research profile gets a short fixed read-only list of host `/etc` files for DNS and certificates. The list is part of the launcher, not something a caller can name, and no other `/etc` file is mounted. Built on `impl/launcher-etc` (see the sandbox manager specification); the other four are not built yet.
+5. The approved research profile gets a short fixed read-only list of host `/etc` files for DNS and certificates. The list is part of the launcher, not something a caller can name, and no other `/etc` file is mounted. Built on `impl/launcher-etc` (see the sandbox manager specification); item 1's check is built on `impl/work-folder`; items 2 to 4 are not built yet.
 
 Also on 2026-12-15 the owner accepted ADR-0029, which amends item 7 for agent-operated applications only: the launcher may mount a system Flatpak app's own files folder (`/var/lib/flatpak/app/<id>/<arch>/<branch>/<commit>/files`) read-only. Nothing else under `/var` is allowed and `flatpak run` is never used.
 

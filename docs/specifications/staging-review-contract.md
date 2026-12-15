@@ -54,8 +54,8 @@ A disk-backed sandbox session (ADR-0028, copy-on-write work folders) leaves its 
 
 Evidence: unit tests in `internal/staging` and the host test `TestHostReadChangesFromRealOverlay`, which reads a changes folder written by a real bwrap user-namespace overlay, seals it and re-verifies it with `VerifyContent` (evidence/sandbox/overlay-drill-steamdeck-2026-12-15.txt section 3; evidence/staging/manifest-host-test-steamdeck-2026-12-15.txt). The apply handlers that consume the submission are not built yet, so nothing here is a claim that apply enforces these checks.
 
-Owner decisions (2026-12-15; not built):
-- **Work folder.** The work folder (`~/Switchboard/work` by default) is its own setting, separate from the Switchboard home. Core refuses a work folder that overlaps Switchboard storage or any registered original, in either direction.
+Owner decisions (2026-12-15; only the work-folder check is built):
+- **Work folder.** The work folder (`~/Switchboard/work` by default) is its own setting, separate from the Switchboard home. Core refuses a work folder that overlaps Switchboard storage or any registered original, in either direction. Built on `impl/work-folder` (2026-12-15): `internal/home.ResolveWork` reads `SWITCHBOARD_WORK` or defaults to `~/Switchboard/work`; `CheckWork` compares paths after resolving symlinks in their existing part and also refuses `/`, `/tmp`, `/var/tmp` and the user's home; `EnsureWork` creates the folder with mode 0700 and refuses an existing symlink, non-directory, folder owned by another user or non-private folder without changing it. Unit tests only. Nothing calls it yet: there is no originals registry for it to read and no command creates the work folder.
 - **Acceptance unit.** A submission is accepted or rejected whole. Per-path acceptance can be added later as a new revision.
 - **Git projects.** Changes apply as a commit on a task branch through the Repository Manager, not as direct file writes. A submission with any path under `.git` is refused.
 - **Rejected changes.** Rejected changes folders are kept 7 days, then removed. They count against the 50 GiB free-disk floor.

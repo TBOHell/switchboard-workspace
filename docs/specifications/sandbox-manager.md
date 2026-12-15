@@ -84,7 +84,7 @@ The owner chose overlays over copies (ADR-0028). The table above describes what 
 - Editing part of a large file copies the whole file into the changes folder.
 - The original must not change while an overlay sits on it; Core pauses Live monitoring for it or refuses to start the session.
 - The overlay's internal work folder is left with mode 000; cleanup must restore permissions before removing it.
-- The Switchboard work folder is `~/Switchboard/work` (owner, 2026-12-15). It is scratch: the Asset Registry never catalogues it, and it must not overlap Switchboard's own storage (database, Managed store).
+- The Switchboard work folder is `~/Switchboard/work` (owner, 2026-12-15). It is scratch: the Asset Registry never catalogues it, and it must not overlap Switchboard's own storage (database, Managed store). The check is `internal/home.CheckWork` (see the staging review contract); it is not wired into Core yet.
 
 The high-risk copy (current behaviour, until the overlay replaces it) keeps permission bits only and refuses symlinks, special files, more than 100,000 files or more than 1 GiB; nothing is skipped silently.
 
