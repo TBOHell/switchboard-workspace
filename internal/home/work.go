@@ -158,3 +158,25 @@ func sharedFolders() []string {
 	}
 	return list
 }
+
+// CheckOriginal refuses an original that overlaps the Switchboard home, in
+// either direction and after resolving symlinks. Switchboard's own storage
+// (journal, evidence, locks) must never become a folder that apply writes
+// to, and an original must never contain it.
+func CheckOriginal(original, switchboardHome string) error {
+	if original == "" || switchboardHome == "" {
+		return errors.New("empty original or Switchboard home")
+	}
+	o, err := canonical(original)
+	if err != nil {
+		return fmt.Errorf("original: %w", err)
+	}
+	h, err := canonical(switchboardHome)
+	if err != nil {
+		return fmt.Errorf("Switchboard home: %w", err)
+	}
+	if overlaps(o, h) {
+		return errors.New("original overlaps the Switchboard home")
+	}
+	return nil
+}

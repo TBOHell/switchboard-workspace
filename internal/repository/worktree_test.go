@@ -375,3 +375,47 @@ func TestNewWorktreeManagerRequiresTrustedRegistry(t *testing.T) {
 		t.Fatal("worktree manager must require a trusted repository registry")
 	}
 }
+
+func TestAdmittingRegistryRefusesBeforeStoring(t *testing.T) {
+	if _, err := NewAdmittingRegistry(nil); err == nil {
+		t.Fatal("admitting registry accepted a nil admission check")
+	}
+	_, registration, _, _ := newWorktreeFixture(t)
+	refuse := errors.New("overlaps the work folder")
+	var got []string
+	registry, err := NewAdmittingRegistry(func(paths ...string) error {
+		got = append([]string(nil), paths...)
+		return refuse
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Register(context.Background(), registration); !errors.Is(err, refuse) {
+		t.Fatalf("register error = %v, want admission refusal", err)
+	}
+	if len(got) != 2 || !filepath.IsAbs(got[0]) || !filepath.IsAbs(got[1]) {
+		t.Fatalf("admission saw %v, want canonical repository and worktree roots", got)
+	}
+	if _, err := registry.Resolve(context.Background(), registration.ProjectID, registration.RepositoryID); !errors.Is(err, ErrRepositoryRegistrationNotFound) {
+		t.Fatalf("refused registration was stored: %v", err)
+	}
+
+	// Negative control: the same registration is stored when admitted, and
+	// an identical re-registration is not re-admitted.
+	calls := 0
+	registry, err = NewAdmittingRegistry(func(...string) error { calls++; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := registry.Register(context.Background(), registration); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := registry.Resolve(context.Background(), registration.ProjectID, registration.RepositoryID); err != nil {
+		t.Fatalf("admitted registration not stored: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("admission calls = %d, want 1", calls)
+	}
+}

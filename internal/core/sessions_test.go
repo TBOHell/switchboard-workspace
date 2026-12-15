@@ -64,6 +64,21 @@ func TestStartSessionsReady(t *testing.T) {
 	if s.Work != "/w/work" || s.Launcher != f.started {
 		t.Fatalf("sessions = %+v", s)
 	}
+	// Registration after startup runs the same check with the new folder
+	// added to the startup originals.
+	if err := s.AdmitOriginal("/p/two"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.ensured, []string{"/w/work", "/state/switchboard", "/p/one", "/p/two"}) {
+		t.Fatalf("admission checked %q", f.ensured)
+	}
+	f.ensureErr = errors.New("work folder overlaps registered original 2")
+	if err := s.AdmitOriginal("/w"); err == nil {
+		t.Fatal("overlapping registration accepted")
+	}
+	if err := s.AdmitOriginal("/state/switchboard/x"); err == nil {
+		t.Fatal("registration inside the Switchboard home accepted")
+	}
 }
 
 func TestStartSessionsBlocked(t *testing.T) {
@@ -102,6 +117,9 @@ func TestStartSessionsBlocked(t *testing.T) {
 			if f.ensureErr != nil || f.workErr != nil {
 				if f.started.WorkFolder != "" || len(f.started.WritableRoots) != 0 || s.Work != "" {
 					t.Fatalf("refused work folder was set: %+v", f.started)
+				}
+				if err := s.AdmitOriginal("/p/new"); !errors.Is(err, ErrWorkNotVerified) {
+					t.Fatalf("registration with an unverified work folder: %v", err)
 				}
 			}
 		})

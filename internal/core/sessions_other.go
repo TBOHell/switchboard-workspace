@@ -10,8 +10,9 @@ import (
 // Sessions is the Sandbox Manager state Core holds after startup. On this
 // platform there is no sandbox, so agent sessions are always blocked.
 type Sessions struct {
-	Work string
-	Err  error
+	Work  string
+	Err   error
+	guard *workGuard // always nil: AdmitOriginal refuses
 }
 
 // Blocked reports whether agent sessions may not start.

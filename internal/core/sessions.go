@@ -19,6 +19,7 @@ type Sessions struct {
 	Launcher *sandbox.Launcher
 	Ready    *sandbox.Readiness
 	Err      error
+	guard    *workGuard
 }
 
 // Blocked reports whether agent sessions may not start.
@@ -56,8 +57,8 @@ var defaultSessionDeps = sessionDeps{
 //
 // Recovery runs even when the work folder is refused, so left-over scopes
 // are still cleaned up; sessions stay blocked. originals are the registered
-// originals known at startup. A registration made later must be checked
-// against Work again before it is used.
+// originals known at startup. A registration made later goes through
+// AdmitOriginal, which runs the same check with the new folder added.
 func StartSessions(ctx context.Context, switchboardHome string, originals []string, audit func(Recovered)) Sessions {
 	if audit == nil {
 		return Sessions{Err: errors.New("sandbox startup needs an audit callback")}
@@ -84,6 +85,9 @@ func startSessions(ctx context.Context, d sessionDeps, switchboardHome string, o
 	}
 	if workErr == nil {
 		s.Work = work
+		s.guard = &workGuard{work: work, home: switchboardHome,
+			originals: append([]string(nil), originals...), ensure: d.ensureWork,
+			original: home.CheckOriginal}
 		l.WritableRoots = []string{work}
 		l.WorkFolder = work
 	}

@@ -175,3 +175,26 @@ func TestEnsureWorkRefusesWithoutChanging(t *testing.T) {
 		t.Fatalf("EnsureWork(file) = %v", err)
 	}
 }
+
+func TestCheckOriginalRefusesSwitchboardHome(t *testing.T) {
+	base := t.TempDir()
+	sbHome := filepath.Join(base, "switchboard")
+	project := filepath.Join(base, "project")
+	for _, d := range []string{sbHome, project, filepath.Join(sbHome, "inner")} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(base, "link")
+	if err := os.Symlink(filepath.Join(sbHome, "inner"), link); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{sbHome, filepath.Join(sbHome, "inner"), base, link, ""} {
+		if err := CheckOriginal(p, sbHome); err == nil {
+			t.Fatalf("%q accepted", p)
+		}
+	}
+	if err := CheckOriginal(project, sbHome); err != nil {
+		t.Fatalf("separate project refused: %v", err)
+	}
+}

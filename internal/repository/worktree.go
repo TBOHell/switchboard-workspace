@@ -43,10 +43,25 @@ type RepositoryRegistry interface {
 type InMemoryRepositoryRegistry struct {
 	mu            sync.RWMutex
 	registrations map[string]RepositoryRegistration
+	admit         func(paths ...string) error
 }
 
+// NewInMemoryRepositoryRegistry has no admission check. It is for tests and
+// tools that run no agent sessions; a Core registry must be built with
+// NewAdmittingRegistry (no production code builds a registry yet).
 func NewInMemoryRepositoryRegistry() *InMemoryRepositoryRegistry {
 	return &InMemoryRepositoryRegistry{registrations: make(map[string]RepositoryRegistration)}
+}
+
+// NewAdmittingRegistry passes the canonical repository root and worktree
+// root of every new registration to admit before it is stored. Core passes
+// Sessions.AdmitOriginal, so a registration that overlaps the work folder
+// agents write to is refused (core: work folder check at registration).
+func NewAdmittingRegistry(admit func(paths ...string) error) (*InMemoryRepositoryRegistry, error) {
+	if admit == nil {
+		return nil, errors.New("admission check is required")
+	}
+	return &InMemoryRepositoryRegistry{registrations: make(map[string]RepositoryRegistration), admit: admit}, nil
 }
 
 func (registry *InMemoryRepositoryRegistry) Register(ctx context.Context, registration RepositoryRegistration) error {
@@ -73,6 +88,11 @@ func (registry *InMemoryRepositoryRegistry) Register(ctx context.Context, regist
 			return nil
 		}
 		return ErrRepositoryRegistrationConflict
+	}
+	if registry.admit != nil {
+		if err := registry.admit(registration.Path, registration.WorktreeRoot); err != nil {
+			return err
+		}
 	}
 	registry.registrations[key] = registration
 	return nil
