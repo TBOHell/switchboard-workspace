@@ -250,3 +250,32 @@ func TestJournalHelperProcess(t *testing.T) {
 		os.Exit(4)
 	}
 }
+
+func TestLookupNeverCreates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "journal", "ops.jsonl")
+	j, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := j.Lookup(""); err == nil {
+		t.Fatal("empty key accepted")
+	}
+	if _, ok, err := j.Lookup("req-1"); err != nil || ok {
+		t.Fatalf("missing key: %v %v", ok, err)
+	}
+	// Lookup must not have begun the operation.
+	if _, created, err := j.Begin("req-1", Digest([]byte("a"))); err != nil || !created {
+		t.Fatalf("Begin after Lookup: %v %v", created, err)
+	}
+	rec, ok, err := j.Lookup("req-1")
+	if err != nil || !ok || rec.State != "pending" {
+		t.Fatalf("pending: %#v %v %v", rec, ok, err)
+	}
+	if _, err := j.Complete("req-1", []byte(`{"ok":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	rec, ok, err = j.Lookup("req-1")
+	if err != nil || !ok || rec.State != "completed" || string(rec.Result) != `{"ok":true}` {
+		t.Fatalf("completed: %#v %v %v", rec, ok, err)
+	}
+}

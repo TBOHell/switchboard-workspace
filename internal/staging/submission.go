@@ -10,6 +10,7 @@ import (
 	"path"
 	"reflect"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -17,11 +18,11 @@ import (
 // (staging-review-contract section 9).
 const SubmissionType = "sandbox-work-folder"
 
-const submissionSchema = 1
+const submissionSchema = 2
 
 // Submission is the immutable record of one sandbox work-folder result: who
-// produced it, the change manifest and the state of the originals it was
-// read against. Its digest binds review and approval to exactly this content;
+// produced it, the change manifest, the launch base it was sealed against
+// (by digest) and, for each touched path, the original as it was at launch. Its digest binds review and approval to exactly this content;
 // a changed result needs a new revision and a new approval.
 type Submission struct {
 	Schema     int         `json:"schema"`
@@ -35,6 +36,7 @@ type Submission struct {
 	CreatedAt  time.Time   `json:"created_at"`
 	Changes    []Change    `json:"changes"`
 	TotalBytes int64       `json:"total_bytes"`
+	LaunchBase string      `json:"launch_base"`
 	Base       []BaseEntry `json:"base"`
 }
 
@@ -64,9 +66,24 @@ func invalid(format string, args ...any) error {
 }
 
 // NewSubmission builds and validates a submission from a manifest and the
-// base recorded for it. Slices are copied so later changes to m or base do
-// not alter the submission.
-func NewSubmission(meta Meta, m Manifest, base []BaseEntry) (Submission, error) {
+// session's launch base. The launch base must belong to the same session,
+// project and task. The base of each touched path is taken from the launch
+// base; a change that does not fit it (an addition over an original that
+// existed at launch, or a change to one that did not) means the originals
+// moved on since launch and returns ErrStale. Slices are copied so later
+// changes to m do not alter the submission.
+func NewSubmission(meta Meta, m Manifest, lb LaunchBase) (Submission, error) {
+	lbDigest, err := lb.Digest()
+	if err != nil {
+		return Submission{}, err
+	}
+	if lb.Session != meta.Session || lb.Project != meta.Project || lb.Task != meta.Task {
+		return Submission{}, invalid("launch base belongs to another session, project or task")
+	}
+	base, stale := lb.baseFor(m.Changes)
+	if len(stale) > 0 {
+		return Submission{}, fmt.Errorf("%w since launch: %s", ErrStale, strings.Join(stale, ", "))
+	}
 	s := Submission{
 		Schema:     submissionSchema,
 		ID:         meta.ID,
@@ -79,10 +96,49 @@ func NewSubmission(meta Meta, m Manifest, base []BaseEntry) (Submission, error) 
 		CreatedAt:  meta.Created.UTC().Round(0),
 		Changes:    append([]Change{}, m.Changes...),
 		TotalBytes: m.TotalBytes,
-		Base:       append([]BaseEntry{}, base...),
+		LaunchBase: lbDigest,
+		Base:       base,
 	}
 	if err := s.Validate(); err != nil {
 		return Submission{}, err
+	}
+	return s, nil
+}
+
+// Seal reads the changes folder and builds the submission against the
+// session's launch base, then checks that every original the changes touch
+// is still as it was at launch. An original edited after launch, a replaced
+// originals folder, or a change that no longer fits the launch state all
+// return ErrStale: the result must not be reviewed as if it applied to the
+// current originals.
+func Seal(upper, originals string, meta Meta, lb LaunchBase, limits Limits) (Submission, error) {
+	r := &reader{upper: upper, lower: originals, limits: limits, isWhiteout: isDeviceWhiteout, hasAttr: hasXattr}
+	return sealWith(r, originals, meta, lb)
+}
+
+func sealWith(r *reader, originals string, meta Meta, lb LaunchBase) (Submission, error) {
+	if err := lb.Validate(); err != nil {
+		return Submission{}, err
+	}
+	root, err := lb.openLaunchRoot(originals)
+	if err != nil {
+		return Submission{}, err
+	}
+	defer syscall.Close(root)
+	m, err := r.read()
+	if err != nil {
+		return Submission{}, err
+	}
+	s, err := NewSubmission(meta, m, lb)
+	if err != nil {
+		return Submission{}, err
+	}
+	stale, err := checkBaseAt(root, s.Base, lb.checkBudget())
+	if err != nil {
+		return Submission{}, err
+	}
+	if len(stale) > 0 {
+		return Submission{}, fmt.Errorf("%w since launch: %s", ErrStale, strings.Join(stale, ", "))
 	}
 	return s, nil
 }
@@ -111,6 +167,9 @@ func (s Submission) Validate() error {
 	}
 	if s.Changes == nil || s.Base == nil {
 		return invalid("changes and base must be present")
+	}
+	if !isHexDigest(s.LaunchBase) {
+		return invalid("launch_base must be a SHA-256 hex digest")
 	}
 
 	// Changes: manifest order, at most a deletion then an addition per path.
@@ -295,7 +354,7 @@ func DecodeSubmission(data []byte) (Submission, error) {
 
 // VerifyContent re-reads the changes folder and fails with ErrTampered unless
 // it yields exactly the submission's manifest. Apply calls it after approval
-// and immediately before writing, together with CheckBase.
+// and immediately before writing.
 func VerifyContent(upper, lower string, s Submission, limits Limits) error {
 	r := &reader{upper: upper, lower: lower, limits: limits, isWhiteout: isDeviceWhiteout, hasAttr: hasXattr}
 	return verifyWith(r, s)
@@ -372,8 +431,7 @@ func Approve(s Submission, reviewer, operation, target string, now time.Time, tt
 
 // CheckApproval fails with ErrApproval unless a approves exactly s for this
 // operation on this target and has not expired at now. It does not check
-// the changes folder or the originals; apply also needs VerifyContent and
-// CheckBase.
+// the changes folder or the originals; Apply checks those itself.
 func CheckApproval(s Submission, a Approval, operation, target string, now time.Time) error {
 	d, err := s.Digest()
 	if err != nil {

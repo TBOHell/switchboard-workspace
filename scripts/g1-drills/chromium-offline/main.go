@@ -98,6 +98,14 @@ func main() {
 		out("flatpak_files_mount_error", err)
 	}
 
+	// The launch base: the originals as they were when the session started.
+	lb, err := staging.RecordLaunchBase(base, staging.LaunchIdentity{Session: "sess-drill", Project: "proj-drill",
+		Task: "task-drill", Target: "proj-drill/base"}, staging.SnapshotLimits{MaxEntries: 1000, MaxBytes: 64 << 20}, time.Now())
+	if err != nil {
+		out("staging_launch_base_error", err)
+		return
+	}
+
 	// 2. Chromium with its own sandbox enabled.
 	a := runBrowser(l, *app, work, outbox, limits, nil, false)
 	out("own_sandbox_started", a.started)
@@ -127,13 +135,8 @@ func main() {
 	for _, c := range m.Changes {
 		out("staging_change", fmt.Sprintf("%s kind=%s type=%s size=%d sha256=%s", c.Path, c.Kind, c.Type, c.Size, c.SHA256))
 	}
-	be, err := staging.RecordBase(base, m)
-	if err != nil {
-		out("staging_base_error", err)
-		return
-	}
-	sub, err := staging.NewSubmission(staging.Meta{ID: "sub-drill9", Revision: 1, Project: "proj-drill",
-		Task: "task-drill", Session: "sess-drill", Actor: "agent-drill", Created: time.Now()}, m, be)
+	sub, err := staging.Seal(outbox, base, staging.Meta{ID: "sub-drill9", Revision: 1, Project: "proj-drill",
+		Task: "task-drill", Session: "sess-drill", Actor: "agent-drill", Created: time.Now()}, lb, sl)
 	if err != nil {
 		out("staging_submission_error", err)
 		return

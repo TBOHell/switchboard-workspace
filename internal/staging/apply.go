@@ -2,16 +2,14 @@ package staging
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"reflect"
 	"strconv"
 	"strings"
 	"syscall"
@@ -32,19 +30,23 @@ const (
 	OutcomeStale    = "stale"    // the originals moved on; nothing written
 	OutcomeTampered = "tampered" // the changes folder changed; nothing written
 	OutcomeFailed   = "failed"   // an error before the first write; nothing written
-	OutcomePartial  = "partial"  // a write failed after some changes were written
+	OutcomePartial  = "partial"  // the apply stopped after writing some changes
 )
 
 var (
 	// ErrGitProject means the target is a Git project or a change touches
 	// .git; such results are applied by the Repository Manager instead.
 	ErrGitProject = errors.New("Git projects are applied through the Repository Manager")
-	// ErrStale means the originals no longer match the submission's base.
-	ErrStale = errors.New("originals changed since the submission was read")
+	// ErrStale means an original the submission touches is no longer as it
+	// was when the session launched.
+	ErrStale = errors.New("originals changed since the session launched")
+	// ErrBusy means another Switchboard apply to the same originals folder is
+	// running. Nothing was recorded; the same revision can be applied later.
+	ErrBusy = errors.New("another apply to these originals is in progress")
 	// ErrIncomplete means an earlier apply of this revision started and never
 	// recorded an outcome (for example the process died). Nothing is retried
-	// automatically; the owner must inspect the originals.
-	ErrIncomplete = errors.New("an earlier apply of this revision did not finish")
+	// automatically; RecoverApply records what was written.
+	ErrIncomplete = errors.New("an earlier apply of this revision did not finish; run recovery")
 	// ErrPartial means the apply stopped after writing some changes.
 	ErrPartial = errors.New("apply stopped part-way")
 	// ErrApplyFailed means the apply failed before writing anything.
@@ -52,43 +54,80 @@ var (
 )
 
 // ApplyRequest is one whole-submission apply (owner decision b): every change
-// in the submission, or nothing if a check fails before the first write.
+// in the submission, or as many as can be written before an original is
+// found to have changed.
 type ApplyRequest struct {
 	Submission Submission
 	Approval   Approval
-	// Target is the project-scoped identifier the approval names.
+	// Target is the project-scoped identifier the approval names. It must
+	// also be the target the launch base was recorded for.
 	Target string
+	// Launch is the session's launch base; its digest must be the one the
+	// submission was sealed against.
+	Launch LaunchBase
 	// Upper is the session's changes folder; Originals is the folder the
 	// session saw as its lower layer and that the changes are written to.
 	Upper, Originals string
-	Limits           Limits
-	Now              time.Time
+	// LockDir and EvidenceDir are Core-owned private folders: per-originals
+	// apply locks, and per-apply step logs and copies of replaced originals.
+	LockDir, EvidenceDir string
+	Limits               Limits
+	Now                  time.Time
 }
 
 // ApplyResult is the recorded outcome of an apply. Replayed is set when the
 // result comes from the journal rather than from this call.
 type ApplyResult struct {
-	Outcome  string   `json:"outcome"`
-	Applied  int      `json:"applied"`
-	Total    int      `json:"total"`
-	Stale    []string `json:"stale,omitempty"`
-	Reason   string   `json:"reason,omitempty"`
-	Replayed bool     `json:"-"`
+	Outcome string `json:"outcome"`
+	Applied int    `json:"applied"`
+	Total   int    `json:"total"`
+	// Stale lists originals found changed since launch.
+	Stale []string `json:"stale,omitempty"`
+	// Kept lists temporary entries left beside an original because both
+	// versions had to be kept (never deleted automatically).
+	Kept []string `json:"kept,omitempty"`
+	// Evidence names the folder under EvidenceDir holding the step log and
+	// the copies of replaced originals.
+	Evidence  string `json:"evidence,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+	Recovered bool   `json:"recovered,omitempty"`
+	Replayed  bool   `json:"-"`
 }
+
+// Test hooks. applyHook runs before each change is written; the skip knobs
+// turn single protections off so tests can show each one is what prevents
+// an overwrite (negative controls). testSkipWriteCheck turns off both
+// write-time checks: the displaced-original check and the evidence backup
+// comparison. All are nil/false outside tests.
+var (
+	applyHook          func(point, path string) error
+	testSkipLock       bool
+	testSkipBaseCheck  bool
+	testSkipWriteCheck bool
+)
 
 // Apply writes an approved submission into plain-file originals.
 //
-// Before the journal is touched it validates the submission, refuses any
-// change under .git and any Originals folder that has a .git entry, and
-// checks the approval. It then claims the revision in the journal, so a
+// Before the journal is touched it validates the submission and its launch
+// base, refuses any change under .git and any Originals folder that has a
+// .git entry, checks the approval, checks that Originals is still the folder
+// recorded at launch, and takes the apply lock for that folder (ErrBusy if
+// another apply holds it). It then claims the revision in the journal, so a
 // revision is applied at most once and a repeat returns the recorded result.
-// Immediately before writing it re-reads the changes folder (VerifyContent)
-// and the originals (CheckBase). Writes never follow symlinks in Originals;
-// new file content is copied to a temporary file in the target folder,
-// checked against the recorded SHA-256 and renamed into place.
 //
-// The apply is not atomic across files: a failure part-way is recorded as
-// OutcomePartial, and a crash leaves the record pending (ErrIncomplete).
+// Under the lock it re-reads the changes folder (VerifyContent) and checks
+// every touched original against the launch base. Each write is then
+// checked again at the moment it happens: new entries are renamed in with
+// RENAME_NOREPLACE; an original being replaced is swapped out atomically
+// (RENAME_EXCHANGE) and compared with the launch base, and if it changed it
+// is swapped back; a deleted original is moved aside and compared the same
+// way. A replaced or deleted original is copied into the evidence folder,
+// and the copy verified, before it is removed. The first original found to
+// have changed stops the apply.
+//
+// The lock is advisory: it orders Switchboard applies only. Another
+// application writing the same files is detected by the per-write checks,
+// not prevented; see staging-review-contract for the limits.
 func Apply(j *journal.Journal, req ApplyRequest) (ApplyResult, error) {
 	r := &reader{upper: req.Upper, lower: req.Originals, limits: req.Limits, isWhiteout: isDeviceWhiteout, hasAttr: hasXattr}
 	return applyWith(j, req, r)
@@ -96,23 +135,17 @@ func Apply(j *journal.Journal, req ApplyRequest) (ApplyResult, error) {
 
 func applyWith(j *journal.Journal, req ApplyRequest, r *reader) (ApplyResult, error) {
 	s := req.Submission
-	if err := s.Validate(); err != nil {
-		return ApplyResult{}, err
-	}
-	if !filepath.IsAbs(req.Originals) || filepath.Clean(req.Originals) != req.Originals {
-		return ApplyResult{}, fmt.Errorf("originals path must be absolute and clean")
-	}
-	for _, c := range s.Changes {
-		if touchesGit(c.Path) {
-			return ApplyResult{}, fmt.Errorf("%w: change to %s", ErrGitProject, c.Path)
-		}
-	}
-	if err := refuseGitFolder(req.Originals); err != nil {
-		return ApplyResult{}, err
-	}
 	if err := CheckApproval(s, req.Approval, ApplyOperation, req.Target, req.Now); err != nil {
 		return ApplyResult{}, err
 	}
+	if err := checkRequest(req); err != nil {
+		return ApplyResult{}, err
+	}
+	g, err := guard(req)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	defer g.close()
 
 	key, digest, err := applyKey(s, req.Target)
 	if err != nil {
@@ -123,19 +156,11 @@ func applyWith(j *journal.Journal, req ApplyRequest, r *reader) (ApplyResult, er
 		return ApplyResult{}, err
 	}
 	if !fresh {
-		if rec.State != "completed" {
-			return ApplyResult{}, ErrIncomplete
-		}
-		var res ApplyResult
-		if err := json.Unmarshal(rec.Result, &res); err != nil {
-			return ApplyResult{}, fmt.Errorf("journal result: %w", err)
-		}
-		res.Replayed = true
-		return res, outcomeErr(res)
+		return replay(rec)
 	}
 
 	res := ApplyResult{Total: len(s.Changes)}
-	res = applyChecked(req, r, res)
+	res = applyChecked(req, r, g, key, res)
 	data, err := json.Marshal(res)
 	if err != nil {
 		return res, err
@@ -146,30 +171,159 @@ func applyWith(j *journal.Journal, req ApplyRequest, r *reader) (ApplyResult, er
 	return res, outcomeErr(res)
 }
 
-// applyChecked runs the content and base checks and, if they pass, writes.
-func applyChecked(req ApplyRequest, r *reader, res ApplyResult) ApplyResult {
-	if err := verifyWith(r, req.Submission); err != nil {
+func replay(rec journal.Record) (ApplyResult, error) {
+	if rec.State != "completed" {
+		return ApplyResult{}, ErrIncomplete
+	}
+	var res ApplyResult
+	if err := json.Unmarshal(rec.Result, &res); err != nil {
+		return ApplyResult{}, fmt.Errorf("journal result: %w", err)
+	}
+	res.Replayed = true
+	return res, outcomeErr(res)
+}
+
+// checkRequest validates a request without touching the filesystem: the
+// submission, its launch base and their binding, and the .git refusal.
+func checkRequest(req ApplyRequest) error {
+	s, lb := req.Submission, req.Launch
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	d, err := lb.Digest()
+	if err != nil {
+		return err
+	}
+	if d != s.LaunchBase {
+		return invalid("launch base is not the one the submission was sealed against")
+	}
+	if lb.Session != s.Session || lb.Project != s.Project || lb.Task != s.Task || lb.Target != req.Target {
+		return invalid("launch base belongs to another session, project, task or target")
+	}
+	base, stale := lb.baseFor(s.Changes)
+	if len(stale) > 0 || !reflect.DeepEqual(base, s.Base) {
+		return invalid("submission base does not match its launch base")
+	}
+	if !filepath.IsAbs(req.Originals) || filepath.Clean(req.Originals) != req.Originals {
+		return errors.New("originals path must be absolute and clean")
+	}
+	for _, c := range s.Changes {
+		if touchesGit(c.Path) {
+			return fmt.Errorf("%w: change to %s", ErrGitProject, c.Path)
+		}
+	}
+	return nil
+}
+
+// applyGuard holds the open originals folder, the Core-owned folders and the
+// apply lock for the length of one apply or recovery.
+type applyGuard struct {
+	root, locks, evid, lock int
+}
+
+func (g *applyGuard) close() {
+	for _, fd := range []int{g.lock, g.root, g.evid, g.locks} {
+		if fd >= 0 {
+			syscall.Close(fd)
+		}
+	}
+}
+
+// guard opens the Core-owned folders and the originals (which must be the
+// folder recorded at launch and must not be a Git project) and takes the
+// apply lock for that folder.
+func guard(req ApplyRequest) (*applyGuard, error) {
+	g := &applyGuard{root: -1, locks: -1, evid: -1, lock: -1}
+	var err error
+	if g.locks, err = openPrivateDir(req.LockDir, "lock"); err != nil {
+		g.close()
+		return nil, err
+	}
+	if g.evid, err = openPrivateDir(req.EvidenceDir, "evidence"); err != nil {
+		g.close()
+		return nil, err
+	}
+	if g.root, err = req.Launch.openLaunchRoot(req.Originals); err != nil {
+		g.close()
+		return nil, err
+	}
+	if err := refuseGitAt(g.root); err != nil {
+		g.close()
+		return nil, err
+	}
+	if g.lock, err = lockOriginals(g.locks, req.Launch); err != nil {
+		g.close()
+		return nil, err
+	}
+	return g, nil
+}
+
+// lockOriginals takes an exclusive, non-blocking flock on a lock file named
+// for the originals folder's device and inode, so every apply to that
+// folder (whatever path names it) is serialised. The lock is released when
+// the file is closed, including when the process dies.
+func lockOriginals(locks int, lb LaunchBase) (int, error) {
+	name := fmt.Sprintf("%x-%x.lock", lb.RootDev, lb.RootIno)
+	fd, err := syscall.Openat(locks, name, syscall.O_RDWR|syscall.O_CREAT|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
+	if err != nil {
+		return -1, fmt.Errorf("apply lock: %w", err)
+	}
+	if testSkipLock {
+		return fd, nil
+	}
+	if err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		syscall.Close(fd)
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return -1, ErrBusy
+		}
+		return -1, fmt.Errorf("apply lock: %w", err)
+	}
+	return fd, nil
+}
+
+// applyChecked runs the content and launch-base checks and, if they pass,
+// writes with per-write checks.
+func applyChecked(req ApplyRequest, r *reader, g *applyGuard, key string, res ApplyResult) ApplyResult {
+	s := req.Submission
+	if err := verifyWith(r, s); err != nil {
 		res.Outcome, res.Reason = OutcomeFailed, err.Error()
 		if errors.Is(err, ErrTampered) {
 			res.Outcome = OutcomeTampered
 		}
 		return res
 	}
-	stale, err := CheckBase(req.Originals, req.Submission.Base)
+	if !testSkipBaseCheck {
+		stale, err := checkBaseAt(g.root, s.Base, req.Launch.checkBudget())
+		if err != nil {
+			res.Outcome, res.Reason = OutcomeFailed, err.Error()
+			return res
+		}
+		if len(stale) > 0 {
+			res.Outcome, res.Stale = OutcomeStale, stale
+			return res
+		}
+	}
+	ev, name, err := newEvidence(g.evid, key)
 	if err != nil {
 		res.Outcome, res.Reason = OutcomeFailed, err.Error()
 		return res
 	}
-	if len(stale) > 0 {
-		res.Outcome, res.Stale = OutcomeStale, stale
-		return res
+	defer ev.close()
+	res.Evidence = name
+	w := &writer{root: g.root, upper: req.Upper, ev: ev, b: req.Launch.checkBudget(), base: map[string]BaseEntry{}}
+	for _, e := range s.Base {
+		w.base[e.Path] = e
 	}
-	n, err := writeChanges(req.Upper, req.Originals, req.Submission.Changes)
-	res.Applied = n
+	n, err := w.writeChanges(s.Changes)
+	res.Applied, res.Stale, res.Kept = n, w.stale, w.kept
 	switch {
-	case err == nil:
+	case err == nil && len(w.stale) == 0:
 		res.Outcome = OutcomeApplied
-	case n == 0:
+	case err == nil && n == 0 && len(w.kept) == 0:
+		res.Outcome = OutcomeStale
+	case err == nil:
+		res.Outcome, res.Reason = OutcomePartial, "an original changed during the apply"
+	case n == 0 && len(w.kept) == 0:
 		res.Outcome, res.Reason = OutcomeFailed, err.Error()
 	default:
 		res.Outcome, res.Reason = OutcomePartial, err.Error()
@@ -186,15 +340,23 @@ func outcomeErr(res ApplyResult) error {
 	case OutcomeTampered:
 		return fmt.Errorf("%w: %s", ErrTampered, res.Reason)
 	case OutcomePartial:
-		return fmt.Errorf("%w: %d of %d changes written: %s", ErrPartial, res.Applied, res.Total, res.Reason)
+		msg := fmt.Sprintf("%d of %d changes written: %s", res.Applied, res.Total, res.Reason)
+		if len(res.Stale) > 0 {
+			msg += "; changed: " + strings.Join(res.Stale, ", ")
+		}
+		if len(res.Kept) > 0 {
+			msg += "; both versions kept: " + strings.Join(res.Kept, ", ")
+		}
+		return fmt.Errorf("%w: %s", ErrPartial, msg)
 	default:
 		return fmt.Errorf("%w: %s", ErrApplyFailed, res.Reason)
 	}
 }
 
 // applyKey names the journal record for one submission revision. The request
-// digest binds the submission content, operation and target, so the same
-// revision can never be applied twice, nor to a second target.
+// digest binds the submission content (which names its launch base),
+// operation and target, so the same revision can never be applied twice, nor
+// to a second target.
 func applyKey(s Submission, target string) (string, string, error) {
 	d, err := s.Digest()
 	if err != nil {
@@ -222,97 +384,6 @@ func touchesGit(p string) bool {
 	return false
 }
 
-func refuseGitFolder(originals string) error {
-	entries, err := os.ReadDir(originals)
-	if err != nil {
-		return err
-	}
-	for _, e := range entries {
-		if strings.EqualFold(e.Name(), ".git") {
-			return fmt.Errorf("%w: originals contain %s", ErrGitProject, e.Name())
-		}
-	}
-	return nil
-}
-
-// writeChanges applies changes in manifest order and returns how many were
-// written. Parents sort before children and a type change lists its deletion
-// first, so each change finds its parent folder in place. Directory modes are
-// set last, deepest first, so a read-only folder does not block its children.
-func writeChanges(upper, originals string, changes []Change) (int, error) {
-	root, err := syscall.Open(originals, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
-	if err != nil {
-		return 0, fmt.Errorf("open originals: %w", err)
-	}
-	defer syscall.Close(root)
-
-	type dirMode struct {
-		path string
-		mode uint32
-	}
-	var modes []dirMode
-	for i, c := range changes {
-		var err error
-		switch {
-		case c.Kind == Deleted:
-			err = deleteEntry(root, c)
-		case c.Type == File:
-			err = writeFile(root, upper, c)
-		case c.Type == Symlink:
-			err = writeSymlink(root, c)
-		case c.Type == Dir:
-			err = writeDir(root, c)
-			modes = append(modes, dirMode{c.Path, c.Mode})
-		default:
-			err = fmt.Errorf("unknown change type %q", c.Type)
-		}
-		if err != nil {
-			return i, fmt.Errorf("%s %s: %w", c.Kind, c.Path, err)
-		}
-	}
-	sort.SliceStable(modes, func(i, j int) bool {
-		return strings.Count(modes[i].path, "/") > strings.Count(modes[j].path, "/")
-	})
-	for _, m := range modes {
-		if err := withEntry(root, m.path, func(dir int, name string) error {
-			fd, err := syscall.Openat(dir, name, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
-			if err != nil {
-				return err
-			}
-			defer syscall.Close(fd)
-			return syscall.Fchmod(fd, m.mode)
-		}); err != nil {
-			// Every entry is written; only a directory mode is missing, so
-			// the outcome is still partial.
-			return len(changes), fmt.Errorf("mode of %s: %w", m.path, err)
-		}
-	}
-	return len(changes), nil
-}
-
-// withEntry opens the parent folder of rel under root without following
-// symlinks and calls fn with that folder and the final name.
-func withEntry(root int, rel string, fn func(dir int, name string) error) error {
-	parts := strings.Split(rel, "/")
-	dir, err := syscall.Dup(root)
-	if err != nil {
-		return err
-	}
-	for _, p := range parts[:len(parts)-1] {
-		next, err := syscall.Openat(dir, p, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
-		syscall.Close(dir)
-		if err != nil {
-			return fmt.Errorf("parent folder %s: %w", p, err)
-		}
-		dir = next
-	}
-	defer syscall.Close(dir)
-	if err := fn(dir, parts[len(parts)-1]); err != nil {
-		return err
-	}
-	return syscall.Fsync(dir)
-}
-
 // entryTypeAt reports the type of name in dir without following it.
 func entryTypeAt(dir int, name string) (EntryType, error) {
 	fd, err := syscall.Openat(dir, name, oPath|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
@@ -333,22 +404,6 @@ func entryTypeAt(dir int, name string) (EntryType, error) {
 		return Symlink, nil
 	}
 	return "", fmt.Errorf("unsupported file type %#o", st.Mode&syscall.S_IFMT)
-}
-
-func deleteEntry(root int, c Change) error {
-	return withEntry(root, c.Path, func(dir int, name string) error {
-		typ, err := entryTypeAt(dir, name)
-		if err != nil {
-			return err
-		}
-		if typ != c.Type {
-			return fmt.Errorf("found a %s, expected a %s", typ, c.Type)
-		}
-		if typ == Dir {
-			return removeTree(dir, name)
-		}
-		return unlinkat(dir, name, 0)
-	})
 }
 
 // removeTree deletes the folder name in dir and everything below it without
@@ -381,92 +436,6 @@ func removeTree(dir int, name string) error {
 	return unlinkat(dir, name, atRemoveDir)
 }
 
-func writeDir(root int, c Change) error {
-	return withEntry(root, c.Path, func(dir int, name string) error {
-		if c.Kind == Added {
-			// 0700 until the end, so children can be written whatever the
-			// final mode is.
-			return syscall.Mkdirat(dir, name, 0o700)
-		}
-		typ, err := entryTypeAt(dir, name)
-		if err != nil {
-			return err
-		}
-		if typ != Dir {
-			return fmt.Errorf("found a %s, expected a dir", typ)
-		}
-		return nil
-	})
-}
-
-func writeSymlink(root int, c Change) error {
-	return withEntry(root, c.Path, func(dir int, name string) error {
-		if err := expectAbsentOr(dir, name, c); err != nil {
-			return err
-		}
-		tmp, err := tempName(name)
-		if err != nil {
-			return err
-		}
-		if err := symlinkat(c.LinkTarget, dir, tmp); err != nil {
-			return err
-		}
-		if err := syscall.Renameat(dir, tmp, dir, name); err != nil {
-			_ = unlinkat(dir, tmp, 0)
-			return err
-		}
-		return nil
-	})
-}
-
-func writeFile(root int, upper string, c Change) error {
-	src, err := openUpperFile(upper, c.Path)
-	if err != nil {
-		return err
-	}
-	defer src.Close()
-	return withEntry(root, c.Path, func(dir int, name string) error {
-		if err := expectAbsentOr(dir, name, c); err != nil {
-			return err
-		}
-		tmp, err := tempName(name)
-		if err != nil {
-			return err
-		}
-		fd, err := syscall.Openat(dir, tmp, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0o600)
-		if err != nil {
-			return err
-		}
-		dst := os.NewFile(uintptr(fd), tmp)
-		keep := false
-		defer func() {
-			dst.Close()
-			if !keep {
-				_ = unlinkat(dir, tmp, 0)
-			}
-		}()
-		h := sha256.New()
-		n, err := io.Copy(io.MultiWriter(dst, h), io.LimitReader(src, c.Size+1))
-		if err != nil {
-			return err
-		}
-		if n != c.Size || hex.EncodeToString(h.Sum(nil)) != c.SHA256 {
-			return fmt.Errorf("%w: %s content differs from the submission", ErrTampered, c.Path)
-		}
-		if err := dst.Chmod(fs.FileMode(c.Mode)); err != nil {
-			return err
-		}
-		if err := dst.Sync(); err != nil {
-			return err
-		}
-		if err := syscall.Renameat(dir, tmp, dir, name); err != nil {
-			return err
-		}
-		keep = true
-		return nil
-	})
-}
-
 // openUpperFile opens a regular file in the changes folder without following
 // symlinks anywhere in its path.
 func openUpperFile(upper, rel string) (*os.File, error) {
@@ -486,28 +455,6 @@ func openUpperFile(upper, rel string) (*os.File, error) {
 		return nil, fmt.Errorf("%w: %s changed while it was opened", ErrTampered, rel)
 	}
 	return f, nil
-}
-
-// expectAbsentOr checks that an added entry does not exist yet and that a
-// modified entry is still of the recorded type.
-func expectAbsentOr(dir int, name string, c Change) error {
-	typ, err := entryTypeAt(dir, name)
-	if c.Kind == Added {
-		if err == nil {
-			return fmt.Errorf("a %s already exists", typ)
-		}
-		if errors.Is(err, syscall.ENOENT) {
-			return nil
-		}
-		return err
-	}
-	if err != nil {
-		return err
-	}
-	if typ != c.Type {
-		return fmt.Errorf("found a %s, expected a %s", typ, c.Type)
-	}
-	return nil
 }
 
 func tempName(name string) (string, error) {

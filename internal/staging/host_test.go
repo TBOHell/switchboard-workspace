@@ -38,6 +38,11 @@ func TestHostReadChangesFromRealOverlay(t *testing.T) {
 	write(t, lower, "mvdir/m", "m\n", 0o644)
 	write(t, lower, "file", "f\n", 0o644)
 	symlink(t, lower, "link", "keep/a")
+	id := LaunchIdentity{Session: "s", Project: "p", Task: "t", Target: "p/originals"}
+	lb, err := RecordLaunchBase(lower, id, testSnapshotLimits, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	script := `set -e
 rm -rf redo; mkdir redo; echo n > redo/new
@@ -76,21 +81,15 @@ rm link; ln -s keep/a link2`
 	if got := readFile(t, filepath.Join(lower, "keep/a")); got != "a\n" {
 		t.Fatalf("original was written: %q", got)
 	}
-	base, err := RecordBase(lower, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stale, err := CheckBase(lower, base); err != nil || len(stale) != 0 {
-		t.Fatalf("fresh base stale=%v err=%v", stale, err)
-	}
-	// Seal the real changes folder and re-verify it with the production
-	// probes; real whiteouts and opaque markers must read back identically.
+	// Seal the real changes folder against the launch base and re-verify it
+	// with the production probes; real whiteouts and opaque markers must read
+	// back identically.
 	meta := Meta{ID: "host-1", Revision: 1, Project: "p", Task: "t", Session: "s", Actor: "agent", Created: time.Now()}
-	sub, err := NewSubmission(meta, m, base)
+	limits := Limits{MaxEntries: 100, MaxFileBytes: 1 << 20, MaxTotalBytes: 1 << 20}
+	sub, err := Seal(upper, lower, meta, lb, limits)
 	if err != nil {
 		t.Fatal(err)
 	}
-	limits := Limits{MaxEntries: 100, MaxFileBytes: 1 << 20, MaxTotalBytes: 1 << 20}
 	if err := VerifyContent(upper, lower, sub, limits); err != nil {
 		t.Fatalf("untouched real changes folder: %v", err)
 	}
@@ -110,8 +109,14 @@ rm link; ln -s keep/a link2`
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := Apply(j, ApplyRequest{Submission: sub, Approval: approval, Target: "p/originals",
-		Upper: upper, Originals: lower, Limits: limits, Now: now})
+	locks, evid := filepath.Join(root, "locks"), filepath.Join(root, "evidence")
+	for _, d := range []string{locks, evid} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := Apply(j, ApplyRequest{Submission: sub, Approval: approval, Target: "p/originals", Launch: lb,
+		Upper: upper, Originals: lower, LockDir: locks, EvidenceDir: evid, Limits: limits, Now: now})
 	if err != nil || res.Applied != len(sub.Changes) {
 		t.Fatalf("apply from a real overlay: %+v %v", res, err)
 	}

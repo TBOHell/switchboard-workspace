@@ -294,6 +294,7 @@ func TestBaseDetectsStaleOriginals(t *testing.T) {
 	lower, upper := t.TempDir(), t.TempDir()
 	write(t, lower, "mod", "1\n", 0o644)
 	write(t, lower, "gone/x", "x\n", 0o644)
+	lb := launchBase(t, lower)
 	write(t, upper, "mod", "2\n", 0o644)
 	write(t, upper, "new", "n\n", 0o644)
 	write(t, upper, "gone", "", 0o644)
@@ -302,37 +303,31 @@ func TestBaseDetectsStaleOriginals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := RecordBase(lower, m)
-	if err != nil {
-		t.Fatal(err)
+	base, stale := lb.baseFor(m.Changes)
+	if len(stale) != 0 {
+		t.Fatalf("changes do not fit the launch base: %v", stale)
 	}
-	if stale, err := CheckBase(lower, base); err != nil || len(stale) != 0 {
-		t.Fatalf("fresh base: stale=%v err=%v", stale, err)
+	if stale := staleSince(t, lb, lower, base); len(stale) != 0 {
+		t.Fatalf("fresh base: stale=%v", stale)
 	}
 
 	write(t, lower, "mod", "3\n", 0o644)    // original edited
 	write(t, lower, "gone/y", "y\n", 0o644) // deleted tree gained a file
 	write(t, lower, "new", "", 0o644)       // added path now exists
-	stale, err := CheckBase(lower, base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"gone", "mod", "new"}; !reflect.DeepEqual(stale, want) {
-		t.Fatalf("stale %v want %v", stale, want)
+	if want, got := []string{"gone", "mod", "new"}, staleSince(t, lb, lower, base); !reflect.DeepEqual(got, want) {
+		t.Fatalf("stale %v want %v", got, want)
 	}
 }
 
 func TestBaseDetectsModeChange(t *testing.T) {
 	lower := t.TempDir()
 	write(t, lower, "f", "1\n", 0o644)
-	base, err := RecordBase(lower, Manifest{Changes: []Change{{Path: "f", Kind: Modified, Type: File}}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	lb := launchBase(t, lower)
+	base, _ := lb.baseFor([]Change{{Path: "f", Kind: Modified, Type: File}})
 	if err := os.Chmod(filepath.Join(lower, "f"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if stale, _ := CheckBase(lower, base); len(stale) != 1 {
+	if stale := staleSince(t, lb, lower, base); len(stale) != 1 {
 		t.Fatalf("mode change not detected: %v", stale)
 	}
 }
@@ -353,10 +348,7 @@ func TestReadChangesDoesNotFollowOriginalSymlinks(t *testing.T) {
 	if got := summary(m); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q want %q", got, want)
 	}
-	base, err := RecordBase(lower, m)
-	if err != nil {
-		t.Fatal(err)
-	}
+	base, _ := launchBase(t, lower).baseFor(m.Changes)
 	for _, e := range base {
 		if e.Path == "s/f" && e.Present {
 			t.Fatalf("base followed the symlink: %+v", e)

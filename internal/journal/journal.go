@@ -84,6 +84,25 @@ func (j *Journal) Begin(key, digest string) (Record, bool, error) {
 	return rec, true, appendRecord(f, rec)
 }
 
+// Lookup returns the latest record for key without creating one. ok is false
+// when no operation with that key was ever begun.
+func (j *Journal) Lookup(key string) (Record, bool, error) {
+	if key == "" {
+		return Record{}, false, errors.New("idempotency key required")
+	}
+	f, unlock, err := j.lock()
+	if err != nil {
+		return Record{}, false, err
+	}
+	defer unlock()
+	latest, err := read(f)
+	if err != nil {
+		return Record{}, false, err
+	}
+	rec, ok := latest[key]
+	return rec, ok, nil
+}
+
 func (j *Journal) Complete(key string, result []byte) (Record, error) {
 	if key == "" || !json.Valid(result) {
 		return Record{}, errors.New("key required and result must be valid JSON")

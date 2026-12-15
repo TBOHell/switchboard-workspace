@@ -27,13 +27,14 @@ func testJournal(t *testing.T) *journal.Journal {
 	return j
 }
 
-func applyRequest(t *testing.T, f fakeOverlay, lower string, s Submission) ApplyRequest {
+func applyRequest(t *testing.T, f fakeOverlay, lower string, s Submission, lb LaunchBase) ApplyRequest {
 	t.Helper()
 	a, err := Approve(s, "owner", ApplyOperation, applyTarget, testCreated, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ApplyRequest{Submission: s, Approval: a, Target: applyTarget, Upper: f.upper, Originals: lower, Now: testCreated.Add(time.Minute)}
+	return ApplyRequest{Submission: s, Approval: a, Target: applyTarget, Launch: lb, Upper: f.upper, Originals: lower,
+		LockDir: privateDir(t), EvidenceDir: privateDir(t), Now: testCreated.Add(time.Minute)}
 }
 
 func runApply(j *journal.Journal, req ApplyRequest, f fakeOverlay) (ApplyResult, error) {
@@ -41,9 +42,9 @@ func runApply(j *journal.Journal, req ApplyRequest, f fakeOverlay) (ApplyResult,
 }
 
 func TestApplyDrillLeavesNoDifference(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	j := testJournal(t)
-	req := applyRequest(t, f, lower, s)
+	req := applyRequest(t, f, lower, s, lb)
 	res, err := runApply(j, req, f)
 	if err != nil {
 		t.Fatal(err)
@@ -82,20 +83,20 @@ func TestApplyDrillLeavesNoDifference(t *testing.T) {
 }
 
 func TestApplyRefusesGit(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	bad := s
 	extra := s.Changes[len(s.Changes)-1]
 	extra.Path = "zz/.GIT/config"
 	bad.Changes = append(append([]Change(nil), s.Changes...), extra)
 	bad.TotalBytes += extra.Size
 	bad.Base = append(append([]BaseEntry(nil), s.Base...), BaseEntry{Path: extra.Path})
-	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, bad), f); !errors.Is(err, ErrGitProject) {
+	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, bad, lb), f); !errors.Is(err, ErrGitProject) {
 		t.Fatalf("git path: %v", err)
 	}
 
 	mkdir(t, lower, ".git")
 	before := snapshot(t, lower)
-	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f); !errors.Is(err, ErrGitProject) {
+	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, s, lb), f); !errors.Is(err, ErrGitProject) {
 		t.Fatalf("git folder: %v", err)
 	}
 	if snapshot(t, lower) != before {
@@ -112,7 +113,7 @@ func TestTouchesGit(t *testing.T) {
 }
 
 func TestApplyRefusesBadApproval(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	before := snapshot(t, lower)
 	for name, edit := range map[string]func(*ApplyRequest){
 		"other target":    func(r *ApplyRequest) { r.Target = "proj-1/elsewhere" },
@@ -120,7 +121,7 @@ func TestApplyRefusesBadApproval(t *testing.T) {
 		"other operation": func(r *ApplyRequest) { r.Approval.Operation = "export" },
 	} {
 		j := testJournal(t)
-		req := applyRequest(t, f, lower, s)
+		req := applyRequest(t, f, lower, s, lb)
 		edit(&req)
 		if _, err := runApply(j, req, f); !errors.Is(err, ErrApproval) {
 			t.Errorf("%s: %v", name, err)
@@ -132,11 +133,11 @@ func TestApplyRefusesBadApproval(t *testing.T) {
 }
 
 func TestApplyStaleWritesNothing(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	write(t, lower, "keep/a", "owner edit\n", 0o644)
 	before := snapshot(t, lower)
 	j := testJournal(t)
-	req := applyRequest(t, f, lower, s)
+	req := applyRequest(t, f, lower, s, lb)
 	res, err := runApply(j, req, f)
 	if !errors.Is(err, ErrStale) || res.Outcome != OutcomeStale || !reflect.DeepEqual(res.Stale, []string{"keep/a"}) {
 		t.Fatalf("stale: %+v %v", res, err)
@@ -151,10 +152,10 @@ func TestApplyStaleWritesNothing(t *testing.T) {
 }
 
 func TestApplyTamperedWritesNothing(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	write(t, f.upper, "new/n", "swapped\n", 0o644)
 	before := snapshot(t, lower)
-	res, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f)
+	res, err := runApply(testJournal(t), applyRequest(t, f, lower, s, lb), f)
 	if !errors.Is(err, ErrTampered) || res.Outcome != OutcomeTampered || res.Applied != 0 {
 		t.Fatalf("tampered: %+v %v", res, err)
 	}
@@ -164,7 +165,7 @@ func TestApplyTamperedWritesNothing(t *testing.T) {
 }
 
 func TestApplyPendingIsIncomplete(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	j := testJournal(t)
 	key, digest, err := applyKey(s, applyTarget)
 	if err != nil {
@@ -174,7 +175,7 @@ func TestApplyPendingIsIncomplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := snapshot(t, lower)
-	if _, err := runApply(j, applyRequest(t, f, lower, s), f); !errors.Is(err, ErrIncomplete) {
+	if _, err := runApply(j, applyRequest(t, f, lower, s, lb), f); !errors.Is(err, ErrIncomplete) {
 		t.Fatalf("pending: %v", err)
 	}
 	if snapshot(t, lower) != before {
@@ -183,7 +184,7 @@ func TestApplyPendingIsIncomplete(t *testing.T) {
 }
 
 func TestApplySameRevisionOtherTargetConflicts(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	j := testJournal(t)
 	key, _, err := applyKey(s, "proj-1/other")
 	if err != nil {
@@ -193,7 +194,7 @@ func TestApplySameRevisionOtherTargetConflicts(t *testing.T) {
 	if _, _, err := j.Begin(key, digest); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runApply(j, applyRequest(t, f, lower, s), f); !errors.Is(err, journal.ErrConflict) {
+	if _, err := runApply(j, applyRequest(t, f, lower, s, lb), f); !errors.Is(err, journal.ErrConflict) {
 		t.Fatalf("conflict: %v", err)
 	}
 }
@@ -201,13 +202,13 @@ func TestApplySameRevisionOtherTargetConflicts(t *testing.T) {
 // A symlink swapped into the originals after the base was recorded must not
 // be followed: the base check sees it, and the writes never traverse it.
 func TestApplyDoesNotFollowOriginalSymlinks(t *testing.T) {
-	f, lower, s := drillSubmission(t)
+	f, lower, s, lb := drillLaunch(t)
 	outside := t.TempDir()
 	if err := os.RemoveAll(filepath.Join(lower, "keep")); err != nil {
 		t.Fatal(err)
 	}
 	symlink(t, lower, "keep", outside)
-	res, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f)
+	res, err := runApply(testJournal(t), applyRequest(t, f, lower, s, lb), f)
 	if err == nil || res.Outcome == OutcomeApplied {
 		t.Fatalf("applied through a symlink: %+v", res)
 	}
@@ -221,9 +222,22 @@ func TestApplyDoesNotFollowOriginalSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	err = writeFile(int(root.Fd()), f.upper, Change{Path: "keep/a", Kind: Modified, Type: File, Mode: 0o600, Size: 4, SHA256: s.Changes[0].SHA256})
-	if err == nil {
-		t.Fatal("writeFile followed a symlinked parent")
+	evid, err := os.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer evid.Close()
+	ev, _, err := newEvidence(int(evid.Fd()), "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ev.close()
+	w := &writer{root: int(root.Fd()), upper: f.upper, ev: ev, b: lb.checkBudget(), base: map[string]BaseEntry{}}
+	for _, e := range s.Base {
+		w.base[e.Path] = e
+	}
+	if err := w.one(0, s.Changes[0]); !errors.Is(err, errChanged) {
+		t.Fatalf("write through a symlinked parent: %v", err)
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Fatalf("wrote outside the originals: %v", entries)
@@ -238,6 +252,7 @@ func TestApplyReadOnlyDirsAndDeletedTree(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(lower, "gone/deep"), 0o700) })
 	mkdir(t, lower, "ro")
+	lb := launchBase(t, lower)
 	write(t, upper, "add/inner/f", "y\n", 0o644)
 	write(t, upper, "gone", "", 0o644) // whiteout
 	mkdir(t, upper, "ro")
@@ -253,19 +268,11 @@ func TestApplyReadOnlyDirsAndDeletedTree(t *testing.T) {
 		}
 	})
 	f := fakeOverlay{upper: upper, whiteouts: map[string]bool{"gone": true}}
-	m, err := f.reader(lower, Limits{}).read()
+	s, err := sealWith(f.reader(lower, Limits{}), lower, testMeta(), lb)
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := RecordBase(lower, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := NewSubmission(testMeta(), m, base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, s), f); err != nil {
+	if _, err := runApply(testJournal(t), applyRequest(t, f, lower, s, lb), f); err != nil {
 		t.Fatal(err)
 	}
 	after, err := f.reader(lower, Limits{}).read()

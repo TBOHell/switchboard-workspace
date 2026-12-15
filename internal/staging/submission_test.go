@@ -22,31 +22,31 @@ func testMeta() Meta {
 // drillSubmission builds the drill scenario and returns the folders and the
 // sealed submission.
 func drillSubmission(t *testing.T) (fakeOverlay, string, Submission) {
+	f, lower, s, _ := drillLaunch(t)
+	return f, lower, s
+}
+
+// drillLaunch is drillSubmission that also returns the launch base, recorded
+// before the session's changes were made.
+func drillLaunch(t *testing.T) (fakeOverlay, string, Submission, LaunchBase) {
 	t.Helper()
 	lower, upper := t.TempDir(), t.TempDir()
 	write(t, lower, "keep/a", "a\n", 0o644)
 	write(t, lower, "redo/old", "r\n", 0o644)
 	write(t, lower, "x", "file\n", 0o644)
 	symlink(t, lower, "link", "keep/a")
+	lb := launchBase(t, lower)
 	write(t, upper, "keep/a", "a\nx\n", 0o600)
 	write(t, upper, "new/n", "n\n", 0o644)
 	write(t, upper, "redo/fresh", "f\n", 0o644)
 	write(t, upper, "x/inside", "n\n", 0o644)
 	write(t, upper, "link", "", 0o644) // whiteout
 	f := fakeOverlay{upper: upper, whiteouts: map[string]bool{"link": true}, opaque: map[string]bool{"redo": true, "x": true}}
-	m, err := f.reader(lower, Limits{}).read()
+	s, err := sealWith(f.reader(lower, Limits{}), lower, testMeta(), lb)
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := RecordBase(lower, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := NewSubmission(testMeta(), m, base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return f, lower, s
+	return f, lower, s, lb
 }
 
 func TestSubmissionRoundTripAndDigest(t *testing.T) {
@@ -83,6 +83,7 @@ func TestSubmissionRoundTripAndDigest(t *testing.T) {
 		"sha":      func(s *Submission) { s.Changes[3].SHA256 = strings.Repeat("0", 64) },
 		"mode":     func(s *Submission) { s.Changes[2].Mode = 0o644 },
 		"base":     func(s *Submission) { s.Base[1].Fingerprint = strings.Repeat("1", 64) },
+		"launch":   func(s *Submission) { s.LaunchBase = strings.Repeat("2", 64) },
 	}
 	for name, mutate := range mutations {
 		c := s
@@ -101,13 +102,11 @@ func TestSubmissionRoundTripAndDigest(t *testing.T) {
 
 func TestNewSubmissionCopiesInputs(t *testing.T) {
 	m := Manifest{Changes: []Change{{Path: "a", Kind: Added, Type: Dir, Mode: 0o755}}}
-	base := []BaseEntry{{Path: "a"}}
-	s, err := NewSubmission(testMeta(), m, base)
+	s, err := NewSubmission(testMeta(), m, launchBase(t, t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m.Changes[0].Path = "b"
-	base[0].Path = "b"
 	if s.Changes[0].Path != "a" || s.Base[0].Path != "a" {
 		t.Fatal("submission shares slices with its inputs")
 	}
@@ -146,7 +145,7 @@ func TestSubmissionValidateRefusals(t *testing.T) {
 	fp := strings.Repeat("b", 64)
 	good := func() Submission {
 		return Submission{
-			Schema: 1, ID: "s", Revision: 1, Type: SubmissionType, Project: "p", Task: "t", Session: "x", Actor: "a",
+			Schema: submissionSchema, ID: "s", Revision: 1, Type: SubmissionType, Project: "p", Task: "t", Session: "x", Actor: "a",
 			CreatedAt: testCreated,
 			Changes: []Change{
 				{Path: "d", Kind: Deleted, Type: File},
@@ -155,6 +154,7 @@ func TestSubmissionValidateRefusals(t *testing.T) {
 				{Path: "l", Kind: Added, Type: Symlink, LinkTarget: "f"},
 			},
 			TotalBytes: 3,
+			LaunchBase: strings.Repeat("3", 64),
 			Base: []BaseEntry{
 				{Path: "d", Present: true, Type: File, Mode: 0o644, Fingerprint: fp},
 				{Path: "f", Present: true, Type: File, Mode: 0o644, Fingerprint: fp},
@@ -166,7 +166,7 @@ func TestSubmissionValidateRefusals(t *testing.T) {
 		t.Fatalf("good submission refused: %v", err)
 	}
 	cases := map[string]func(*Submission){
-		"schema":            func(s *Submission) { s.Schema = 2 },
+		"schema":            func(s *Submission) { s.Schema = 1 },
 		"type":              func(s *Submission) { s.Type = "git" },
 		"empty actor":       func(s *Submission) { s.Actor = "" },
 		"control in id":     func(s *Submission) { s.ID = "a\nb" },
@@ -195,6 +195,8 @@ func TestSubmissionValidateRefusals(t *testing.T) {
 		"absent with print": func(s *Submission) { s.Base[2].Fingerprint = fp },
 		"base type differs": func(s *Submission) { s.Base[0].Type = Dir },
 		"base bad print":    func(s *Submission) { s.Base[1].Fingerprint = "x" },
+		"no launch base":    func(s *Submission) { s.LaunchBase = "" },
+		"bad launch base":   func(s *Submission) { s.LaunchBase = "launch" },
 	}
 	for name, mutate := range cases {
 		s := good()
@@ -240,17 +242,10 @@ func TestVerifyContentDetectsTampering(t *testing.T) {
 func TestVerifyContentProductionReader(t *testing.T) {
 	lower, upper := t.TempDir(), t.TempDir()
 	write(t, lower, "a", "a\n", 0o644)
+	lb := launchBase(t, lower)
 	write(t, upper, "a", "b\n", 0o644)
 	write(t, upper, "n/x", "n\n", 0o644)
-	m, err := ReadChanges(upper, lower, Limits{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	base, err := RecordBase(lower, m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := NewSubmission(testMeta(), m, base)
+	s, err := Seal(upper, lower, testMeta(), lb, Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
