@@ -138,7 +138,9 @@ On the drill host with libseccomp 2.6.0 (x86_64), the compiled output is byte-id
 
 The JSON does not depend on libseccomp. The BPF bytes can differ on another libseccomp version, so a BPF difference there is reported, not failed; the behavioural test still has to pass. The Podman profile the drills read had SHA-256 `9b755202516aee4b45d9d411ab800c20fe4f7af97166a93b7f07d5b16c1a4ecd`. `build_policy.py --compare-podman=PROFILE` lists calls Podman allows that the policy has not reviewed; `scripts/g1-drills/post-update-check.sh` prints that comparison as information only.
 
-Closed by this change: pinning the source policy, reproducible generation across hosts (the JSON), and behavioural tests in CI. Still open: the libseccomp version the product links against, and porting the compiler's guards into the Go launcher.
+Closed by this change: pinning the source policy, reproducible generation across hosts (the JSON), and behavioural tests in CI.
+
+**Go launcher filter (owner decision 2026-12-15, option 2).** The product does not link libseccomp. The BPF built on the drill host is committed as `policy/seccomp/agent-x86_64.bpf` and embedded by `policy/seccomp/embed.go`. `policy/seccomp/agent-x86_64.syscalls` records the x86_64 number of every name in the policy, written and checked by `scripts/seccomp/syscall_table.py`. `check_policy.sh` now also requires the committed BPF to match the pinned digest, runs `test_policy.py` under it, and checks the syscall table. The Go loader (`internal/sandbox`) refuses a filter whose digest differs, that has malformed or unknown instructions, or that fails behaviour checks. Its tests run the embedded filter in a strict classic-BPF evaluator and check the outcome for every policy name, every unnamed call number up to 1023, x32 and other architectures, and the argument rules across their value ranges. That is evidence about the filter bytes; kernel-loaded behaviour is covered by `test_policy.py` and the drills. Still open: the launcher's process start and its host regression drills.
 
 ## Owner sign-off
 
