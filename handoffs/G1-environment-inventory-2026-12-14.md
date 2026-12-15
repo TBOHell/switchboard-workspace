@@ -331,3 +331,13 @@ None of this approves the ADR-0023 evaluation order, merging, pushing without as
 - Credentialed agent runs, which depend on the Gateway design.
 - FreeCAD and VS Code (installing them needs approval).
 - Porting the launcher-duty checks into Go tests once the launcher exists.
+
+## Post-handoff update — post-OS-update check (2026-12-15)
+
+**Owner decision in conversation ("go with your recomendations keep working"):** Flatpak GUI apps stay outside the agent sandbox, labelled *Partly enforced*; `flatpak run` is not wrapped. Recorded in ADR-0028 item 7.
+
+**Done**
+- `scripts/g1-drills/post-update-check.sh` with `post_update_compare.py`: re-runs the fourth and sixth follow-ups and compares them key by key with the committed evidence. Baseline run: `RESULT=PASS` (204 + 500 keys matched, 0 diffs, no new failed scopes). Documented in the results document and in the ADR-0028 Consequences.
+- Two failed `run-*` scopes left over from the 2026-12-14 baseline drill (the intended 512 MiB OOM) were cleared with `reset-failed`.
+
+**Resume point:** run `scripts/g1-drills/post-update-check.sh` after every SteamOS update. Pending owner decisions are now the RLIMIT_MEMLOCK product value and whether to open a PR against `impl/m1-agent-operations`. Candidate next work is unchanged from the previous resume point.

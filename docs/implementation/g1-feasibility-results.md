@@ -506,3 +506,16 @@ Findings:
 - **Headless export needs a display socket.** Krita's Gtk layer exits without one, even with `QT_QPA_PLATFORM=offscreen`. With X11 shared, the tightened profile is otherwise unchanged. Sharing X11 gives the app the X server, which is a known input-snooping and injection channel.
 - **sysrq stays protected only by host file permissions,** as in the other unmasked profiles.
 - **Flatpak apps can reach "Partly enforced" at most,** and only with launcher work around `flatpak run`: close fds, `env -i`, `--clear-env`, `--die-with-parent`, the stacked io_uring filter, and a post-launch scope cap with a race. Owner decision 2026-12-15: Switchboard keeps Flatpak GUI apps outside the agent sandbox, labelled *Partly enforced*, and does not wrap `flatpak run` (ADR-0028 item 7).
+
+## Post-OS-update regression check
+
+Added on 2026-12-15. ADR-0028 requires the G1 drills to be re-run after each SteamOS update, because an update replaces `/usr` and can change bwrap, systemd and libseccomp. `scripts/g1-drills/post-update-check.sh` does this in one command:
+
+1. It prints the host kernel, bwrap, systemd and libseccomp versions.
+2. It re-runs the fourth follow-up (`run-followups4.sh`: the reviewed allow list, the libseccomp silent-drop check and real workloads) and the sixth follow-up (`run-followups6.sh`: the launcher-duty checks with negative controls), with output in a temporary directory.
+3. `post_update_compare.py` compares every key=value line with the committed evidence. Timings, byte counts, host env counts and tool versions are shown as information only. Every other key must match. Interface names are redacted to `<if>` before comparison, as in the evidence, so raw names are never printed.
+4. It counts failed `run-*` scopes before and after, and fails if the run left any new ones.
+
+The output ends in `RESULT=PASS` (exit 0) or `RESULT=REVIEW` (exit 1). On REVIEW, the lines marked `_DIFF` show what changed. Set `G1_KEEP=1` to keep the raw output. The check takes about two minutes and installs nothing.
+
+Baseline run on 2026-12-15 (kernel 7.2.15, bwrap 0.12.0, systemd 261, libseccomp 2.6.0): `RESULT=PASS`. allowlist_workloads matched 204 keys with 0 diffs, launcher_duties matched 500 keys with 0 diffs, and no new failed scopes were left. The only information lines were wall time, host env counts (84 then 86) and stderr size. The check does not cover the Flatpak drill (eighth follow-up) or the scope-limit drill (seventh follow-up), which need the Krita Flatpak or a long session.

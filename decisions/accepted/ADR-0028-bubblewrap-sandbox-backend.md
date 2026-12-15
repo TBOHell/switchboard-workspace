@@ -58,7 +58,7 @@ The drills also showed that Node.js opens an io_uring ring by default on this ho
 ## Consequences
 
 - The launcher owns hardening that Podman would partly have given. A missed flag weakens isolation without any visible error, so each launcher duty needs a regression drill.
-- SteamOS updates replace `/usr`, which can change the bwrap, systemd and libseccomp versions. The G1 drills, including the libseccomp silent-drop check, must be re-run after OS updates.
+- SteamOS updates replace `/usr`, which can change the bwrap, systemd and libseccomp versions. The G1 drills, including the libseccomp silent-drop check, must be re-run after OS updates. `scripts/g1-drills/post-update-check.sh` does this in one command and compares the results with the committed evidence.
 - New kernel calls get ENOSYS until someone adds them to the list. Runtimes that adopt a call without a fallback will break until the list is updated, so ENOSYS hits should be logged during testing.
 - Disk quota and I/O limits need root configuration and are not provided.
 - Agent CLIs, databases, FreeCAD and VS Code have not run under the filter yet. Each needs a run before it is supported.
