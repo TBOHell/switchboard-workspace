@@ -1,0 +1,18 @@
+# Overlay layer descriptor fix, backported to impl/launcher-overlays (branch impl/launcher-overlays-fdfix)
+# Host: steamdeck (drill host only), bwrap 0.12.0. Unit and host evidence are kept apart below.
+#
+# Finding: impl/launcher-overlays (2cf03b4) passed pinned overlay layers to bwrap as /proc/self/fd/N.
+# bwrap does not close descriptors named that way, so the sandboxed command inherited them and could
+# openat(fd, name, O_CREAT) into the original folder. Fix (same as impl/profile-overlays fed1c19):
+# each layer descriptor is also given to --ro-bind-fd at the overlay's destination before the overlay,
+# so bwrap closes it after setup; the overlay covers the binds.
+
+## Unit (go test ./...): ok. TestArgsOverlaysByDescriptor expects the --ro-bind-fd lines.
+## gofmt clean; go vet ./internal/... amd64 and arm64 ok.
+
+## Host: SWITCHBOARD_HOST_TESTS=1 go test -count=1 -v ./internal/sandbox/
+294 PASS, 0 FAIL, 0 SKIP; afterwards 0 sb-sandbox-* units.
+
+## TestHostOverlayDescriptorsClosed (probe openat(fd, "sb-probe-escape", O_CREAT) on every fd > 2)
+memory overlay: fixed fdescape=none; control (fix removed) fdescape=5=ok original_written=true
+disk overlay:   fixed fdescape=none; control (fix removed) fdescape=5=ok,6=ok,7=ok original_written=true

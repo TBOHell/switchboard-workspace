@@ -22,3 +22,7 @@ Branch: `impl/launcher-overlays` (from `impl/apply-plain-files`). Implements the
 ## Next action
 
 Explain the profile switch to the owner, then build it with the per-session folder layout under the work folder and cleanup.
+
+## Follow-up: descriptor leak fixed (2026-12-15)
+
+The overlay layer descriptors in this slice leaked into the sandboxed command (bwrap does not close `/proc/self/fd/N` paths), so a command could create files in the original through them. Found on `impl/profile-overlays`; the fix (`--ro-bind-fd FD DEST` before each overlay, which bwrap closes) and its host test with a control are backported here on `impl/launcher-overlays-fdfix`. Evidence: `evidence/sandbox/launcher-overlays-fd-fix-host-tests-steamdeck-2026-12-15.txt`.

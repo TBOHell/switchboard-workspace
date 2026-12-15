@@ -143,3 +143,75 @@ func TestHostOverlayRefusesChangesOutsideRoots(t *testing.T) {
 		t.Fatal("refused launch wrote changes")
 	}
 }
+
+// withoutBindsAt removes every "--ro-bind-fd FD dest" option, undoing the
+// fix that lets bwrap close the overlay layer descriptors.
+func withoutBindsAt(dest string) func([]string) []string {
+	return func(a []string) []string {
+		out := make([]string, 0, len(a))
+		for i := 0; i < len(a); i++ {
+			if a[i] == "--" {
+				return append(out, a[i:]...)
+			}
+			if a[i] == "--ro-bind-fd" && i+2 < len(a) && a[i+2] == dest {
+				i += 2
+				continue
+			}
+			out = append(out, a[i])
+		}
+		return out
+	}
+}
+
+func (h hostFixture) escapeRun(t *testing.T, o Overlay, root string, opts runOptions) string {
+	t.Helper()
+	l := *h.l
+	l.WritableRoots = []string{root}
+	spec := h.spec("fdescape")
+	spec.Overlays = []Overlay{o}
+	spec.WorkDir = o.Dest
+	var out strings.Builder
+	res, err := l.run(context.Background(), Launch{Spec: spec, Limits: hostLimits(), Stdout: &out, Stderr: &out}, opts)
+	if err != nil || res.ExitCode != 0 {
+		t.Fatalf("fdescape run: err=%v exit=%d out=%s", err, res.ExitCode, out.String())
+	}
+	return strings.TrimSpace(out.String())
+}
+
+func escaped(dirs ...string) bool {
+	for _, d := range dirs {
+		if _, err := os.Lstat(filepath.Join(d, "sb-probe-escape")); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// The command must inherit no descriptor above 2: the overlay layers are
+// pinned as descriptors, and a leaked one is a writable handle on the
+// original. The control drops the binds that make bwrap close them and
+// shows the probe then writes the original.
+func TestHostOverlayDescriptorsClosed(t *testing.T) {
+	h := newHostFixture(t)
+	for _, disk := range []bool{false, true} {
+		name := map[bool]string{false: "memory", true: "disk"}[disk]
+		t.Run(name, func(t *testing.T) {
+			lower, upper, work, root := overlayHostLayout(t)
+			o := Overlay{Lower: lower, Dest: "/w"}
+			if disk {
+				o.Upper, o.Work = upper, work
+			}
+			if out := h.escapeRun(t, o, root, runOptions{}); out != "fdescape=" {
+				t.Fatalf("command inherited descriptors: %q", out)
+			}
+			if escaped(lower, upper, work) {
+				t.Fatal("probe file reached a layer folder")
+			}
+			out := h.escapeRun(t, o, root, runOptions{editArgs: withoutBindsAt("/w")})
+			if !strings.Contains(out, "=ok") || !escaped(lower) {
+				t.Fatalf("control did not escape (out=%q); the check cannot fail", out)
+			}
+			t.Logf("fixed: fdescape=none; control: %s original_written=true", out)
+		})
+	}
+}

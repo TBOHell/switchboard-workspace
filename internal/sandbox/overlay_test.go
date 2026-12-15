@@ -49,9 +49,13 @@ func TestArgsOverlaysByDescriptor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Each layer descriptor is also bind-mounted under the overlay so bwrap
+	// closes it after setup; otherwise the command inherits a writable
+	// handle on the original.
 	for _, run := range [][]string{
-		{"--overlay-src", "/proc/self/fd/5", "--overlay", "/proc/self/fd/6", "/proc/self/fd/7", "/work"},
-		{"--overlay-src", "/proc/self/fd/8", "--tmp-overlay", "/ref"},
+		{"--ro-bind-fd", "5", "/work", "--ro-bind-fd", "6", "/work", "--ro-bind-fd", "7", "/work",
+			"--overlay-src", "/proc/self/fd/5", "--overlay", "/proc/self/fd/6", "/proc/self/fd/7", "/work"},
+		{"--ro-bind-fd", "8", "/ref", "--overlay-src", "/proc/self/fd/8", "--tmp-overlay", "/ref"},
 	} {
 		if !containsRun(got, run) {
 			t.Fatalf("args lack %q: %q", run, got)
