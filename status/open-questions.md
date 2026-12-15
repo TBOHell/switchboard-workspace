@@ -11,6 +11,7 @@ This file tracks unresolved owner choices and evidence-dependent work only. Acce
 5. **Sandbox backend — resolved.** ADR-0028 was accepted on 2026-12-14 and supersedes ADR-0023: bwrap with a systemd user scope, io_uring blocked, and the reviewed allow list with all sign-off items approved. Remaining work is evidence, listed below.
 6. **Remote-provider boundary — ADR-0024.** Approve the assurance language: remote inference is outside local OS sandbox; local connector, workspace, tools, credentials and egress are locally mediated and reported separately.
 7. **Draft 0.1 interface baseline.** Review local Unix-socket/NDJSON transport, typed permission targets, event delivery/backpressure and the proposed CLI command map.
+8. **Agent-operated application instances — ADR-0029.** Approve or amend the proposal (no new component; per-session instances run separately from the agent, with throwaway profiles, staged outputs and a pipe control channel) and choose directions on its open questions: Flatpak under the launcher versus ADR-0028 item 7, network gating behind G2/G3, a Gateway browsing route, narrow broker operations versus raw CDP, and the Tool Chest contract field.
 
 ## Evidence-dependent technical choices
 

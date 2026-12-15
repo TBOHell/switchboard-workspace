@@ -38,6 +38,7 @@
 - Managed-session conversation capture/deletion lifecycle; see ADR-0021.
 - Local-first backup policy with user-selected destinations and no cloud default; see ADR-0022.
 - Remote inference is external and not locally sandboxed; local connector/egress is separately controlled; see ADR-0024.
+- Agent-operated application instances (first case: a browser) reuse Tool Chest, Sandbox Manager, ADR-0025 grants and staging, one instance per session, no new component yet; see ADR-0029.
 - Local API draft: Unix domain sockets + NDJSON; separate session-scoped broker endpoint for managed adapters/tools.
 - Permission selectors are typed objects; deny-wins restrictive intersection; approval is separate from permission.
 - Multi-file assets are one logical asset with immutable member manifests and explicit completeness evidence.

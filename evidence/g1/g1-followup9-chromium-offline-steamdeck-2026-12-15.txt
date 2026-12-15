@@ -1,0 +1,65 @@
+# G1 ninth follow-up drill — offline agent-operated Chromium under the unchanged ADR-0028 launcher (ADR-0029 evidence)
+# host: Steam Deck (x86_64), Desktop Mode, 2026-12-15. Browser install approved by the owner for this drill only.
+# subject: org.chromium.Chromium Flatpak. Its installed files are run directly (no `flatpak run`) against host /usr.
+# launcher: internal/sandbox Launcher.Run with no code change: systemd user scope + prlimit pins + env -i + bwrap
+#   (userns disabled inside, all namespaces unshared, no network, seccomp with io_uring blocked).
+# mounts: app copy read-only at /app, work folder (page.html) read-only at /work, outbox read-write at /outbox;
+#   browser profile at /tmp/sbdrill-profile on the sandbox's private tmpfs (RAM).
+# app copy: the launcher refuses /var as a mount source (first result below), so the wrapper copies the app files
+#   into a non-hidden drill folder in home, set as the only writable root. The copy is deleted at the end.
+# control channel: --remote-debugging-pipe. The sandboxed shell runs
+#   exec /app/chromium/chrome "$@" 3<&0 4>&1 </dev/null >&2
+#   so the launcher's stdin/stdout pipes become CDP fds 3/4 after the seccomp memfd (fd 3) was consumed by bwrap.
+# own_sandbox_*: Chromium with its internal sandbox on. no_sandbox_*: with --no-sandbox, the outer bwrap is the only
+#   OS boundary. Both use --headless --disable-gpu and background networking, sync, component update and breakpad off.
+# network check: fetch() from the page and Page.navigate to an outside https URL.
+# file_url_*: Page.navigate to file:// paths inside the sandbox (what an unrestricted CDP holder can open).
+# staging: outbox -> ReadChanges against an empty base -> RecordBase -> NewSubmission -> VerifyContent, then one byte
+#   appended to the file and VerifyContent repeated.
+# privacy: home path shown as "~" (not reached in output); no hostnames or addresses printed; stderr not stored.
+# script: scripts/g1-drills/run-followups9.sh + scripts/g1-drills/chromium-offline/main.go
+drill=g1-followup9-chromium-offline
+date=2026-12-15
+host=steamdeck
+kernel=7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed
+bwrap=bubblewrap 0.12.0
+systemd=systemd 261 (261.2-1.2-arch)
+app=org.chromium.Chromium 159.0.8154.58
+app_files_location=/var/lib/flatpak/app/org.chromium.Chromium/x86_64/stable/67d00380c9bd9d5c130d78ff4d5059c52c033558e70933fadb06204a63aade29/files
+app_files_size=395M
+chrome_missing_libs_on_host_usr=0
+chrome_max_glibc_needed=GLIBC_2.42
+host_glibc=2.43
+app_copy_seconds=1
+limits=MemoryMax=2G TasksMax=256 CPUQuota=200% RuntimeMax=300s (standard profile values)
+flatpak_files_mount_refused=true
+flatpak_files_mount_error=mount 0 source /var/lib/flatpak/app/org.chromium.Chromium/x86_64/stable/67d00380c9bd9d5c130d78ff4d5059c52c033558e70933fadb06204a63aade29/files is inside /var
+own_sandbox_getversion_error=Browser.getVersion: no reply in 20s
+own_sandbox_started=false
+own_sandbox_exit=code=134 signal=0 err=<nil>
+own_sandbox_stderr_sandbox_lines=[2:2:1215/180053.558504:FATAL:content/browser/zygote_host/zygote_host_impl_linux.cc:158] No usable sandbox! If you are running on Ubuntu 23.10+ or another Linux distro that has disabled unprivileged user namespaces with
+no_sandbox_product=Chrome/159.0.8154.58
+no_sandbox_page_url=file:///work/page.html
+no_sandbox_page_title=Switchboard offline drill
+no_sandbox_page_fact_text=The answer is 42.
+no_sandbox_set_download_behavior=ok
+no_sandbox_download_completed=true
+no_sandbox_outbox_after_download=report.txt(23 bytes)
+no_sandbox_fetch_external=failed: Failed to fetch
+no_sandbox_navigate_external_errortext=net::ERR_INTERNET_DISCONNECTED
+no_sandbox_file_url_etc_passwd=net::ERR_FILE_NOT_FOUND
+no_sandbox_file_url_run=net::ERR_FILE_NOT_FOUND
+no_sandbox_file_url_tmp_sbdrill-profile=loaded
+no_sandbox_scope_during_run=MemoryCurrent=326553600 MemoryPeak=333803520 TasksCurrent=141 MemoryMax=2147483648 TasksMax=256
+no_sandbox_started=true
+no_sandbox_exit=code=0 signal=0 err=<nil>
+no_sandbox_unit_result=success
+no_sandbox_stderr_sandbox_lines=none
+leftover_processes=0
+leftover_scopes=0
+outbox_entries=report.txt(23 bytes)
+staging_change=report.txt kind=added type=file size=23 sha256=80f9391434ab02116dadc9a43ff561a0268b3539b74126910245fb5d3d349904
+staging_submission_digest=10f7fb8e4ccc74d7c9172c70093a62b46007b7179332b3ce314f8b79d686013f
+staging_verify_untouched=ok
+staging_verify_after_edit_is_tampered=true
+drill_exit=0
