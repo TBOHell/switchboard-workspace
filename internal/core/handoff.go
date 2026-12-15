@@ -77,6 +77,67 @@ type HandoffReviewAuthorizer interface {
 	AuthorizeHandoffReview(ctx context.Context, request HandoffReviewAuthorization) error
 }
 
+// HandoffReviewPermissionSource resolves the reviewer's currently active
+// managed session and its exact grants from trusted Core-owned records.
+type HandoffReviewPermissionSource interface {
+	GetHandoffReviewSession(ctx context.Context, principalID, projectID, taskID string) (agentops.SessionLifecycle, []agentops.PermissionGrant, error)
+}
+
+// PermissionGrantHandoffReviewAuthorizer adapts the ADR-0025 resolver to the
+// handoff review boundary. It accepts only an exact handoff.review grant.
+type PermissionGrantHandoffReviewAuthorizer struct {
+	source HandoffReviewPermissionSource
+	now    func() time.Time
+}
+
+func NewPermissionGrantHandoffReviewAuthorizer(source HandoffReviewPermissionSource, clock func() time.Time) (*PermissionGrantHandoffReviewAuthorizer, error) {
+	if source == nil {
+		return nil, errors.New("handoff review permission source is required")
+	}
+	if clock == nil {
+		clock = time.Now
+	}
+	return &PermissionGrantHandoffReviewAuthorizer{source: source, now: clock}, nil
+}
+
+func (authorizer *PermissionGrantHandoffReviewAuthorizer) AuthorizeHandoffReview(ctx context.Context, request HandoffReviewAuthorization) error {
+	if authorizer == nil || authorizer.source == nil || ctx == nil {
+		return ErrNotAuthorized
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if request.PrincipalID == "" || request.ProjectID == "" || request.TaskID == "" ||
+		request.HandoffID == "" || request.HandoffDigest == "" {
+		return ErrNotAuthorized
+	}
+	session, grants, err := authorizer.source.GetHandoffReviewSession(ctx, request.PrincipalID, request.ProjectID, request.TaskID)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return ErrNotAuthorized
+	}
+	if session.ProjectID != request.ProjectID || session.TaskID != request.TaskID || session.SessionID == "" {
+		return ErrNotAuthorized
+	}
+	decision, err := agentops.ResolvePermission(session, grants, agentops.AuthorizationRequest{
+		SessionID: session.SessionID, ProjectID: request.ProjectID,
+		Resource: agentops.PermissionResource{Kind: "handoff", ID: request.HandoffID},
+		Operation: agentops.PermissionHandoffReview, At: authorizer.now().UTC(),
+	})
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return ErrNotAuthorized
+	}
+	if !decision.Allowed {
+		return ErrNotAuthorized
+	}
+	return nil
+}
+
 type HandoffCore struct {
 	principals AuthenticatedPrincipalSource
 	sessions   ManagedSessionRepository
