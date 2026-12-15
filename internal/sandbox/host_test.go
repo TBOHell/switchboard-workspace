@@ -589,9 +589,9 @@ func TestHostNegativeControls(t *testing.T) {
 		opts    func(t *testing.T) runOptions
 		flipped func(probeReport) (bool, any)
 	}{
-		{"no_fd_sweep", func(t *testing.T) runOptions {
+		{"no_fd_closer", func(t *testing.T) runOptions {
 			leak(t)
-			return runOptions{skipSweep: true}
+			return runOptions{skipCloser: true}
 		}, func(r probeReport) (bool, any) { return len(r.FDs) > 3, r.FDs }},
 		{"no_seccomp", func(*testing.T) runOptions { return runOptions{editArgs: without("--seccomp", 1)} },
 			func(r probeReport) (bool, any) { return r.IOUring == "EFAULT", r.IOUring }},

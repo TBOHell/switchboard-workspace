@@ -258,7 +258,7 @@ func (l *Launcher) Run(ctx context.Context, launch Launch) (Result, error) {
 // runOptions remove one launcher duty at a time. They exist only so the
 // host tests can run negative controls; Run never sets them.
 type runOptions struct {
-	skipSweep    bool
+	skipCloser   bool
 	skipScope    bool
 	skipPins     bool
 	skipEnvClear bool
@@ -317,21 +317,23 @@ func (l *Launcher) run(ctx context.Context, launch Launch, opts runOptions) (Res
 	}
 	defer filterFile.Close()
 
-	if !opts.skipSweep {
-		if err := sweepDescriptors(); err != nil {
-			return Result{}, err
-		}
-	}
-
 	owner, err := selfOwner()
 	if err != nil {
 		return Result{}, err
 	}
 	argv := chainArgs(l.Tools, unit, owner, launch.Limits, bargs, opts)
+	extra := append([]*os.File{filterFile}, mountFiles...)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	if !opts.skipCloser {
+		// Start through the closer so no other descriptor of this process
+		// reaches the chain (fdcloser.go).
+		path, args := closerArgs(argv, len(extra))
+		cmd = exec.CommandContext(ctx, path)
+		cmd.Args = args
+	}
 	cmd.Env = launcherEnv(os.Getenv)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = launch.Stdin, launch.Stdout, launch.Stderr
-	cmd.ExtraFiles = append([]*os.File{filterFile}, mountFiles...)
+	cmd.ExtraFiles = extra
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Start(); err != nil {
@@ -761,42 +763,6 @@ func sealedFile(name string, data []byte) (*os.File, error) {
 		return nil, err
 	}
 	return f, nil
-}
-
-// sweepDescriptors marks every open descriptor above 2 close-on-exec, so
-// nothing this process inherited or opened without O_CLOEXEC reaches the
-// chain. Go opens its own descriptors close-on-exec already.
-//
-// This changes state for the whole launcher process, not only this launch,
-// and is kept on purpose: os/exec cannot close inherited descriptors in the
-// child, and the only alternative is a fork helper in C. The change is
-// one-way and only stops inheritance by exec'd programs. Descriptors the
-// launcher hands over deliberately go through cmd.ExtraFiles, which os/exec
-// dup2s into place in the child and so still arrive; the tests check both.
-func sweepDescriptors() error {
-	fds, err := openDescriptors()
-	if err != nil {
-		return err
-	}
-	for _, fd := range fds {
-		if fd <= 2 {
-			continue
-		}
-		flags, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_GETFD, 0)
-		if errno == syscall.EBADF {
-			continue // closed since listing
-		}
-		if errno != 0 {
-			return fmt.Errorf("fcntl(%d, F_GETFD): %w", fd, errno)
-		}
-		if flags&syscall.FD_CLOEXEC != 0 {
-			continue
-		}
-		if _, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_SETFD, flags|syscall.FD_CLOEXEC); errno != 0 && errno != syscall.EBADF {
-			return fmt.Errorf("fcntl(%d, F_SETFD): %w", fd, errno)
-		}
-	}
-	return nil
 }
 
 // openDescriptors lists /proc/self/fd with raw syscalls, so listing does not

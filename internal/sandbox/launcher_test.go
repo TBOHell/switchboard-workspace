@@ -4,6 +4,8 @@ package sandbox
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -171,47 +173,82 @@ func TestSealedFileHoldsFilterAndRefusesChanges(t *testing.T) {
 	}
 }
 
-func TestSweepMarksLeakedDescriptorsCloseOnExec(t *testing.T) {
+// leakedPipe opens a pipe without O_CLOEXEC, the kind of descriptor a
+// child must not inherit.
+func leakedPipe(t *testing.T) [2]int {
+	t.Helper()
 	var p [2]int
-	if err := syscall.Pipe(p[:]); err != nil { // no O_CLOEXEC: a leak
+	if err := syscall.Pipe(p[:]); err != nil {
 		t.Fatal(err)
 	}
-	defer syscall.Close(p[0])
-	defer syscall.Close(p[1])
+	t.Cleanup(func() { syscall.Close(p[0]); syscall.Close(p[1]) })
 	for _, fd := range p {
-		flags, _, _ := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_GETFD, 0)
-		if flags&syscall.FD_CLOEXEC != 0 {
+		if fdFlags(t, fd)&syscall.FD_CLOEXEC != 0 {
 			t.Fatalf("test setup: fd %d already close-on-exec", fd)
 		}
 	}
-	if err := sweepDescriptors(); err != nil {
-		t.Fatal(err)
+	return p
+}
+
+func fdFlags(t *testing.T, fd int) uintptr {
+	t.Helper()
+	flags, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_GETFD, 0)
+	if errno != 0 {
+		t.Fatalf("fcntl(%d): %v", fd, errno)
+	}
+	return flags
+}
+
+// childSees reports which of fds the child shell can see, started through
+// the closer or (control) directly.
+func childSees(t *testing.T, throughCloser bool, fds []int, extra []*os.File) string {
+	t.Helper()
+	script := ""
+	for _, fd := range fds {
+		script += fmt.Sprintf("[ -e /proc/self/fd/%d ] && echo %d; ", fd, fd)
+	}
+	script += "true"
+	argv := []string{"/bin/sh", "-c", script}
+	cmd := exec.Command(argv[0], argv[1:]...)
+	if throughCloser {
+		path, args := closerArgs(argv, len(extra))
+		cmd = exec.Command(path)
+		cmd.Args = args
+	}
+	cmd.ExtraFiles = extra
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("child: %v: %s", err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestCloserStopsInheritanceInTheChildOnly(t *testing.T) {
+	p := leakedPipe(t)
+	if got := childSees(t, false, p[:], nil); got == "" {
+		t.Fatal("control: a direct child did not inherit the leaked pipe, so the test proves nothing")
+	}
+	if got := childSees(t, true, p[:], nil); got != "" {
+		t.Fatalf("child started through the closer inherited fds %q", got)
 	}
 	for _, fd := range p {
-		flags, _, _ := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_GETFD, 0)
-		if flags&syscall.FD_CLOEXEC == 0 {
-			t.Fatalf("fd %d still inheritable after sweep", fd)
-		}
-	}
-	for _, fd := range []int{0, 1, 2} {
-		flags, _, errno := syscall.Syscall(syscall.SYS_FCNTL, uintptr(fd), syscall.F_GETFD, 0)
-		if errno == 0 && flags&syscall.FD_CLOEXEC != 0 {
-			t.Fatalf("sweep marked standard descriptor %d", fd)
+		if fdFlags(t, fd)&syscall.FD_CLOEXEC != 0 {
+			t.Fatalf("launch changed fd %d in the parent", fd)
 		}
 	}
 }
 
-func TestSweepKeepsExtraFilesWorking(t *testing.T) {
+func TestCloserKeepsExtraFilesWorking(t *testing.T) {
+	p := leakedPipe(t)
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	if err := sweepDescriptors(); err != nil {
-		w.Close()
-		t.Fatal(err)
-	}
-	cmd := exec.Command("/bin/sh", "-c", "echo handed-over >&3")
+	argv := []string{"/bin/sh", "-c", fmt.Sprintf("echo handed-over >&3; [ -e /proc/self/fd/%d ] && exit 9; true", p[0])}
+	path, args := closerArgs(argv, 1)
+	cmd := exec.Command(path)
+	cmd.Args = args
 	cmd.ExtraFiles = []*os.File{w}
 	if err := cmd.Run(); err != nil {
 		w.Close()
@@ -224,6 +261,18 @@ func TestSweepKeepsExtraFilesWorking(t *testing.T) {
 	}
 	if string(got) != "handed-over\n" {
 		t.Fatalf("read %q through the handed-over descriptor", got)
+	}
+}
+
+func TestCloserRefusesBadKeepCount(t *testing.T) {
+	for _, keep := range []string{"x", "-1", "1025"} {
+		cmd := exec.Command("/proc/self/exe")
+		cmd.Args = []string{fdCloserName, keep, "/bin/true"}
+		err := cmd.Run()
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 127 {
+			t.Fatalf("keep %q: got %v, want exit 127", keep, err)
+		}
 	}
 }
 
