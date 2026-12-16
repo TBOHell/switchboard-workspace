@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,14 +27,33 @@ func (p runPrincipal) CurrentPrincipal(context.Context) (Principal, error) {
 	return Principal{ID: p.id}, nil
 }
 
-type runSessions map[string]ManagedSession
+// runSessions is safe for concurrent use: a running sandbox's permission
+// watcher reads it while a test changes it.
+type runSessions struct {
+	mu sync.Mutex
+	m  map[string]ManagedSession
+}
 
-func (s runSessions) GetManagedSession(_ context.Context, id string) (ManagedSession, error) {
-	ms, ok := s[id]
+func (s *runSessions) GetManagedSession(_ context.Context, id string) (ManagedSession, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ms, ok := s.m[id]
 	if !ok {
 		return ManagedSession{}, ErrSessionMissing
 	}
 	return ms, nil
+}
+
+// update changes a session under the lock; returning false removes it.
+func (s *runSessions) update(id string, change func(*ManagedSession) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ms := s.m[id]
+	if change(&ms) {
+		s.m[id] = ms
+	} else {
+		delete(s.m, id)
+	}
 }
 
 // memRunStore records every Put in order, for checking what was written
@@ -85,12 +105,22 @@ func (m *memRunStore) states() []string {
 // stops a run.
 type grantStore struct {
 	*agentops.InMemoryPermissionGrantStore
+	mu  sync.Mutex
 	err error
 }
 
+func (g *grantStore) fail(err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.err = err
+}
+
 func (g *grantStore) List(ctx context.Context, sessionID, projectID string) ([]agentops.PermissionGrant, error) {
-	if g.err != nil {
-		return nil, g.err
+	g.mu.Lock()
+	err := g.err
+	g.mu.Unlock()
+	if err != nil {
+		return nil, err
 	}
 	return g.InMemoryPermissionGrantStore.List(ctx, sessionID, projectID)
 }
@@ -103,7 +133,7 @@ type runFixture struct {
 	target  Target
 	calls   []sandbox.ProfileLaunch
 	order   []string
-	session runSessions
+	session *runSessions
 }
 
 func newRunFixture(t *testing.T) *runFixture {
@@ -121,10 +151,10 @@ func newRunFixture(t *testing.T) *runFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.session = runSessions{"session-1": {OwnerID: "owner-1", Lifecycle: agentops.SessionLifecycle{
+	f.session = &runSessions{m: map[string]ManagedSession{"session-1": {OwnerID: "owner-1", Lifecycle: agentops.SessionLifecycle{
 		SessionID: "session-1", ProjectID: "project-1", TaskID: "task-1", EntryPackID: "pack-1",
 		State: agentops.SessionRunning,
-	}}}
+	}}}}
 	f.store = &grantStore{InMemoryPermissionGrantStore: agentops.NewInMemoryPermissionGrantStore()}
 	authorizer, err := agentops.NewPermissionAuthorizer(f.store)
 	if err != nil {
@@ -275,9 +305,10 @@ func TestRunRefusesWithoutExactGrant(t *testing.T) {
 		}, func() RunRequest { return runReq(sandbox.ProfileStandard) }, ErrNotAuthorized},
 		{"ended session", func(t *testing.T, f *runFixture) {
 			f.grant(t, "g", sandbox.ProfileStandard)
-			ms := f.session["session-1"]
-			ms.Lifecycle.State = agentops.SessionCompleted
-			f.session["session-1"] = ms
+			f.session.update("session-1", func(ms *ManagedSession) bool {
+				ms.Lifecycle.State = agentops.SessionCompleted
+				return true
+			})
 		}, func() RunRequest { return runReq(sandbox.ProfileStandard) }, agentops.ErrPermissionDenied},
 		{"sessions blocked", func(t *testing.T, f *runFixture) {
 			f.grant(t, "g", sandbox.ProfileStandard)
@@ -401,18 +432,22 @@ func TestRunStopsWhenPermissionRevoked(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, true},
-		{"session gone", func(t *testing.T, f *runFixture) { delete(f.session, "session-1") }, true},
+		{"session gone", func(t *testing.T, f *runFixture) {
+			f.session.update("session-1", func(*ManagedSession) bool { return false })
+		}, true},
 		{"owner changed", func(t *testing.T, f *runFixture) {
-			ms := f.session["session-1"]
-			ms.OwnerID = "someone-else"
-			f.session["session-1"] = ms
+			f.session.update("session-1", func(ms *ManagedSession) bool {
+				ms.OwnerID = "someone-else"
+				return true
+			})
 		}, true},
 		{"session ended", func(t *testing.T, f *runFixture) {
-			ms := f.session["session-1"]
-			ms.Lifecycle.State = agentops.SessionCancelled
-			f.session["session-1"] = ms
+			f.session.update("session-1", func(ms *ManagedSession) bool {
+				ms.Lifecycle.State = agentops.SessionCancelled
+				return true
+			})
 		}, true},
-		{"recheck fails", func(t *testing.T, f *runFixture) { f.store.err = errors.New("store unavailable") }, true},
+		{"recheck fails", func(t *testing.T, f *runFixture) { f.store.fail(errors.New("store unavailable")) }, true},
 	}
 	for _, profile := range []sandbox.Profile{sandbox.ProfileStandard, sandbox.ProfileReadOnly} {
 		for _, tc := range cases {

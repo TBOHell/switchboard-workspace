@@ -27,7 +27,9 @@ var ErrRunRevoked = errors.New("run stopped: permission no longer granted")
 const recheckEvery = time.Second
 
 // ManagedSessionSource resolves a session from Core-owned state.
-// ManagedSessionRepository satisfies it.
+// ManagedSessionRepository satisfies it. Implementations must be safe for
+// concurrent use: Core rechecks a running sandbox's session from another
+// goroutine.
 type ManagedSessionSource interface {
 	GetManagedSession(ctx context.Context, sessionID string) (ManagedSession, error)
 }
