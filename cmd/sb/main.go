@@ -45,7 +45,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fatal(stderr, fmt.Errorf("Core unavailable: %w", err))
 		}
-		fmt.Fprintf(stdout, "Core: %s\nNetwork used: %t\n", resp.State, resp.NetworkUsed)
+		printStatus(stdout, resp)
 		return 0
 	}
 	if err := home.Ensure(root); err != nil {
@@ -80,7 +80,8 @@ func serve(root string, stdout io.Writer) error {
 	defer stop()
 	// Agent sessions are prepared after the instance lock is held, so only
 	// one Core recovers sandbox scopes. A failure blocks sessions only.
-	// No originals are registered persistently yet.
+	// Registered targets are restored and admitted one by one after this,
+	// so one bad target folder cannot block every session.
 	sessions := core.StartSessions(ctx, root, nil, func(r core.Recovered) {
 		fmt.Fprintf(stdout, "Recovered sandbox scope %s: %s\n", r.Unit, r.Action)
 	})
@@ -98,13 +99,79 @@ func serve(root string, stdout io.Writer) error {
 			fmt.Fprintf(stdout, "Run %s (session %s): %s\n", r.RunID, r.SessionID, r.Recovery)
 		})
 	}
+	// Registered project targets are restored from projects/<id>/targets.json.
+	// A target whose folder fails its checks is reported unavailable and
+	// kept on record; a registry that cannot be read blocks sessions.
+	var targets *core.Targets
+	if store, err := core.OpenFileTargetStore(filepath.Join(root, "projects")); err != nil {
+		sessions.Block(fmt.Errorf("target registry: %w", err))
+	} else if targets, err = core.OpenTargets(sessions.AdmitOriginal, store, time.Now); err != nil {
+		sessions.Block(fmt.Errorf("target registry: %w", err))
+	}
+	sessionState, sessionReason := "ready", ""
 	if sessions.Blocked() {
+		sessionState, sessionReason = "blocked", "reason not recorded"
+		if sessions.Err != nil {
+			sessionReason = sessions.Err.Error()
+		}
 		fmt.Fprintf(stdout, "Agent sessions: blocked: %v\n", sessions.Err)
 	} else {
 		fmt.Fprintln(stdout, "Agent sessions: ready (work folder checked, sandbox canary passed)")
 	}
+	if targets != nil {
+		for _, t := range targets.Status() {
+			if t.State != core.TargetReady {
+				fmt.Fprintf(stdout, "Target %s/%s unavailable: %s\n", t.ProjectID, t.TargetID, t.Reason)
+			}
+		}
+	}
+	server.SetStatus(func() healthipc.Status {
+		return coreStatus(sessionState, sessionReason, targets)
+	})
 	fmt.Fprintf(stdout, "Switchboard Core listening on local socket. Home: %s\n", root)
 	return server.Serve(ctx)
+}
+
+// coreStatus is the session and target state a health reply carries.
+func coreStatus(sessionState, sessionReason string, targets *core.Targets) healthipc.Status {
+	st := healthipc.Status{Sessions: sessionState, SessionsReason: sessionReason}
+	if targets == nil {
+		return st
+	}
+	for _, t := range targets.Status() {
+		st.Targets = append(st.Targets, healthipc.TargetState{Project: t.ProjectID, Target: t.TargetID,
+			Path: t.Path, State: t.State, Reason: t.Reason})
+	}
+	return st
+}
+
+// printStatus writes the `sb status` report. A Core that sends no session
+// state is an older Core; its sessions are reported as unknown.
+func printStatus(w io.Writer, resp healthipc.Response) {
+	fmt.Fprintf(w, "Core: %s\nNetwork used: %t\n", resp.State, resp.NetworkUsed)
+	switch {
+	case resp.Sessions == "":
+		fmt.Fprintln(w, "Agent sessions: unknown (Core did not report them)")
+		return
+	case resp.SessionsReason != "":
+		fmt.Fprintf(w, "Agent sessions: %s: %s\n", resp.Sessions, resp.SessionsReason)
+	default:
+		fmt.Fprintf(w, "Agent sessions: %s\n", resp.Sessions)
+	}
+	ready := 0
+	for _, t := range resp.Targets {
+		if t.State == "ready" {
+			ready++
+		}
+	}
+	fmt.Fprintf(w, "Targets: %d ready, %d unavailable\n", ready, len(resp.Targets)-ready)
+	for _, t := range resp.Targets {
+		if t.State == "ready" {
+			fmt.Fprintf(w, "  %s/%s: ready (%s)\n", t.Project, t.Target, t.Path)
+		} else {
+			fmt.Fprintf(w, "  %s/%s: %s: %s (%s)\n", t.Project, t.Target, t.State, t.Reason, t.Path)
+		}
+	}
 }
 
 func usage(stderr io.Writer) {

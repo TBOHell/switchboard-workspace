@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -28,6 +29,26 @@ type Response struct {
 	State       string `json:"state"`
 	NetworkUsed bool   `json:"network_used"`
 	Error       string `json:"error,omitempty"`
+	// Status fields are optional so an older client still reads the reply.
+	Sessions       string        `json:"sessions,omitempty"`
+	SessionsReason string        `json:"sessions_reason,omitempty"`
+	Targets        []TargetState `json:"targets,omitempty"`
+}
+
+// TargetState is one registered project target as Core reports it.
+type TargetState struct {
+	Project string `json:"project"`
+	Target  string `json:"target"`
+	Path    string `json:"path"`
+	State   string `json:"state"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// Status is the Core state a health reply carries besides "ready".
+type Status struct {
+	Sessions       string
+	SessionsReason string
+	Targets        []TargetState
 }
 
 type Server struct {
@@ -35,6 +56,17 @@ type Server struct {
 	listener   *net.UnixListener
 	uid        uint32
 	socketInfo os.FileInfo
+	status     atomic.Pointer[func() Status]
+}
+
+// SetStatus sets the function each health reply asks for Core's session and
+// target state. It is safe to call while the server is serving.
+func (s *Server) SetStatus(f func() Status) {
+	if f == nil {
+		s.status.Store(nil)
+		return
+	}
+	s.status.Store(&f)
 }
 
 func Listen(path string) (*Server, error) {
@@ -173,7 +205,12 @@ func (s *Server) handle(conn *net.UnixConn) {
 		s.write(conn, Response{Version: protocolVersion, Error: "unsupported action"})
 		return
 	}
-	s.write(conn, Response{Version: protocolVersion, OK: true, State: "ready", NetworkUsed: false})
+	resp := Response{Version: protocolVersion, OK: true, State: "ready", NetworkUsed: false}
+	if f := s.status.Load(); f != nil {
+		st := (*f)()
+		resp.Sessions, resp.SessionsReason, resp.Targets = st.Sessions, st.SessionsReason, st.Targets
+	}
+	s.write(conn, resp)
 }
 
 func (s *Server) Close() error {

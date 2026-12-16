@@ -368,4 +368,20 @@ Evidence kinds, kept separate:
 - Race: on the drill host, inside the Freedesktop SDK flatpak (no C compiler on the host itself). Core, staging and journal pass with no DATA RACE reports. That run found a race in the revocation test fakes, fixed in 6bb30ae. In CI, the race step failed from 5e7c831 through cf9c057: `os.CopyFS` copies symlinks only from Go 1.25 and CI uses Go 1.23. Fixed in 9a009bf. CI run 49698545892 on 6bb30ae passed (format, seccomp-policy, go including the race step).
 - Host: not rerun for these commits. The host-only suites from earlier sections still describe the sandbox; nothing here claims new host enforcement.
 
-Owner decisions flagged, not taken: the run-record store location and format (interim files, SQLite open); Targets in memory only; the 1 s revocation recheck interval; keeping a revoked session's changes for review.
+Owner decisions, approved 2026-12-15: keep the interim run-record file store under `staging/runs` behind `RunStore` until ADR-0019/0020 are decided; a persistent target registry stored as files in the project folder; the 1 s revocation recheck; a revoked run's changes kept for review, never applied or deleted.
+
+## Target registry — 2026-12-15
+
+Branch `impl/target-registry`, from `impl/profile-overlays` 4afdc3b. Nothing is merged to `main`.
+
+- **Store.** `core.FileTargetStore` keeps one `projects/<project-id>/targets.json` per project (schema 1, mode 0600, private 0700 folders, atomic write). Reading refuses symlinks, non-regular files, files over 1 MiB, unknown fields, a mismatched project or schema, non-canonical IDs, relative or unclean paths, and duplicates. A bad record blocks agent sessions instead of being skipped.
+- **Restore.** `core.OpenTargets` loads every stored target and checks it again (canonical path unchanged, then the session admission check). A target that fails is marked unavailable with the reason; `Resolve` refuses it with `ErrTargetUnavailable`; nothing is removed from the file. Registering the same path again re-admits it.
+- **Recording.** `Register` writes the record before the target becomes usable; a target that cannot be recorded is not kept.
+- **Status.** The health reply gains optional `sessions`, `sessions_reason` and `targets` fields (protocol version unchanged; an older Core omits them). `sb status` prints the session state and each target as ready or unavailable with its reason. `sb serve` prints unavailable targets at startup.
+- **Test fix.** `TestRunStopsWhenPermissionRevoked` could hang under `-race`: the recheck already running could see the change and stop the watcher, so the next unbuffered tick had no receiver. The test now proves the first recheck finished before changing anything, and the last tick gives up once the run is stopped. Test-only; `Runner` is unchanged.
+- **Not built.** There is no IPC or CLI command to register a target yet; targets come from the file or from `Register` in code.
+
+Evidence kinds, kept separate:
+- Unit: `go test ./...`, gofmt, `go vet ./...`, `GOARCH=arm64 go vet ./internal/... ./cmd/...`, `python3 tests/validate_docs.py`.
+- Race: inside the Freedesktop SDK flatpak, `-race -count=3` on core, healthipc, cmd/sb, staging and journal; no DATA RACE reports, all pass.
+- Host smoke: a real `sb serve` with a temporary `SWITCHBOARD_HOME` holding one existing and one missing target; serve reported the missing one as unavailable and `sb status` showed "1 ready, 1 unavailable". No new sandbox enforcement is claimed.

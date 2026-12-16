@@ -43,6 +43,22 @@ func TestHealthRoundTripLocalSocket(t *testing.T) {
 	if !response.OK || response.State != "ready" || response.NetworkUsed {
 		t.Fatalf("unexpected response: %#v", response)
 	}
+	if response.Sessions != "" || response.Targets != nil {
+		t.Fatalf("no status function set, yet status sent: %#v", response)
+	}
+	// Status set while serving reaches the next reply.
+	server.SetStatus(func() Status {
+		return Status{Sessions: "blocked", SessionsReason: "sandbox: canary failed",
+			Targets: []TargetState{{Project: "p", Target: "t", Path: "/srv/t", State: "unavailable", Reason: "gone"}}}
+	})
+	response, err = Check(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Sessions != "blocked" || response.SessionsReason != "sandbox: canary failed" ||
+		len(response.Targets) != 1 || response.Targets[0] != (TargetState{Project: "p", Target: "t", Path: "/srv/t", State: "unavailable", Reason: "gone"}) {
+		t.Fatalf("status not carried: %#v", response)
+	}
 	cancel()
 	select {
 	case err := <-done:

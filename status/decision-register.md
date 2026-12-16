@@ -51,10 +51,10 @@
 - Submission artifacts are immutable once submitted; changed content creates a new submission version.
 - Managed agent sessions use explicit Requested-to-terminal state machine and never auto-resume after interruption.
 - Relational table map is a design proposal, not migration-ready DDL.
-- Run records live in an interim file store under `staging/runs` behind the `RunStore` interface until the SQLite decision is made.
-- Core run targets are held in memory only; a persistent target/original registry is not built yet.
-- A running sandbox's session and `sandbox.run` grant are rechecked every 1 s; a failed or unavailable check stops the run.
-- A run stopped by revocation keeps its changes folder for review; the stop never applies or deletes them.
+- Run records live in an interim file store under `staging/runs` behind the `RunStore` interface until the SQLite decision (ADR-0019/0020) is made (owner approved 2026-12-15).
+- Core run targets are kept in a persistent registry, one `projects/<project-id>/targets.json` per project in the ADR-0018 project folder (owner approved 2026-12-15). At startup, each stored target is checked again; a target that fails is shown as unavailable with the reason, and nothing is removed. The full project manifest may take this file over later.
+- A running sandbox's session and `sandbox.run` grant are rechecked every 1 s; a failed or unavailable check stops the run (owner approved 2026-12-15).
+- A run stopped by revocation keeps its changes folder for review; the stop never applies or deletes them (owner approved 2026-12-15).
 
 ## Open/evidence-dependent
 Manifest JSON/path approval; SQLite driver/tuning and durability approval; conversation lifecycle approval; backup destination/retention/RPO/RTO; sandbox launcher regression drills (done in G1 drills; Go test-suite port pending) and credentialed agent runs through the Gateway (CLI startup under the filter done); remote-provider assurance approval; local API and permission/event draft 0.1 review; Research Package compatibility; Agent Director publication target/access model; staging validators/apply recovery; relational DDL/migrations; asset application package profiles/large-binary retention; repository CLI/credential broker; permission inheritance/approval UX; tool signature/trust-root design; audit retention; native app isolation (Flatpak GUI apps stay outside the agent sandbox as Partly enforced, owner 2026-12-15; other packagings untested); GUI toolkit; local model practicality.

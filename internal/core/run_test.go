@@ -457,10 +457,23 @@ func TestRunStopsWhenPermissionRevoked(t *testing.T) {
 				inner := f.runner.runProfile
 				f.runner.runProfile = func(ctx context.Context, ready *sandbox.Readiness, pl sandbox.ProfileLaunch) (sandbox.ProfileResult, error) {
 					pr, _ := inner(ctx, ready, pl)
-					// A first tick with nothing changed must pass.
+					// A tick send returns only once the watcher is back
+					// waiting, so the second send proves the first recheck,
+					// with nothing changed, finished and passed.
 					f.ticks <- time.Now()
+					select {
+					case f.ticks <- time.Now():
+					case <-ctx.Done():
+						t.Error("an unchanged grant stopped the run")
+						return pr, ctx.Err()
+					}
 					tc.change(t, f)
-					f.ticks <- time.Now()
+					// The recheck already under way may see the change and
+					// stop the watcher, so this send gives up once stopped.
+					select {
+					case f.ticks <- time.Now():
+					case <-ctx.Done():
+					}
 					if !tc.stops {
 						// This send returns only after the previous
 						// recheck has finished and passed.
