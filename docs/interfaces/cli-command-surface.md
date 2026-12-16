@@ -9,6 +9,8 @@
 - **sb session list|inspect|cancel|handoff:** inspect or control sessions. A continuation starts a new session from a handoff; it does not resurrect an old sandbox.
 - **sb handoff:** write a staged handoff for the current session, then capture/exit according to policy.
 
+- **sb target add <project> <target> <folder>** / **sb target list:** register a plain folder as an agent target through Core, or list targets and their state (built 2026-12-16).
+
 ## 2. Project
 - **sb project list|inspect|validate:** list projects, inspect authority and validate manifest/records.
 - **sb project create:** create registry identity and candidate manifest; owner confirms source authority and path references.

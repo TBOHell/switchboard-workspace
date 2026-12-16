@@ -23,6 +23,9 @@ A request carries `schema_version`, `request_id`, optional `idempotency_key`, pr
 
 The Knowledge API request and response schemas are the normative payload shapes. The Core derives actor/session identity from the authenticated connection and Core session registry; caller-supplied actor IDs are not authority.
 
+### Implemented subset (2026-12-16)
+The Core socket at `<home>/runtime/core.sock` takes NDJSON requests with `version` and `action`. Built actions: `health` and `target.add` (`request_id`, `idempotency_key`, `project`, `target`, `path`, all required). Unknown fields are refused, requests are limited to 16 KiB, and the reply echoes `request_id`. The idempotency key is required but not yet stored; `target.add` is safe to repeat because registering the same folder again changes nothing. Only the owner's own user account (peer UID) is accepted; no session capability exists yet.
+
 ## 4. Authentication and authorization
 Use OS peer credentials (Linux `SO_PEERCRED`) as one identity signal, combined with a Core-issued short-lived session capability for scoped broker operations. Peer UID alone is insufficient to grant project authority. The capability is bound to session, project, operation set, target scope, policy version and expiry.
 

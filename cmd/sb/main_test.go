@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -145,5 +146,94 @@ func TestCoreStatusReportsTargets(t *testing.T) {
 	st := coreStatus("ready", "", targets)
 	if len(st.Targets) != 1 || st.Targets[0] != (healthipc.TargetState{Project: "p", Target: "t", Path: dir, State: "ready"}) {
 		t.Fatalf("coreStatus = %+v", st)
+	}
+}
+
+func TestTargetUsage(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "home")
+	t.Setenv("SWITCHBOARD_HOME", root)
+	for _, args := range [][]string{{"target"}, {"target", "add", "p", "t"}, {"target", "list", "x"}, {"target", "remove", "p", "t"}, {"status", "x"}} {
+		var out, errb bytes.Buffer
+		if code := run(args, &out, &errb); code != 2 || !strings.Contains(errb.String(), "target add <project> <target> <folder>") {
+			t.Errorf("run(%q) = %d, stderr %q", args, code, errb.String())
+		}
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("usage errors created the home: %v", err)
+	}
+}
+
+func TestTargetCommandWithoutHomeDoesNotCreateIt(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "home")
+	t.Setenv("SWITCHBOARD_HOME", root)
+	var out, errb bytes.Buffer
+	if code := run([]string{"target", "list"}, &out, &errb); code == 0 {
+		t.Fatalf("target list without a home succeeded: %q", out.String())
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("target list created the home: %v", err)
+	}
+}
+
+func TestAddTargetFunc(t *testing.T) {
+	if _, err := addTargetFunc(nil, "store unreadable")("p", "t", "/x"); err == nil || !strings.Contains(err.Error(), "store unreadable") {
+		t.Fatalf("no registry: err = %v", err)
+	}
+	targets, err := core.NewTargets(func(...string) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	add := addTargetFunc(targets, "")
+	st, err := add("p", "t", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st != (healthipc.TargetState{Project: "p", Target: "t", Path: dir, State: "ready"}) {
+		t.Fatalf("added = %+v", st)
+	}
+	if _, err := add("p", "t", t.TempDir()); err == nil {
+		t.Fatal("a second folder under the same target name was accepted")
+	}
+}
+
+// TestTargetCommandsThroughCore runs `sb target add` and `sb target list`
+// against a real health server wired the way serve wires it.
+func TestTargetCommandsThroughCore(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "core.sock")
+	server, err := healthipc.Listen(sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets, err := core.NewTargets(func(...string) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.SetStatus(func() healthipc.Status { return coreStatus("ready", "", targets) })
+	server.SetAddTarget(addTargetFunc(targets, ""))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(ctx) }()
+	defer func() { cancel(); <-done; server.Close() }()
+
+	dir := t.TempDir()
+	var out, errb bytes.Buffer
+	if code := targetCommand(sock, []string{"add", "p", "site", dir}, &out, &errb); code != 0 {
+		t.Fatalf("add = %d, stderr %q", code, errb.String())
+	}
+	if want := "Target p/site registered: ready (" + dir + ")\n"; out.String() != want {
+		t.Fatalf("add output %q, want %q", out.String(), want)
+	}
+	out.Reset()
+	if code := targetCommand(sock, []string{"list"}, &out, &errb); code != 0 {
+		t.Fatalf("list = %d, stderr %q", code, errb.String())
+	}
+	if !strings.Contains(out.String(), "1 ready, 0 unavailable") || !strings.Contains(out.String(), dir) {
+		t.Fatalf("list output %q", out.String())
+	}
+	errb.Reset()
+	if code := targetCommand(sock, []string{"add", "p", "site", t.TempDir()}, &out, &errb); code != 1 ||
+		!strings.Contains(errb.String(), "target p/site not registered") {
+		t.Fatalf("conflicting add = %d, stderr %q", code, errb.String())
 	}
 }

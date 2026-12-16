@@ -1,9 +1,13 @@
-// Package healthipc exposes a small authenticated, local-only Core health endpoint.
+// Package healthipc exposes Core's small local-only endpoint: health and
+// status for any caller running as the owner, and target registration.
 package healthipc
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,11 +20,31 @@ import (
 )
 
 const protocolVersion = 1
-const maxRequestBytes = 4096
 
+// maxRequestBytes bounds one request line; it leaves room for a PATH_MAX path.
+const maxRequestBytes = 16384
+
+// maxIDBytes bounds request IDs and idempotency keys.
+const maxIDBytes = 128
+
+// Actions the server accepts.
+const (
+	ActionHealth    = "health"
+	ActionTargetAdd = "target.add"
+)
+
+// Request is one request line. Unknown fields are refused, so a field that
+// would change what a request is allowed to do is never silently dropped.
 type Request struct {
 	Version int    `json:"version"`
 	Action  string `json:"action"`
+	// RequestID is echoed in the reply. IdempotencyKey is required for
+	// target.add; see AddTarget.
+	RequestID      string `json:"request_id,omitempty"`
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	Project        string `json:"project,omitempty"`
+	Target         string `json:"target,omitempty"`
+	Path           string `json:"path,omitempty"`
 }
 
 type Response struct {
@@ -33,6 +57,9 @@ type Response struct {
 	Sessions       string        `json:"sessions,omitempty"`
 	SessionsReason string        `json:"sessions_reason,omitempty"`
 	Targets        []TargetState `json:"targets,omitempty"`
+	RequestID      string        `json:"request_id,omitempty"`
+	// Added is the target a successful target.add registered.
+	Added *TargetState `json:"added,omitempty"`
 }
 
 // TargetState is one registered project target as Core reports it.
@@ -57,6 +84,20 @@ type Server struct {
 	uid        uint32
 	socketInfo os.FileInfo
 	status     atomic.Pointer[func() Status]
+	addTarget  atomic.Pointer[AddTargetFunc]
+}
+
+// AddTargetFunc registers a project target and returns its state.
+type AddTargetFunc func(project, target, path string) (TargetState, error)
+
+// SetAddTarget sets the function target.add requests call. Until it is set,
+// target.add is refused. It is safe to call while the server is serving.
+func (s *Server) SetAddTarget(f AddTargetFunc) {
+	if f == nil {
+		s.addTarget.Store(nil)
+		return
+	}
+	s.addTarget.Store(&f)
 }
 
 // SetStatus sets the function each health reply asks for Core's session and
@@ -193,7 +234,9 @@ func (s *Server) handle(conn *net.UnixConn) {
 		return
 	}
 	var req Request
-	if err := json.Unmarshal(line, &req); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
 		s.write(conn, Response{Version: protocolVersion, Error: "invalid request"})
 		return
 	}
@@ -201,11 +244,55 @@ func (s *Server) handle(conn *net.UnixConn) {
 		s.write(conn, Response{Version: protocolVersion, Error: "unsupported protocol version"})
 		return
 	}
-	if req.Action != "health" {
-		s.write(conn, Response{Version: protocolVersion, Error: "unsupported action"})
+	if len(req.RequestID) > maxIDBytes {
+		s.write(conn, Response{Version: protocolVersion, Error: "request_id too long"})
 		return
 	}
-	resp := Response{Version: protocolVersion, OK: true, State: "ready", NetworkUsed: false}
+	switch req.Action {
+	case ActionHealth:
+		s.health(conn, req)
+	case ActionTargetAdd:
+		// Registration checks the folder and writes the record; give it
+		// longer than a health reply.
+		_ = conn.SetDeadline(time.Now().Add(addTargetTimeout))
+		s.write(conn, s.targetAdd(req))
+	default:
+		s.write(conn, Response{Version: protocolVersion, RequestID: req.RequestID, Error: "unsupported action"})
+	}
+}
+
+// addTargetTimeout bounds one target.add exchange on both sides.
+const addTargetTimeout = 15 * time.Second
+
+func (s *Server) targetAdd(req Request) Response {
+	resp := Response{Version: protocolVersion, RequestID: req.RequestID}
+	switch {
+	case req.RequestID == "":
+		resp.Error = "target.add requires request_id"
+	case req.IdempotencyKey == "" || len(req.IdempotencyKey) > maxIDBytes:
+		resp.Error = "target.add requires an idempotency_key of at most 128 bytes"
+	case req.Project == "" || req.Target == "" || req.Path == "":
+		resp.Error = "target.add requires project, target and path"
+	}
+	if resp.Error != "" {
+		return resp
+	}
+	f := s.addTarget.Load()
+	if f == nil {
+		resp.Error = "target registration is not available"
+		return resp
+	}
+	st, err := (*f)(req.Project, req.Target, req.Path)
+	if err != nil {
+		resp.Error = err.Error()
+		return resp
+	}
+	resp.OK, resp.State, resp.Added = true, "ready", &st
+	return resp
+}
+
+func (s *Server) health(conn *net.UnixConn, req Request) {
+	resp := Response{Version: protocolVersion, OK: true, State: "ready", NetworkUsed: false, RequestID: req.RequestID}
 	if f := s.status.Load(); f != nil {
 		st := (*f)()
 		resp.Sessions, resp.SessionsReason, resp.Targets = st.Sessions, st.SessionsReason, st.Targets
@@ -262,14 +349,66 @@ func peerUID(conn *net.UnixConn) (uint32, error) {
 }
 
 func Check(path string) (Response, error) {
+	resp, err := exchange(path, Request{Version: protocolVersion, Action: ActionHealth}, 3*time.Second)
+	if err != nil {
+		return Response{}, err
+	}
+	if !resp.OK {
+		return resp, fmt.Errorf("Core health request failed: %s", resp.Error)
+	}
+	return resp, nil
+}
+
+// AddTarget asks Core to register a project target. The request and
+// idempotency key are new for every call. Core does not keep a table of
+// keys yet; repeating an add is still safe because registering the same
+// folder again under the same name changes nothing, and another folder
+// under that name is refused.
+func AddTarget(path, project, target, folder string) (TargetState, error) {
+	id, err := newID()
+	if err != nil {
+		return TargetState{}, err
+	}
+	key, err := newID()
+	if err != nil {
+		return TargetState{}, err
+	}
+	resp, err := exchange(path, Request{Version: protocolVersion, Action: ActionTargetAdd, RequestID: id,
+		IdempotencyKey: key, Project: project, Target: target, Path: folder}, addTargetTimeout)
+	if err != nil {
+		return TargetState{}, err
+	}
+	// A Core older than target.add does not echo request IDs.
+	if !resp.OK && resp.Error == "unsupported action" && (resp.RequestID == "" || resp.RequestID == id) {
+		return TargetState{}, errors.New("this Core does not support target registration; restart it with the current sb")
+	}
+	if resp.RequestID != id {
+		return TargetState{}, errors.New("Core reply does not match the request")
+	}
+	if !resp.OK {
+		return TargetState{}, errors.New(resp.Error)
+	}
+	if resp.Added == nil {
+		return TargetState{}, errors.New("Core did not report the registered target")
+	}
+	return *resp.Added, nil
+}
+
+func exchange(path string, req Request, timeout time.Duration) (Response, error) {
 	conn, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
 		return Response{}, err
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
-	req, _ := json.Marshal(Request{Version: protocolVersion, Action: "health"})
-	if _, err := conn.Write(append(req, '\n')); err != nil {
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+	data, err := json.Marshal(req)
+	if err != nil {
+		return Response{}, err
+	}
+	if len(data) >= maxRequestBytes {
+		return Response{}, errors.New("request too large")
+	}
+	if _, err := conn.Write(append(data, '\n')); err != nil {
 		return Response{}, err
 	}
 	var resp Response
@@ -279,8 +418,13 @@ func Check(path string) (Response, error) {
 	if resp.Version != protocolVersion {
 		return Response{}, errors.New("Core returned unsupported protocol version")
 	}
-	if !resp.OK {
-		return resp, fmt.Errorf("Core health request failed: %s", resp.Error)
-	}
 	return resp, nil
+}
+
+func newID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b[:]), nil
 }

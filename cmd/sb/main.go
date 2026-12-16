@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -21,21 +22,30 @@ func main() {
 }
 
 // run dispatches one command. Only commands that initialise the home ("check"
-// and "serve") call home.Ensure; "status" is read-only and never creates
-// directories or changes permissions.
+// and "serve") call home.Ensure; "status" and "target" never create
+// directories or change permissions themselves; a target is added by Core.
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 1 {
+	if len(args) == 0 {
 		usage(stderr)
 		return 2
 	}
 	command := args[0]
-	if command != "check" && command != "serve" && command != "status" {
+	switch {
+	case command == "target" && targetArgsOK(args[1:]):
+	case len(args) == 1 && (command == "check" || command == "serve" || command == "status"):
+	default:
 		usage(stderr)
 		return 2
 	}
 	root, err := home.Resolve()
 	if err != nil {
 		return fatal(stderr, err)
+	}
+	if command == "target" {
+		if err := home.Inspect(root); err != nil {
+			return fatal(stderr, err)
+		}
+		return targetCommand(filepath.Join(root, "runtime", "core.sock"), args[1:], stdout, stderr)
 	}
 	if command == "status" {
 		if err := home.Inspect(root); err != nil {
@@ -128,6 +138,7 @@ func serve(root string, stdout io.Writer) error {
 	server.SetStatus(func() healthipc.Status {
 		return coreStatus(sessionState, sessionReason, targets)
 	})
+	server.SetAddTarget(addTargetFunc(targets, sessionReason))
 	fmt.Fprintf(stdout, "Switchboard Core listening on local socket. Home: %s\n", root)
 	return server.Serve(ctx)
 }
@@ -145,6 +156,54 @@ func coreStatus(sessionState, sessionReason string, targets *core.Targets) healt
 	return st
 }
 
+// addTargetFunc registers a target for a target.add request. With no
+// registry (it could not be read) every add is refused with the reason.
+func addTargetFunc(targets *core.Targets, blockedReason string) healthipc.AddTargetFunc {
+	return func(project, target, path string) (healthipc.TargetState, error) {
+		if targets == nil {
+			return healthipc.TargetState{}, fmt.Errorf("target registry unavailable: %s", blockedReason)
+		}
+		tg, err := targets.Register(project, target, path)
+		if err != nil {
+			return healthipc.TargetState{}, err
+		}
+		return healthipc.TargetState{Project: tg.ProjectID, Target: tg.TargetID, Path: tg.Path,
+			State: core.TargetReady}, nil
+	}
+}
+
+func targetArgsOK(args []string) bool {
+	return (len(args) == 1 && args[0] == "list") || (len(args) == 4 && args[0] == "add")
+}
+
+// targetCommand runs `sb target list` or `sb target add <project> <target>
+// <folder>`. The folder is made absolute here but not resolved: Core refuses
+// a symlink or a non-canonical path rather than guessing.
+func targetCommand(socket string, args []string, stdout, stderr io.Writer) int {
+	if args[0] == "list" {
+		resp, err := healthipc.Check(socket)
+		if err != nil {
+			return fatal(stderr, fmt.Errorf("Core unavailable: %w", err))
+		}
+		if resp.Sessions == "" {
+			return fatal(stderr, errors.New("this Core does not report targets; restart it with the current sb"))
+		}
+		printTargets(stdout, resp.Targets)
+		return 0
+	}
+	project, target := args[1], args[2]
+	folder, err := filepath.Abs(args[3])
+	if err != nil {
+		return fatal(stderr, err)
+	}
+	st, err := healthipc.AddTarget(socket, project, target, folder)
+	if err != nil {
+		return fatal(stderr, fmt.Errorf("target %s/%s not registered: %w", project, target, err))
+	}
+	fmt.Fprintf(stdout, "Target %s/%s registered: %s (%s)\n", st.Project, st.Target, st.State, st.Path)
+	return 0
+}
+
 // printStatus writes the `sb status` report. A Core that sends no session
 // state is an older Core; its sessions are reported as unknown.
 func printStatus(w io.Writer, resp healthipc.Response) {
@@ -158,14 +217,18 @@ func printStatus(w io.Writer, resp healthipc.Response) {
 	default:
 		fmt.Fprintf(w, "Agent sessions: %s\n", resp.Sessions)
 	}
+	printTargets(w, resp.Targets)
+}
+
+func printTargets(w io.Writer, targets []healthipc.TargetState) {
 	ready := 0
-	for _, t := range resp.Targets {
+	for _, t := range targets {
 		if t.State == "ready" {
 			ready++
 		}
 	}
-	fmt.Fprintf(w, "Targets: %d ready, %d unavailable\n", ready, len(resp.Targets)-ready)
-	for _, t := range resp.Targets {
+	fmt.Fprintf(w, "Targets: %d ready, %d unavailable\n", ready, len(targets)-ready)
+	for _, t := range targets {
 		if t.State == "ready" {
 			fmt.Fprintf(w, "  %s/%s: ready (%s)\n", t.Project, t.Target, t.Path)
 		} else {
@@ -175,7 +238,7 @@ func printStatus(w io.Writer, resp healthipc.Response) {
 }
 
 func usage(stderr io.Writer) {
-	fmt.Fprintln(stderr, "usage: sb check | serve | status")
+	fmt.Fprintln(stderr, "usage: sb check | serve | status | target list | target add <project> <target> <folder>")
 }
 
 func fatal(stderr io.Writer, err error) int {

@@ -385,3 +385,20 @@ Evidence kinds, kept separate:
 - Unit: `go test ./...`, gofmt, `go vet ./...`, `GOARCH=arm64 go vet ./internal/... ./cmd/...`, `python3 tests/validate_docs.py`.
 - Race: inside the Freedesktop SDK flatpak, `-race -count=3` on core, healthipc, cmd/sb, staging and journal; no DATA RACE reports, all pass.
 - Host smoke: a real `sb serve` with a temporary `SWITCHBOARD_HOME` holding one existing and one missing target; serve reported the missing one as unavailable and `sb status` showed "1 ready, 1 unavailable". No new sandbox enforcement is claimed.
+
+## Target commands — 2026-12-16
+
+Branch `impl/target-commands`, from `impl/target-registry` d43d985. Nothing is merged to `main`.
+
+Owner decision, 2026-12-16: targets are registered through Core, over the existing Core socket, and only for the owner's own user account (the same peer-credential check as health). Session agents never get this socket.
+
+- **Request.** The Core socket accepts a `target.add` action with `request_id`, `idempotency_key`, `project`, `target` and `path`. All are required; IDs are limited to 128 bytes; unknown fields are refused for every action. Requests may now be up to 16 KiB. The reply echoes `request_id` and carries the added target. Health replies also echo `request_id` when one is sent. Protocol version unchanged.
+- **Idempotency.** The key is required, following draft 0.1, but Core keeps no key table yet. A repeat is still safe: the same project, target and folder is a no-op, and another folder under that name is refused.
+- **Core.** `sb serve` passes each add to `Targets.Register`: folder checks, then the record is written, then the target is usable. With no registry, every add is refused with the reason sessions are blocked.
+- **CLI.** `sb target add <project> <target> <folder>` makes the folder absolute (without following symlinks, so Core refuses one rather than guessing) and prints the result. `sb target list` prints the targets from the health reply. Neither creates or changes the home. An older Core gets advice to restart it.
+- **Not built.** No `target.remove`, no idempotency-key table, no session capabilities on this socket.
+
+Evidence kinds, kept separate:
+- Unit: `go test ./...`, gofmt, `go vet ./...`, `GOARCH=arm64 go vet ./internal/... ./cmd/...`, `python3 tests/validate_docs.py`. New tests cover the request checks, the round trip, a missing handler, an older Core, CLI usage and output, and a conflict.
+- Race: inside the Freedesktop SDK flatpak, `-race -count=3` on healthipc, cmd/sb and core; no DATA RACE reports, all pass.
+- Host smoke: a real `sb serve` with a temporary `SWITCHBOARD_HOME`. `sb target add` of a plain folder registered it (absolute and relative path); a second folder under the same name and a Git project were refused with exit 1; `sb target list` and `sb status` showed "1 ready, 0 unavailable"; `projects/demo/targets.json` was written with mode 0600. No new sandbox enforcement is claimed.
