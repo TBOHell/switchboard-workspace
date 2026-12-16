@@ -53,6 +53,7 @@
 - Relational table map is a design proposal, not migration-ready DDL.
 - Run records live in an interim file store under `staging/runs` behind the `RunStore` interface until the SQLite decision (ADR-0019/0020) is made (owner approved 2026-12-15).
 - Core run targets are kept in a persistent registry, one `projects/<project-id>/targets.json` per project in the ADR-0018 project folder (owner approved 2026-12-15). At startup, each stored target is checked again; a target that fails is shown as unavailable with the reason, and nothing is removed. The full project manifest may take this file over later. Targets are registered through Core over the existing Core socket (`target.add`, `sb target add`), accepted only from the owner's own user account; session agents never get this socket (owner approved 2026-12-16).
+- Typing `sb run <project> <target> --profile <name> -- <command>` over the owner-only Core socket counts as approval for that one run. Core creates a session and a one-use grant for exactly that target and profile (the run configuration digest of the target path and profile), kept in memory only and gone when Core restarts; the run record is still saved. The full approval process stays open for later (owner approved 2026-12-16).
 - A running sandbox's session and `sandbox.run` grant are rechecked every 1 s; a failed or unavailable check stops the run (owner approved 2026-12-15).
 - A run stopped by revocation keeps its changes folder for review; the stop never applies or deletes them (owner approved 2026-12-15).
 

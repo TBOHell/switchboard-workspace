@@ -32,6 +32,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	command := args[0]
 	switch {
 	case command == "target" && targetArgsOK(args[1:]):
+	case command == "run":
 	case len(args) == 1 && (command == "check" || command == "serve" || command == "status"):
 	default:
 		usage(stderr)
@@ -46,6 +47,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return fatal(stderr, err)
 		}
 		return targetCommand(filepath.Join(root, "runtime", "core.sock"), args[1:], stdout, stderr)
+	}
+	if command == "run" {
+		req, err := parseRunArgs(args[1:])
+		if err != nil {
+			fmt.Fprintln(stderr, "switchboard:", err)
+			usage(stderr)
+			return 2
+		}
+		if err := home.Inspect(root); err != nil {
+			return fatal(stderr, err)
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return runCommand(ctx, filepath.Join(root, "runtime", "core.sock"), req, stdout, stderr)
 	}
 	if command == "status" {
 		if err := home.Inspect(root); err != nil {
@@ -98,7 +113,8 @@ func serve(root string, stdout io.Writer) error {
 	// Runs left unfinished by a Core that stopped are marked abandoned and
 	// their changes kept; nothing is deleted. A store or reconcile failure
 	// blocks sessions.
-	if runs, err := core.OpenFileRunStore(filepath.Join(root, "staging", "runs")); err != nil {
+	runs, err := core.OpenFileRunStore(filepath.Join(root, "staging", "runs"))
+	if err != nil {
 		sessions.Block(fmt.Errorf("run records: %w", err))
 	} else {
 		_ = sessions.Reconcile(runs, time.Now, func(r core.RunRecovery) {
@@ -139,6 +155,11 @@ func serve(root string, stdout io.Writer) error {
 		return coreStatus(sessionState, sessionReason, targets)
 	})
 	server.SetAddTarget(addTargetFunc(targets, sessionReason))
+	var runStore core.RunStore // stays nil, not a nil *FileRunStore
+	if runs != nil {
+		runStore = runs
+	}
+	setOwnerRuns(server, sessions, targets, runStore, sessionReason)
 	fmt.Fprintf(stdout, "Switchboard Core listening on local socket. Home: %s\n", root)
 	return server.Serve(ctx)
 }
@@ -238,7 +259,8 @@ func printTargets(w io.Writer, targets []healthipc.TargetState) {
 }
 
 func usage(stderr io.Writer) {
-	fmt.Fprintln(stderr, "usage: sb check | serve | status | target list | target add <project> <target> <folder>")
+	fmt.Fprintln(stderr, "usage: sb check | serve | status | target list | target add <project> <target> <folder>\n"+
+		"       sb run <project> <target> --profile <name> -- <command> [args...]")
 }
 
 func fatal(stderr io.Writer, err error) int {

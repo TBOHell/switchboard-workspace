@@ -14,6 +14,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -45,6 +46,9 @@ type Request struct {
 	Project        string `json:"project,omitempty"`
 	Target         string `json:"target,omitempty"`
 	Path           string `json:"path,omitempty"`
+	// Profile and Command are for run.start only.
+	Profile string   `json:"profile,omitempty"`
+	Command []string `json:"command,omitempty"`
 }
 
 type Response struct {
@@ -85,6 +89,11 @@ type Server struct {
 	socketInfo os.FileInfo
 	status     atomic.Pointer[func() Status]
 	addTarget  atomic.Pointer[AddTargetFunc]
+	run        atomic.Pointer[RunFunc]
+	runReason  atomic.Pointer[string]
+	// handlers tracks open connections so Serve returns only after every
+	// run it started has finished.
+	handlers sync.WaitGroup
 }
 
 // AddTargetFunc registers a project target and returns its state.
@@ -209,6 +218,8 @@ func (s *Server) Serve(ctx context.Context) error {
 		}
 	}()
 	defer close(done)
+	// Runs are cancelled with ctx; wait for them to record their end.
+	defer s.handlers.Wait()
 	for {
 		conn, err := s.listener.AcceptUnix()
 		if err != nil {
@@ -217,11 +228,15 @@ func (s *Server) Serve(ctx context.Context) error {
 			}
 			return err
 		}
-		go s.handle(conn)
+		s.handlers.Add(1)
+		go func() {
+			defer s.handlers.Done()
+			s.handle(ctx, conn)
+		}()
 	}
 }
 
-func (s *Server) handle(conn *net.UnixConn) {
+func (s *Server) handle(ctx context.Context, conn *net.UnixConn) {
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
 	uid, err := peerUID(conn)
@@ -256,6 +271,8 @@ func (s *Server) handle(conn *net.UnixConn) {
 		// longer than a health reply.
 		_ = conn.SetDeadline(time.Now().Add(addTargetTimeout))
 		s.write(conn, s.targetAdd(req))
+	case ActionRunStart:
+		s.runStart(ctx, conn, reader, req)
 	default:
 		s.write(conn, Response{Version: protocolVersion, RequestID: req.RequestID, Error: "unsupported action"})
 	}
@@ -273,6 +290,8 @@ func (s *Server) targetAdd(req Request) Response {
 		resp.Error = "target.add requires an idempotency_key of at most 128 bytes"
 	case req.Project == "" || req.Target == "" || req.Path == "":
 		resp.Error = "target.add requires project, target and path"
+	case req.Profile != "" || len(req.Command) > 0:
+		resp.Error = "target.add does not take a profile or command"
 	}
 	if resp.Error != "" {
 		return resp

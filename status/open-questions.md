@@ -25,6 +25,7 @@ This file tracks unresolved owner choices and evidence-dependent work only. Acce
 
 ## Contract details to close before Phase B
 
+- **Typed run approval (interim, 2026-12-16):** `sb run` approves one run by typing it; the full approval process (approval requests, reviewer UI, durable grants) is still open. The run's change-snapshot limits (100000 entries, 1 GiB) and the in-memory set of the last 1024 used run keys are interim values to revisit with ADR-0019/0020 storage.
 - **Research Package compatibility:** finalize package versioning, source identity/deduplication and import compatibility.
 - **Agent Director targets:** choose distribution mechanism, audience/access control, retention and revocation expectations. Remote publication and remote submissions use Gateway after G2/G3.
 - **Staging:** finalize validators and apply-handler contracts for each artifact type, partial acceptance, rejected-artifact retention and interrupted apply recovery. Sandbox work-folder submissions (staging-review-contract section 9) have a change-manifest reader and base check; owner decisions 2026-12-15: (a) the work folder is a separate setting, checked not to overlap Switchboard storage or any original; (b) whole-submission acceptance first; (c) Git projects apply as a commit on a task branch through the Repository Manager, changes under `.git` refused; (d) rejected changes folders kept 7 days, counted against the free-disk floor. Apply handlers, validators per artifact type and interrupted-apply recovery are still to build.

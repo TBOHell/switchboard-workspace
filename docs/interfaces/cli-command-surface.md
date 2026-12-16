@@ -10,6 +10,7 @@
 - **sb handoff:** write a staged handoff for the current session, then capture/exit according to policy.
 
 - **sb target add <project> <target> <folder>** / **sb target list:** register a plain folder as an agent target through Core, or list targets and their state (built 2026-12-16).
+- **sb run <project> <target> --profile <name> -- <command> [args...]:** run one command in the sandbox against a registered target. Typing it is the owner's approval for that run only. Output streams live; a summary shows the run ID, sandbox enforcement level, any disk-limit stop and where changes are kept for review (never applied). Exit code: the command's own, 128+signal if a signal ended it, 1 if Core refused or the run failed to start, 2 for usage errors, 130 if interrupted (Core stops the run and keeps its record). The program must be a full path (built 2026-12-16).
 
 ## 2. Project
 - **sb project list|inspect|validate:** list projects, inspect authority and validate manifest/records.

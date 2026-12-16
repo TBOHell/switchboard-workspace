@@ -15,10 +15,6 @@ import (
 	"github.com/TBOHell/switchboard-workspace/internal/staging"
 )
 
-// ErrSessionsBlocked refuses a run while Core has agent sessions blocked
-// (the startup checks did not pass or the work folder was refused).
-var ErrSessionsBlocked = errors.New("agent sessions are blocked; refusing to run")
-
 // ErrRunRevoked ends a running sandbox whose session or sandbox.run grant
 // no longer holds, or whose permission could not be rechecked.
 var ErrRunRevoked = errors.New("run stopped: permission no longer granted")
