@@ -303,3 +303,25 @@ func TestApprovalBinding(t *testing.T) {
 		}
 	}
 }
+
+// Inspect returns the submission with stale paths instead of failing, so a
+// review can show both; Seal still refuses.
+func TestInspectReportsStalePaths(t *testing.T) {
+	f, lower, s, lb := drillLaunch(t)
+	got, stale, err := inspectWith(f.reader(lower, Limits{}), lower, testMeta(), lb)
+	if err != nil || len(stale) != 0 {
+		t.Fatalf("fresh: stale=%v err=%v", stale, err)
+	}
+	d1, _ := got.Digest()
+	d2, _ := s.Digest()
+	if d1 != d2 {
+		t.Fatal("inspect and seal disagree on the digest")
+	}
+	write(t, lower, "keep/a", "owner edit\n", 0o644)
+	if _, stale, err = inspectWith(f.reader(lower, Limits{}), lower, testMeta(), lb); err != nil || len(stale) != 1 || stale[0] != "keep/a" {
+		t.Fatalf("stale: %v %v", stale, err)
+	}
+	if _, err := sealWith(f.reader(lower, Limits{}), lower, testMeta(), lb); !errors.Is(err, ErrStale) {
+		t.Fatalf("seal: %v", err)
+	}
+}

@@ -49,6 +49,9 @@ type Request struct {
 	// Profile and Command are for run.start only.
 	Profile string   `json:"profile,omitempty"`
 	Command []string `json:"command,omitempty"`
+	// RunID is for run.review and run.apply; Digest for run.apply only.
+	RunID  string `json:"run_id,omitempty"`
+	Digest string `json:"digest,omitempty"`
 }
 
 type Response struct {
@@ -64,6 +67,10 @@ type Response struct {
 	RequestID      string        `json:"request_id,omitempty"`
 	// Added is the target a successful target.add registered.
 	Added *TargetState `json:"added,omitempty"`
+	// Review is a run.review reply; Apply a run.apply outcome, which can
+	// come with an error (stale originals, a partial apply).
+	Review *Review       `json:"review,omitempty"`
+	Apply  *ApplyOutcome `json:"apply,omitempty"`
 }
 
 // TargetState is one registered project target as Core reports it.
@@ -83,14 +90,16 @@ type Status struct {
 }
 
 type Server struct {
-	path       string
-	listener   *net.UnixListener
-	uid        uint32
-	socketInfo os.FileInfo
-	status     atomic.Pointer[func() Status]
-	addTarget  atomic.Pointer[AddTargetFunc]
-	run        atomic.Pointer[RunFunc]
-	runReason  atomic.Pointer[string]
+	path         string
+	listener     *net.UnixListener
+	uid          uint32
+	socketInfo   os.FileInfo
+	status       atomic.Pointer[func() Status]
+	addTarget    atomic.Pointer[AddTargetFunc]
+	run          atomic.Pointer[RunFunc]
+	runReason    atomic.Pointer[string]
+	review       atomic.Pointer[reviewFuncs]
+	reviewReason atomic.Pointer[string]
 	// handlers tracks open connections so Serve returns only after every
 	// run it started has finished.
 	handlers sync.WaitGroup
@@ -273,6 +282,9 @@ func (s *Server) handle(ctx context.Context, conn *net.UnixConn) {
 		s.write(conn, s.targetAdd(req))
 	case ActionRunStart:
 		s.runStart(ctx, conn, reader, req)
+	case ActionRunReview, ActionRunApply:
+		_ = conn.SetDeadline(time.Now().Add(reviewTimeout))
+		s.write(conn, s.reviewAction(req))
 	default:
 		s.write(conn, Response{Version: protocolVersion, RequestID: req.RequestID, Error: "unsupported action"})
 	}
@@ -290,8 +302,8 @@ func (s *Server) targetAdd(req Request) Response {
 		resp.Error = "target.add requires an idempotency_key of at most 128 bytes"
 	case req.Project == "" || req.Target == "" || req.Path == "":
 		resp.Error = "target.add requires project, target and path"
-	case req.Profile != "" || len(req.Command) > 0:
-		resp.Error = "target.add does not take a profile or command"
+	case req.Profile != "" || len(req.Command) > 0 || req.RunID != "" || req.Digest != "":
+		resp.Error = "target.add does not take a profile, command, run_id or digest"
 	}
 	if resp.Error != "" {
 		return resp

@@ -117,23 +117,7 @@ func Seal(upper, originals string, meta Meta, lb LaunchBase, limits Limits) (Sub
 }
 
 func sealWith(r *reader, originals string, meta Meta, lb LaunchBase) (Submission, error) {
-	if err := lb.Validate(); err != nil {
-		return Submission{}, err
-	}
-	root, err := lb.openLaunchRoot(originals)
-	if err != nil {
-		return Submission{}, err
-	}
-	defer syscall.Close(root)
-	m, err := r.read()
-	if err != nil {
-		return Submission{}, err
-	}
-	s, err := NewSubmission(meta, m, lb)
-	if err != nil {
-		return Submission{}, err
-	}
-	stale, err := checkBaseAt(root, s.Base, lb.checkBudget())
+	s, stale, err := inspectWith(r, originals, meta, lb)
 	if err != nil {
 		return Submission{}, err
 	}
@@ -141,6 +125,40 @@ func sealWith(r *reader, originals string, meta Meta, lb LaunchBase) (Submission
 		return Submission{}, fmt.Errorf("%w since launch: %s", ErrStale, strings.Join(stale, ", "))
 	}
 	return s, nil
+}
+
+// Inspect builds the submission like Seal, but an original that changed
+// since launch does not fail it: those paths are returned as stale, so a
+// reviewer can see both the changes and which originals moved on. A
+// submission with stale paths cannot be applied; Apply refuses it. A
+// replaced or missing originals folder is still an ErrStale error.
+func Inspect(upper, originals string, meta Meta, lb LaunchBase, limits Limits) (Submission, []string, error) {
+	r := &reader{upper: upper, lower: originals, limits: limits, isWhiteout: isDeviceWhiteout, hasAttr: hasXattr}
+	return inspectWith(r, originals, meta, lb)
+}
+
+func inspectWith(r *reader, originals string, meta Meta, lb LaunchBase) (Submission, []string, error) {
+	if err := lb.Validate(); err != nil {
+		return Submission{}, nil, err
+	}
+	root, err := lb.openLaunchRoot(originals)
+	if err != nil {
+		return Submission{}, nil, err
+	}
+	defer syscall.Close(root)
+	m, err := r.read()
+	if err != nil {
+		return Submission{}, nil, err
+	}
+	s, err := NewSubmission(meta, m, lb)
+	if err != nil {
+		return Submission{}, nil, err
+	}
+	stale, err := checkBaseAt(root, s.Base, lb.checkBudget())
+	if err != nil {
+		return Submission{}, nil, err
+	}
+	return s, stale, nil
 }
 
 // Validate checks that the record is internally consistent: identity fields

@@ -295,3 +295,53 @@ func TestApplyKeyBindsTarget(t *testing.T) {
 		t.Fatalf("keys %s %s digests %s %s", k1, k2, d1, d2)
 	}
 }
+
+// RecordedApply reports nothing before an apply and the recorded outcome
+// after it, so a later review can say the revision was already applied.
+func TestRecordedApply(t *testing.T) {
+	f, lower, s, lb := drillLaunch(t)
+	j := testJournal(t)
+	if _, ok, err := RecordedApply(j, s.ID, s.Revision); ok || err != nil {
+		t.Fatalf("before apply: ok=%v err=%v", ok, err)
+	}
+	if _, err := runApply(j, applyRequest(t, f, lower, s, lb), f); err != nil {
+		t.Fatal(err)
+	}
+	res, ok, err := RecordedApply(j, s.ID, s.Revision)
+	if !ok || err != nil || res.Outcome != OutcomeApplied || res.Applied != len(s.Changes) || !res.Replayed {
+		t.Fatalf("after apply: %+v ok=%v err=%v", res, ok, err)
+	}
+	if _, ok, _ := RecordedApply(j, s.ID, s.Revision+1); ok {
+		t.Fatal("another revision reported as applied")
+	}
+}
+
+// A stale outcome is recorded and reported as such, not as an error.
+func TestRecordedApplyStale(t *testing.T) {
+	f, lower, s, lb := drillLaunch(t)
+	write(t, lower, "keep/a", "owner edit\n", 0o644)
+	j := testJournal(t)
+	if _, err := runApply(j, applyRequest(t, f, lower, s, lb), f); !errors.Is(err, ErrStale) {
+		t.Fatalf("apply: %v", err)
+	}
+	res, ok, err := RecordedApply(j, s.ID, s.Revision)
+	if !ok || err != nil || res.Outcome != OutcomeStale {
+		t.Fatalf("recorded: %+v ok=%v err=%v", res, ok, err)
+	}
+}
+
+// A pending apply (Core stopped mid-apply) is reported as incomplete.
+func TestRecordedApplyPending(t *testing.T) {
+	_, _, s, _ := drillLaunch(t)
+	j := testJournal(t)
+	key, digest, err := applyKey(s, applyTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := j.Begin(key, digest); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := RecordedApply(j, s.ID, s.Revision); !ok || !errors.Is(err, ErrIncomplete) {
+		t.Fatalf("pending: ok=%v err=%v", ok, err)
+	}
+}

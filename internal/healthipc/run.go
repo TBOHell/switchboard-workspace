@@ -93,8 +93,8 @@ func validateRun(req Request) string {
 		return "run.start requires request_id"
 	case req.IdempotencyKey == "" || len(req.IdempotencyKey) > maxIDBytes:
 		return "run.start requires an idempotency_key of at most 128 bytes"
-	case req.Path != "":
-		return "run.start does not take a path"
+	case req.Path != "" || req.RunID != "" || req.Digest != "":
+		return "run.start does not take a path, run_id or digest"
 	case req.Project == "" || req.Target == "" || req.Profile == "":
 		return "run.start requires project, target and profile"
 	case len(req.Command) == 0 || req.Command[0] == "":

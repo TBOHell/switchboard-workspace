@@ -171,6 +171,25 @@ func applyWith(j *journal.Journal, req ApplyRequest, r *reader) (ApplyResult, er
 	return res, outcomeErr(res)
 }
 
+// RecordedApply returns the recorded outcome of applying revision of
+// submission id, if an apply of it was ever begun. ok is false when none
+// was. An apply that began and never recorded an outcome returns
+// ErrIncomplete. Nothing is written.
+func RecordedApply(j *journal.Journal, id string, revision int) (res ApplyResult, ok bool, err error) {
+	rec, ok, err := j.Lookup(applyJournalKey(id, revision))
+	if err != nil || !ok {
+		return ApplyResult{}, ok, err
+	}
+	res, err = replay(rec)
+	if errors.Is(err, ErrIncomplete) {
+		return ApplyResult{}, true, err
+	}
+	if err != nil && res.Outcome == "" {
+		return ApplyResult{}, true, err
+	}
+	return res, true, nil
+}
+
 func replay(rec journal.Record) (ApplyResult, error) {
 	if rec.State != "completed" {
 		return ApplyResult{}, ErrIncomplete
@@ -370,7 +389,12 @@ func applyKey(s Submission, target string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	return "staging-apply/" + s.ID + "/" + strconv.Itoa(s.Revision), journal.Digest(req), nil
+	return applyJournalKey(s.ID, s.Revision), journal.Digest(req), nil
+}
+
+// applyJournalKey is the journal key of one submission revision's apply.
+func applyJournalKey(id string, revision int) string {
+	return "staging-apply/" + id + "/" + strconv.Itoa(revision)
 }
 
 // touchesGit reports whether any component of p is .git, ignoring case so a

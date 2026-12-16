@@ -33,6 +33,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case command == "target" && targetArgsOK(args[1:]):
 	case command == "run":
+	case command == "review" && len(args) == 2:
+	case command == "apply" && len(args) == 3:
 	case len(args) == 1 && (command == "check" || command == "serve" || command == "status"):
 	default:
 		usage(stderr)
@@ -47,6 +49,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return fatal(stderr, err)
 		}
 		return targetCommand(filepath.Join(root, "runtime", "core.sock"), args[1:], stdout, stderr)
+	}
+	if command == "review" || command == "apply" {
+		if err := home.Inspect(root); err != nil {
+			return fatal(stderr, err)
+		}
+		socket := filepath.Join(root, "runtime", "core.sock")
+		if command == "review" {
+			return reviewCommand(socket, args[1], stdout, stderr)
+		}
+		return applyCommand(socket, args[1], args[2], stdout, stderr)
 	}
 	if command == "run" {
 		req, err := parseRunArgs(args[1:])
@@ -160,6 +172,7 @@ func serve(root string, stdout io.Writer) error {
 		runStore = runs
 	}
 	setOwnerRuns(server, sessions, targets, runStore, sessionReason)
+	setReviews(server, root, sessions, targets, runStore, sessionReason)
 	fmt.Fprintf(stdout, "Switchboard Core listening on local socket. Home: %s\n", root)
 	return server.Serve(ctx)
 }
@@ -260,7 +273,8 @@ func printTargets(w io.Writer, targets []healthipc.TargetState) {
 
 func usage(stderr io.Writer) {
 	fmt.Fprintln(stderr, "usage: sb check | serve | status | target list | target add <project> <target> <folder>\n"+
-		"       sb run <project> <target> --profile <name> -- <command> [args...]")
+		"       sb run <project> <target> --profile <name> -- <command> [args...]\n"+
+		"       sb review <run-id> | apply <run-id> <digest>")
 }
 
 func fatal(stderr io.Writer, err error) int {
