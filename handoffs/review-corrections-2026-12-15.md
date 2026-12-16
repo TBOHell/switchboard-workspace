@@ -15,12 +15,17 @@ The owner pasted an independent review of c347fbe ("Implementation Priorities an
 | 6c5dbf0 | Core: work folder checked at every project registration. Regression test 9. |
 | 4988fd0 | Core-owned run path (`core.Runner`): session ID + target ID + fixed profile only; exact `sandbox.run` grant; launch base recorded before a standard start. |
 | af2bb5b | Durable run records (interim file store under `staging/runs`) and startup reconcile. Regression tests 7 and 10. |
-| (this commit) | Revocation while running: 1 s recheck stops the run; changes kept. Regression test 8. Docs and status. |
+| cf9c057 | Revocation while running: 1 s recheck stops the run; changes kept. Regression test 8. Docs and status. |
+| 9a009bf | CI fix: the root-replaced test used `os.CopyFS`, which copies symlinks only from Go 1.25; CI runs Go 1.23, so the race step failed from 5e7c831 on. A test helper copies the tree instead. |
+| 6bb30ae | Race fix in the revocation test fakes (mutex-guarded); `ManagedSessionSource` must be safe for concurrent use. |
+| (this commit) | Evidence update. |
 
 ## Evidence
 
 - Unit: `go test ./...`, gofmt, `go vet ./...`, `GOARCH=arm64 go vet ./internal/... ./cmd/...`, `python3 tests/validate_docs.py` pass on the drill host.
-- Race: CI only (`go test -race ./...`); the drill host has no C compiler.
+- Race, local: the drill host has no C compiler, so `go test -race` runs inside the already-installed Freedesktop SDK flatpak (Go 1.27, nothing installed). Core, staging and journal pass with `-count=2` and no DATA RACE reports. The full module passes except `TestCheckAppFilesAcceptsRootOwnedDir`, which fails only there because `/usr` inside the flatpak is not root-owned. This found the revocation-test race fixed in 6bb30ae.
+- Race, CI: the race step failed on 5e7c831 through cf9c057 (`os.CopyFS` under Go 1.23, then the test race). CI run 49698545892 on 6bb30ae passed every job, including the race step.
+- Go version: local Go is 1.27, CI is 1.23. Behaviour differences in the standard library (not just new APIs) only show up in CI.
 - Host: not rerun for these commits. No new host enforcement is claimed.
 - Mutation checks: disabling the revocation cancel makes every stop case fail; negative controls are listed in `status/phase-b-progress.md`.
 

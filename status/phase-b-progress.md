@@ -365,7 +365,7 @@ Branch `impl/profile-overlays`. Owner direction: implement the independent revie
 
 Evidence kinds, kept separate:
 - Unit: `go test ./...`, gofmt, `go vet ./...` and `GOARCH=arm64 go vet ./internal/... ./cmd/...` on the drill host.
-- Race: `go test -race ./...` runs in CI only (the drill host has no C compiler).
+- Race: on the drill host, inside the Freedesktop SDK flatpak (no C compiler on the host itself). Core, staging and journal pass with no DATA RACE reports. That run found a race in the revocation test fakes, fixed in 6bb30ae. In CI, the race step failed from 5e7c831 through cf9c057: `os.CopyFS` copies symlinks only from Go 1.25 and CI uses Go 1.23. Fixed in 9a009bf. CI run 49698545892 on 6bb30ae passed (format, seccomp-policy, go including the race step).
 - Host: not rerun for these commits. The host-only suites from earlier sections still describe the sandbox; nothing here claims new host enforcement.
 
 Owner decisions flagged, not taken: the run-record store location and format (interim files, SQLite open); Targets in memory only; the 1 s revocation recheck interval; keeping a revoked session's changes for review.
