@@ -2,6 +2,8 @@ package staging
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -307,9 +309,7 @@ func TestRegressionRootReplacedAfterLaunch(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(moved) })
-	if err := os.CopyFS(lower, os.DirFS(moved)); err != nil {
-		t.Fatal(err)
-	}
+	copyTree(t, moved, lower)
 	if _, err := runApply(testJournal(t), req, f); !errors.Is(err, ErrStale) {
 		t.Fatalf("replaced root: %v", err)
 	}
@@ -363,5 +363,46 @@ func TestRegressionLaunchBaseBinding(t *testing.T) {
 	if _, err := RecordLaunchBase(lower, LaunchIdentity{Session: "s", Project: "p", Task: "t", Target: "p/o"},
 		SnapshotLimits{MaxEntries: 2, MaxBytes: 1 << 20}, time.Now()); !errors.Is(err, ErrSnapshotTooLarge) {
 		t.Fatalf("over limit: %v", err)
+	}
+}
+
+// copyTree copies files, folders and symlinks from src to dst. os.CopyFS
+// copies symlinks only from Go 1.25, and the module targets Go 1.23.
+func copyTree(t *testing.T, src, dst string) {
+	t.Helper()
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
+			return err
+		}
+		out := filepath.Join(dst, rel)
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		switch {
+		case d.IsDir():
+			return os.MkdirAll(out, info.Mode().Perm())
+		case d.Type()&fs.ModeSymlink != 0:
+			target, err := os.Readlink(p)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(target, out)
+		case d.Type().IsRegular():
+			data, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(out, data, info.Mode().Perm())
+		default:
+			return fmt.Errorf("copyTree: unsupported type %s at %s", d.Type(), rel)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
