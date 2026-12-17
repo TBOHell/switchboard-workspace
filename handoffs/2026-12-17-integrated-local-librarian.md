@@ -28,3 +28,8 @@ Test cross-project denial before excerpt retrieval; hostile source instructions;
 A user can ask a project question locally, receive source-linked results and continue ordinary work while the Librarian maintains knowledge within resource limits. A person should be able to concentrate on their project for an entire working session without feeling like they are administering Switchboard.
 
 Do not wait for broad M1 orchestration or Gateway work. Do not claim M2/M3/M3.5 complete until their acceptance evidence exists. Keep each implementation step bounded and independently reviewable.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Read ADR-0031 first. Develop integrated slices, not isolated completed subsystems. Prioritize multi-nodal enrichment and early user testing. Do not implement unapproved detailed schemas.
