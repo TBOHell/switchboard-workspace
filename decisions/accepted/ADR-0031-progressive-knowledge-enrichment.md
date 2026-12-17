@@ -40,3 +40,8 @@ Deliver an early minimal windowed Linux application for actual user testing; exp
 ## Delivery implications
 
 Develop Engine and Librarian together in integrated vertical slices: registration/retrieval, grounded local answers, change detection and maintenance, project continuity. Include a minimal usable graphical interface in early cycles. Retain engineering checkpoints while revising dependencies after the seven-point architecture review. Do not treat this ADR as evidence of implementation completion.
+
+
+## Consolidation — 2026-12-17
+
+The owner explicitly approved all seven review directions and self-hosting standard. The [foundational principles](../../docs/vision/foundational-principles.md) and [integrated roadmap](../../docs/implementation/roadmap.md) now consolidate ADR-0030–0040. Earlier references to serial milestones or future review/consolidation are historical; the integrated delivery sequence is current. This addendum does not change the recorded principle or approve unresolved technical details.

@@ -2,6 +2,11 @@
 
 **Status:** Adopted product direction under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md). Runtime details, model selection, autonomy policy, and detailed interaction contracts remain open.
 
+
+## Foundational operating responsibility (ADR-0031–0040)
+
+Progressively establish canonical concepts, aliases, contextual relationships, overlapping organizational scaffolding and reusable evidence-linked inference outputs. Engine and Librarian jointly perform continuous bounded maintenance and autonomous exploration across authorized contexts; maintenance outranks discretionary exploration, foreground work comes first. Capture authorized meaningful interaction/usage as relevance evidence, not truth, permission or decision; deduplicate, support negative feedback and preserve correction/deletion lineage. Shared continuity includes reasoning, rejected alternatives and working methods, without blanket monitoring or model-specific memory. Prefer deterministic retrieval/traversal and reliable conventional tasks to expensive inference. Use [foundational principles](../vision/foundational-principles.md) and integrated roadmap; exact runtime, schemas, thresholds remain open.
+
 ## 1. Purpose
 
 The Local AI Librarian is Switchboard's primary user-facing intelligence for project knowledge. It helps a person find, understand, connect, organize, and maintain accumulated project information.
@@ -50,7 +55,7 @@ The Librarian must not access SQLite directly or bypass the Knowledge API, sourc
 
 ## 4. Local inference and network boundary
 
-- Core Librarian duties use local inference by default and must not require cloud access.
+- Core Librarian duties use local inference without cloud access. Full operation requires a compatible local model; degraded operation retains authorized deterministic search, existing knowledge and recovery. A replaceable role contract preserves durable IDs, relationships, context and history across model/runtime changes.
 - The Network Gateway is not a dependency of Librarian startup, retrieval, or routine maintenance.
 - Remote models may be considered as separately authorized optional assistance, but their use must be explicit, mediated, and labelled. They do not replace the local core.
 - Model size, quantization, runtime, context strategy, embedding/reranking, and target hardware requirements require reproducible evaluation before selection.
@@ -84,7 +89,7 @@ Detailed scheduling policy and which reversible maintenance actions may run auto
 
 ## 7. Initial operating model
 
-The first release should be deliberately narrow:
+The first model-enabled preview should be deliberately narrow; V1 additionally requires stewardship, discovery, contextual continuity and model replacement:
 
 1. Answer questions about registered project material using source-linked Knowledge Engine retrieval.
 2. Assemble a project/session brief using explicit project scope and approved records.
@@ -120,8 +125,3 @@ These investigations do not select a model or authorize new permissions by thems
 - Engine search and deterministic retrieval remain available when model inference is unavailable.
 - Target-hardware evaluation demonstrates acceptable response time and resource use for an agreed initial workload.
 - Task-based usability testing shows the user can focus on project work rather than managing Switchboard internals.
-
-
-## Governing direction — ADR-0031 (2026-12-17)
-
-[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Maintain organizational scaffolding continuously through bounded background work and interactions; canonical concepts, aliases, deduplication and negative feedback. Prefer conventional software to expensive inference.

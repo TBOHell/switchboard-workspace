@@ -2,6 +2,11 @@
 
 **Status:** Proposed runtime shape for Phase A review; exact daemon/UI process arrangement remains open.
 
+
+## Integrated V1 runtime
+
+One Local Core supports early graphical interface and later workspace profiles through authorized interfaces. Bounded local model adapter and resource-aware stewardship yield to foreground work. Model failure affects inference, not existing authorized knowledge or recovery. Known-good installation and experimental data/builds are separate and independently recoverable. Process layout thresholds and runtime remain open.
+
 ## 1. Initial topology
 Start as a modular Go Local Core with explicit package/service boundaries. Keep it in one trusted host process initially unless target-machine testing establishes a need for process separation. Application, CLI, Workspace and managed adapters call the same versioned Core API. Avoid microservices and distributed state in the first release.
 

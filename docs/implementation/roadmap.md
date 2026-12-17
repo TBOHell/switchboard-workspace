@@ -1,64 +1,52 @@
-# Implementation roadmap
+# Implementation roadmap — integrated knowledge-first V1
 
-**Status:** Phase B authorized by the owner on 2026-12-14. Product priority revised and accepted on 2026-12-17 under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md). This roadmap separates accepted direction from implementation/test status.
+**Status:** Phase B implementation authorized 2026-12-14; all seven architecture review directions approved by owner 2026-12-17. Governed by [foundational principles](../vision/foundational-principles.md) and ADR-0030–0040. This plan is not evidence of implementation.
 
 ## Product priority
 
-The Knowledge Engine and Local AI Librarian are Switchboard's product core. The near-term critical path is:
+Deliver a dependable, local-first, multi-nodal, cross-pollinating knowledge environment and use it to develop Switchboard itself on the target laptop. Develop M2 Library, M3 Knowledge Engine, M3.5 Local AI Librarian and the minimum Application UI **together** in vertical slices. M4 freshness and M6 continuity are brought forward where needed. Keep milestone IDs for traceability, not as a waterfall dependency chain.
 
-**M2 Library and Asset Registry → M3 Knowledge Engine and Store → M3.5 Local AI Librarian.**
+## Accepted delivery sequence
 
-Existing M1 Agent Operations work is retained as shared infrastructure, but its broad feature expansion is no longer the next product priority. Do not discard completed M1 work or rewrite its security/permission foundations. Limit additional M1 work to stability, security, already-approved obligations, and components needed by the knowledge-first path.
+| Cycle | Working capability | Milestone tracks | Exit demonstration |
+|---|---|---|---|
+| 0 — Foundations and environment | Reuse and verify durable Local Core; isolate development and real data; benchmark plan | M0, minimum M1, G1 as applicable | Clean task branch, verified reusable contracts, recovery test, target inventory, agreed bounded first slice |
+| 1 — Register, find and open | Safe explicit managed intake + references, persistent asset IDs, revisions, basic text index/search and minimal windowed interface | M2 + M3 + early M7 | Import a representative document set, find/open assets without physical-folder browsing; deterministic retrieval and recovery work with model stopped |
+| 2 — Understand and connect | Persistent concepts, aliases, layered views, reusable source-linked interpretations/relationships and grounded local answers | M2 + M3 + M3.5 + early M7 | Local compatible model interprets material, stores evidence-linked proposals; user searches by concept, asks a grounded question, reuses prior enrichment without inference |
+| 3 — Maintain and discover | Change/revision awareness, background stewardship and bounded autonomous exploration, feedback from use | M2 + M3 + M3.5 + minimum M4 + early M7 | Edit/save asset; refresh dependencies; discover a useful unexpected cross-project connection; pause/resume and yield to foreground work |
+| 4 — Remember and resume | Shared contextual memory, meaningful interaction capture, project continuity | M3 + M3.5 + minimum M6 + early M7 | Resume a project in new session with authorized source-linked rationale, decisions and work methods; correction/deletion and rejection handled |
+| 5 — Consolidate V1 | Reliable ordinary project workflow, model replacement, portable recovery, upgrade and offline resource tests on laptop | Integrated V1 release gates | Work on Switchboard itself without separate manual knowledge-management workflow; demonstrate all V1 gates |
 
-## Phase A — Specification baseline
+The first dependable **development preview** is installed after Cycle 1's safe acceptance, or later if recovery/isolation gates are not yet met. Preview is not V1; real model-enabled previews follow Cycle 2. Improve the product through actual owner use between cycles. The cycle numbering is a planning convention, not a new architecture ADR or claim of completion.
 
-The consolidated Phase A specification remains the baseline at commit `2bc3847da2890c36f94d785e1f7bacb92204a257`. Owner approval authorizes Phase B; it does not silently accept every proposed ADR or prove all contracts are implemented.
+## Workstreams and dependency rules
 
-## Phase B — Main milestone sequence
+- **M0 Foundations:** code/development acceptance recorded; target crash, power-loss and restore evidence still required. Reuse safe-write, journal, local IPC, backup/recovery and declared authority.
+- **M1 Agent Operations:** preserve existing project context, Entry Packs, handoffs, permissions, Repository Manager, Sandbox Manager and run-command work. Fix correctness/security and implement only shared contracts needed by each cycle. Broad agent operations are not a blocker.
+- **M2 Library and Asset Registry:** canonical asset identity, explicit safe managed intake, revisions/locations, overlapping project and user-defined views. Start with minimal supported imported formats; never move or delete originals silently. Git references retain native authority.
+- **M3 Knowledge Engine and Store:** SQLite/FTS5 and source-version-provenance foundations first; persistent concept/alias IDs and typed relationship edges incrementally. Evaluate relational representation before a dedicated graph database. Shared authorized Knowledge API; deterministic retrieval and traversal without inference.
+- **M3.5 Local AI Librarian:** required, model-independent role. Parallel CPU-first model/runtime benchmark; local inference through a narrow contract. Progressive enrichment, continuous maintenance and bounded discovery, contextual memory and grounded assistance. Preserve output independent of runtime. No unrestricted database/filesystem or cloud access.
+- **M4 Live Files:** bring minimum safe opened-file editing, stable-save revision and dependent freshness/refresh into V1. Rich per-application profiles, complex package observation and further integrations expand after minimum V1 scope; do not defer safety for exposed formats.
+- **M5 Workshop/Tool Chest:** basic native open/edit/save interoperability for V1; richer tool lifecycle and agent-operated app integrations after V1 when justified.
+- **M6 Agent Runtime and Conversations:** early authorized conversation identity, lifecycle, meaningful event capture, source-linked knowledge and continuity consume shared contracts. General-purpose managed adapters, multi-agent teams, Researcher/Director expansion deferred unless essential to V1.
+- **M7 Desktop and profiles:** early minimal windowed user interface from Cycle 1. Later mature Application, full-screen Workspace and authorized Headless profiles; long-term primary graphical working environment over Linux (Arch/Ubuntu are candidates). No custom compositor assumption. Same Core, authority, history and knowledge. Structure, theme and assets remain presentation concerns; full designer later.
 
-- **M0 Foundations — implementation/test acceptance complete.** Private home/runtime, safe writes, journal, local health IPC, explicit-input backup/restore, mixed-authority fixture and offline verification. Target-filesystem and target-storage drills remain release gates.
+## Security and optional networking
 
-- **M1 Agent Operations foundations — existing work retained; scope bounded.** The current implementation snapshot contains project context records, instructions/routes, handoffs, permission resolution, adapter/session foundations, Repository Manager inspection, Sandbox Manager integration and the initial `sb run` path. Preserve this work. Continue necessary security, correctness, context/authority and lifecycle fixes, plus integration required by the Librarian. Defer broad multi-agent orchestration, additional general-purpose agent features, and remote-provider expansion until after the first usable Local AI Librarian. M1 is not a prerequisite for completing all of M2/M3; only the project/authority/context foundations they actually consume are required.
+G1 is parallel and capability-specific. Existing Bubblewrap/systemd evidence on the Steam Deck/drill host is not proof on the Latitude. Enable only trusted bounded processing or processors under verified appropriate isolation. Keep untrusted processing disabled until applicable evidence passes. Core, model, GUI and knowledge workflows are local. G2 Gateway and G3 enforcement are deferred for optional network functionality, mandatory before that functionality is enabled; never weaken authorization, source protection or recovery to meet a schedule.
 
-- **M2 Library and Asset Registry — next implementation priority.** Stable asset IDs, revision/location records, project associations, safe source discovery/registration, ambiguity and missing-state handling, Git references, rebuild/reconciliation and identity drills. Original files are not silently moved, overwritten or deleted.
+## Reference machine and model assessment
 
-- **M3 Knowledge Engine and Store — primary engineering priority.** SQLite schema/migrations and durability, source/version catalog, processor registry, extraction, FTS5, Knowledge API, provenance, knowledge states, source-backed recall, staleness and recovery. Keep deterministic search/retrieval useful without a model. Untrusted processors remain disabled until the minimum G1-verified isolation profile exists.
+Dell Latitude 7420, 11th-generation Intel Core i7 (exact SKU unconfirmed), 16 GB RAM, 256 GB SSD, integrated graphics; Linux, CPU-first. Integrated GPU optional experimental acceleration. Benchmark quality and provenance, latency, peak RSS, CPU/thermal/battery/disk use, background throughput, interruption/recovery and foreground responsiveness with normal applications active. Derive thresholds from measured evidence and owner review; no dedicated GPU, remote inference, or always-resident model requirement.
 
-- **M3.5 Local AI Librarian v0 — new core milestone.** Benchmark local models/runtimes on target hardware in parallel with M2/M3. Deliver bounded, local-inference Librarian workflows using the Knowledge API: grounded questions and answers, project/session briefs, freshness/conflict reporting, Proposed summaries/relationships, and visible resource-aware maintenance. No cloud dependency, direct database access, silent source mutation, or self-promotion to Verified/Decided.
+## V1 definition and gate
 
-- **M4 Live Files — continuous freshness expansion.** Floor Watch, stable-save detection, reconciliation, Revision Registration, separate Understanding queues, sleep/wake recovery and multi-file snapshot handling. Basic source/version freshness needed for M3 and M3.5 belongs in those milestones; the full live-edit monitoring workflow does not block first Librarian delivery.
+See [ADR-0039](../../decisions/accepted/ADR-0039-knowledge-centered-product-integrity.md) and [ADR-0040](../../decisions/accepted/ADR-0040-self-hosting-through-practical-use.md). V1 includes managed asset environment, persistent Engine/Store, necessary replaceable Librarian, user-defined layered knowledge views, grounded discovery, contextual memory, stewardship and usable windowed interface. Real work proves acquisition, grounding, maintenance, cross-pollination, continuity, model replacement, no-administration session, offline integrity/security/recovery/resource performance. Do not ship untested formats as supported.
 
-- **M5 Workshop and Tool Chest.** Native-application launch/integration, processor package management, tool trust and update lifecycle, session tracking and enforcement evidence.
+Install known-good previews and V1 separately from experimental code/data. Preserve backup/restore, rollback, Git authority, independent editor/terminal/filesystem access and an external repair route. Switchboard is the intellectual home of development, not a dependency for repairing itself.
 
-- **M6 Agent Runtime and Conversations.** Broader provider-independent managed adapters, conversation lifecycle, Researcher, Agent Director, multi-agent coordination, staging/review integration and advanced agent execution. This expands the system around the knowledge core; it does not replace or own it.
+V1 excludes mature desktop replacement, complete theme designer, advanced multi-agent teams, cloud, managed browser, marketplace, native CAD editor, dedicated graph database, proprietary model training and built-in remote desktop. Expand only after the core is useful; retain accepted existing work.
 
-- **M7 Desktop App and profiles.** Application, Workspace and Headless presentation over the shared Local Core, with the Librarian and knowledge workflows as the primary user experience.
+## Development and integration controls
 
-## Gateway and isolation tracks
-
-- **G1 Sandbox feasibility/evidence:** continue in parallel where needed for safe local processing and managed local components. Prioritize evidence required by Knowledge Engine processors and local model/runtime execution. Each capability is classified separately; unsupported processors remain disabled or explicitly constrained.
-- **G2 Gateway Service:** defer broad implementation until a specific optional network-enabled capability needs it. Local knowledge capture, indexing, retrieval and core Librarian workflows do not wait for G2.
-- **G3 Network Enforcement:** required before enabling network-managed cloud agents or network-enabled tools. It is not a prerequisite for the knowledge-first local core.
-
-## Dependency rules
-
-- M2 depends on M0 and the minimum project/source-authority records needed to register assets; it does not wait for every M1 agent feature.
-- M3 depends on stable Library/Asset Registry identity and revision references. SQLite durability, backup/restore and source provenance are release-critical.
-- M3 may use trusted, bounded built-in processors while G1 evidence is incomplete; untrusted processors stay disabled until the applicable isolation profile is verified.
-- M3.5 depends on usable M3 source-backed retrieval and Knowledge API operations. Local model/runtime evaluation starts earlier, in parallel with M2/M3.
-- M4 improves automatic source freshness but is not a prerequisite for the initial Librarian if explicit registration/refresh and reliable source versions are available.
-- Local Core and core Librarian workflows never depend on the Network Gateway.
-- Agent submissions remain staged and reviewed; Librarian/agent interpretations never silently become Verified or Decided.
-
-## Development controls
-
-One bounded step per session; each step has a reviewed spec, testable “Done when”, and clear acceptance evidence. Preserve the existing M1 implementation and history. Use task branches/worktrees, protected integration and owner review. Update code, tests, specs, decisions and handoffs together. Do not expand optional marketplace, remote-work or broad cloud orchestration scope ahead of the knowledge-first core.
-
-## Product success test
-
-Can someone concentrate on their project for an entire working session without feeling like they are administering Switchboard? The Knowledge Engine must keep knowledge dependable; the Local AI Librarian must make it accessible and maintainable without exposing the user to the machinery.
-
-
-## Governing direction — ADR-0031 (2026-12-17)
-
-[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Deliver integrated vertical slices across M2/M3/M3.5, with early minimal graphical interface. Full milestone restructuring follows remaining review.
+Use [task breakdown](milestone-task-breakdown.md), [acceptance matrix](../testing/acceptance-matrix.md) and [handoff](../../handoffs/2026-12-17-integrated-local-librarian.md). Phase A baseline `2bc3847da2890c36f94d785e1f7bacb92204a257` remains historical; proposed contracts require decision where applicable. Check live local branch before adapting; retain uncommitted work, use task branches, tests and explicit handoff. No protected-branch merge without owner approval. Report evidence per capability and target host, including failures/skips.

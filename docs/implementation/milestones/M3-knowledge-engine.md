@@ -1,7 +1,12 @@
 # M3 — Knowledge Engine
 
-**Depends on:** M2 and minimum G1 isolation evidence for untrusted processors; G1 runs in parallel after M0  
+**Depends on:** minimum usable M2 identities and source versions and applicable G1 evidence before any untrusted processing; G1 runs in parallel after M0  
 **Goal:** catalog source material, index supported content, preserve provenance and provide source-backed recall.
+
+
+## Integrated V1 delivery
+
+This is a component track in the [integrated V1 roadmap](../roadmap.md), not a serial milestone blocker. Cycle 1 delivers durable authorized text retrieval; Cycle 2 persistent concepts/aliases, typed evidence-linked relationships, overlapping views and additive semantic search; Cycle 3 incremental maintenance and cross-pollination; Cycle 4 shared contextual memory. Accept deterministic traversal/reuse, model-independent IDs/relationships/history, deduplication/negative feedback, relevance separate from state, and recovery. Consider SQLite edges before a dedicated graph DB.
 
 ## Scope
 - Finalize relational schema, migrations and source/content-store boundary.
@@ -28,8 +33,3 @@
 - Proposals and Research Packages survive restore.
 - Nothing becomes Verified or Decided without authorized evidence/review.
 - No untrusted processor runs outside the minimum G1-verified isolation profile.
-
-
-## Governing direction — ADR-0031 (2026-12-17)
-
-[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Implement persistent concept identity and source-linked relationship scaffolding incrementally with Librarian; evaluate SQLite relational edges before graph database.

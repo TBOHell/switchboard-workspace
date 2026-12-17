@@ -1,7 +1,12 @@
 # M4 — Live Files
 
 **Depends on:** M2 and M3  
-**Goal:** extend automatic source freshness through safe stable-save registration and knowledge refresh, without interfering with native editing. This follows M3 and M3.5; basic source/version freshness required by the first Librarian is delivered earlier.
+**Goal:** extend automatic source freshness through safe stable-save registration and knowledge refresh, without interfering with native editing. Minimum supported live-file freshness is required for V1; expanded integrations follow.
+
+
+## Integrated V1 delivery
+
+This is a component track in the [integrated V1 roadmap](../roadmap.md), not a serial milestone blocker. Minimum stable-save recognition, supported open/edit/save, revision registration and dependency refresh enter Cycle 3; richer per-app and package profiles follow. Safety is mandatory for exposed formats.
 
 ## Scope
 - Floor Watch on declared Live roots; watcher events are hints, not proof of a completed save.

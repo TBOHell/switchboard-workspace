@@ -4,6 +4,11 @@
 
 The cross-product retention/deletion rules are summarized in the [Data lifecycle and retention matrix](data-lifecycle-matrix.md). This document specializes the conversation portion.
 
+
+## Contextual continuity requirements (ADR-0034)
+
+Retained conversations/messages/attachments have persistent identity. Interpret authorized meaningful interactions incrementally into linked concepts, reasoning, decisions, methods and experiences through shared Engine/Librarian. Preserve exploratory/rejected/approved/superseded distinctions; no indiscriminate surveillance. Correction/deletion triggers dependent invalidation, removal or re-derivation as appropriate, preserving independent evidence and explicit decision provenance gaps. Capture defaults, deletion semantics, retention periods and backup expiry remain open under ADR-0021/0022; do not expose capture without required policy.
+
 ## 1. Data classes
 - Conversation envelope: project/session/adapter identity, timestamps, capture policy and retention class.
 - Message record: speaker, sequence, time, content parts, tool-call/result boundaries and provider metadata.

@@ -79,3 +79,8 @@ The Engine must make project knowledge dependable and traceable. The Librarian m
 > We should not use expensive inference for operations that conventional software can perform more reliably.
 
 Prefer deterministic software for reliable operations; use model inference where it adds demonstrable value. The owner also approved bringing forward a minimal usable graphical interface for direct workflow testing. Detailed scope and milestone sequencing remain under review.
+
+
+## Consolidation — 2026-12-17
+
+The owner explicitly approved all seven review directions and self-hosting standard. The [foundational principles](../../docs/vision/foundational-principles.md) and [integrated roadmap](../../docs/implementation/roadmap.md) now consolidate ADR-0030–0040. Earlier references to serial milestones or future review/consolidation are historical; the integrated delivery sequence is current. This addendum does not change the recorded principle or approve unresolved technical details.

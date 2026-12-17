@@ -2,6 +2,11 @@
 
 **Status:** Proposed logical API with operation-specific schemas; transport is described separately.
 
+
+## V1 contract extension
+
+Incrementally expose stable concept/alias identity, evidence-linked relationship proposal/query/traversal, overlapping views, relevance/correction events, bounded job controls and shared authorized context. Actor and source permissions apply to every node/edge/excerpt. Preserve reusable provenance; deterministic access/recovery cannot depend on the model. No arbitrary SQL or new authority; exact operation names/schema require review.
+
 ## Purpose
 Provide a stable authorization and provenance boundary for the Local AI Librarian and other agents/tools using the Knowledge Engine. The Librarian is the primary user-facing intelligence and a first-class API consumer; it does not access SQLite directly. Agents never access SQLite directly.
 
@@ -44,8 +49,3 @@ The proposed Linux-first transport is Unix domain sockets with NDJSON frames. Pr
 
 ## Security
 The Knowledge API is not a general SQL or filesystem interface. Agents cannot directly promote records to Verified/Decided, access another project, or bypass the permissions and audit layers. External access is mediated by the Network Gateway.
-
-
-## ADR-0031 precedence
-
-Support persistent concept identities and authorized source-linked relationship traversal and proposals incrementally; detailed contracts remain proposed.

@@ -1,18 +1,22 @@
 # Switchboard product definition
 
 **Status:** Adopted product direction. **Phase:** B — implementation.  
-**Priority basis:** [ADR-0030 — Knowledge-first product core](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md).
+**Priority basis:** [Approved foundational principles](foundational-principles.md), ADR-0030–0040. All seven review directions owner approved on 2026-12-17.
 
 ## Purpose
 
-Switchboard is a **local-first project knowledge system**. Its core is the Knowledge Engine and the Local AI Librarian.
+Switchboard is a **local-first, multi-nodal, cross-pollinating knowledge environment** that progressively develops, preserves and applies knowledge through ordinary project work.
+
+It combines a managed asset environment, a persistent Knowledge Engine and a Local AI Librarian to provide continuity, organization, understanding and discovery across projects.
+
+Switchboard allows users to concentrate on their work while the environment continuously maintains and enriches their accumulated knowledge.
 
 The Knowledge Engine turns a person's accumulated project material into dependable, source-linked, searchable and connected knowledge. The Local AI Librarian uses local inference to help the person find, understand, connect and maintain that knowledge. Together they should make project knowledge useful over time without requiring the user to administer a database, index, model runtime or agent platform.
 
 Projects, files, conversations, native applications, tools, agents and workflows exist to support or extend this core. Switchboard is not primarily a generic agent orchestrator, workflow runner, asset browser, or chat interface.
 
 The product enables a person to:
-- Keep original project material at its declared authority and make it discoverable without forced relocation.
+- Import project material explicitly into Switchboard-managed storage where appropriate, or reference declared originals (including native Git). Intellectual organization is independent of physical location; ordinary browsing does not require physical-folder navigation.
 - Build structured knowledge from approved project sources, conversations, decisions, research and tool outputs.
 - Ask questions and resume work using local, source-backed retrieval.
 - Understand relationships, provenance, freshness, conflicts and uncertainty.
@@ -47,6 +51,8 @@ The Engine and Store do not become the authority for original work. Authority is
 
 ## Principles
 
+[Progressive Knowledge Enrichment](foundational-principles.md#primary-principle--progressive-knowledge-enrichment) is the main principle. The complete owner-approved foundational standards, including persistent intelligence/selective inference, continuous stewardship and discovery, contextual memory, progressive disclosure, shared Core and self-hosting, are recorded in [foundational principles](foundational-principles.md).
+
 1. **Knowledge-first:** the Knowledge Engine and Local AI Librarian are the centre of the product.
 2. **Local-first, network by exception:** core knowledge work and Librarian duties do not require cloud services or the Network Gateway.
 3. **Explicit authority:** authority is declared per project and information type; no silent relocation or competing editable authority.
@@ -76,14 +82,9 @@ No built-in remote desktop streaming, remote application execution, remote GUI/s
 
 ## Delivery priority
 
-1. Preserve the Local Core, project/source authority, safe-write, recovery and offline foundations already established.
-2. Complete Library and Asset Registry foundations for stable source identity, revision, location and project association.
-3. Build the Knowledge Engine and Store: source intake, extraction, provenance, states, indexing, source-backed recall, freshness and recovery.
-4. Deliver a first Local AI Librarian using a locally benchmarked model and the Knowledge API.
-5. Improve continuous source awareness, capture and everyday interfaces so the user does not manage the machinery.
-6. Expand general agent orchestration, Workshop/Tool Chest breadth, multi-agent coordination, Agent Director, and optional network features.
+Develop the Library/Asset Registry, Knowledge Engine, required replaceable local Librarian and minimal windowed Application together through integrated usable cycles. Start with registration/retrieval, then grounded local answers and concept relationships, then maintenance/discovery, then shared contextual continuity and V1 consolidation. Maintain a safe preview on the Latitude 7420 and use actual Switchboard development to validate improvements. The model is required for full operation; existing knowledge and recovery remain accessible during degraded inference.
 
-Existing Agent Operations, handoff, sandbox and run-command work is retained as supporting infrastructure. It is not discarded, but broad new agent features must not displace the knowledge-first critical path.
+Provide a mature full-screen Workspace later, then develop Switchboard toward a primary Linux graphical working environment using the same Core. Existing Agent Operations, handoff, sandbox and run-command work remains shared supporting infrastructure; broad tools, agents, cloud and desktop integrations do not block V1. See [roadmap](../implementation/roadmap.md).
 
 ## Technology direction
 
@@ -94,8 +95,3 @@ Linux first; Go Local Core; SQLite selected; FTS5 initial full-text search. The 
 A person can concentrate on their project for an entire working session without feeling like they are administering Switchboard.
 
 The Knowledge Engine makes project knowledge dependable, traceable and current. The Local AI Librarian makes that knowledge accessible and easier to maintain using local inference. The user should not need to manage databases, indexes, model processes, queues, or generic agent plumbing to get useful results.
-
-
-## Governing direction — ADR-0031 (2026-12-17)
-
-[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Product identity: local-first, multi-nodal, cross-pollinating knowledge environment. User-defined intellectual organization replaces routine physical-directory navigation.

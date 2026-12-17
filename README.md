@@ -1,13 +1,15 @@
 # Switchboard
 
-Switchboard is a local-first environment for working with projects, files, knowledge, tools, and agents.
+Switchboard is a local-first, multi-nodal, cross-pollinating knowledge environment that progressively develops, preserves and applies knowledge through ordinary project work.
 
 This repository is the single active home for the complete Switchboard project: product definition, architecture, specifications, decisions, tests, documentation, and implementation.
 
 ## Current phase
-**Phase B — implementation authorized.** M0 Foundations is implemented and has passed its development/CI acceptance suite. Work is proceeding to M1 Agent Operations foundations on a separate task branch. Target-machine durability and isolation evidence remain explicit release gates; they are not claimed as complete.
+**Phase B — implementation authorized.** M0 Foundations is implemented and has passed its development/CI acceptance suite. Existing M1 Agent Operations work is retained. Owner-approved knowledge-first V1 delivery now uses integrated cycles across Library/Asset Registry, Knowledge Engine, required Local AI Librarian and early graphical interface. See the handoff before selecting a task. Target-machine durability and isolation evidence remain explicit release gates; they are not claimed as complete.
 
 ## Start here
+- [Foundational principles (start here)](docs/vision/foundational-principles.md)
+- [Current engineering handoff](handoffs/2026-12-17-integrated-local-librarian.md)
 - [Product definition](docs/vision/product-definition.md)
 - [Requirements](docs/vision/requirements.md)
 - [Architecture](docs/architecture/overview.md)

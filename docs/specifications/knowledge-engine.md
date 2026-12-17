@@ -3,6 +3,11 @@
 **Status:** Adopted product direction; detailed schema/processor/retrieval contracts are Phase A work.
 **Product role:** The Knowledge Engine and Knowledge Store are one half of Switchboard's approved product core, paired with the Local AI Librarian under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md). The Engine maintains dependable, source-linked knowledge independently of any particular model or agent.
 
+
+## Multi-nodal organization and progressive enrichment (ADR-0031–0040)
+
+Assets and concepts have durable IDs independent of physical paths, model and runtime. Asset tags and Engine concepts are separate linked systems; user-defined overlapping views combine project, topics, assets, tags, concepts, contextual associations, evidence and history without copies. Exact taxonomy open. Canonical concepts, aliases and deduplication preserve provenance. Persist typed relationship candidates, evidence, negative feedback and distinguish relevance, confidence, state, freshness and authority. Deterministic traversal reuses established relationships; selective local inference creates proposed new understanding. Both continuous maintenance and bounded exploration are foundational. Acquisition registers immediately; processing stages recur incrementally on authorized meaningful interaction/revision events. Evaluate SQLite relational edges before dedicated graph database.
+
 ## 1. Purpose and metaphor
 The system is named **Knowledge Engine**. Its conceptual model is a human library: collections, catalog, classification, indexes, cross-references, reference service, archive, research notes and curation.
 
@@ -53,8 +58,3 @@ Search applies project/source authorization before returning content. Results ca
 
 ## 10. Acceptance
 Recall contains exact source locators; unauthorized snippets are never exposed; states cannot be conflated; rebuild gives equivalent results; changed/deleted sources invoke lifecycle behavior; processor failures preserve previous outputs; restore succeeds; unsupported extractors are labelled.
-
-
-## Governing direction — ADR-0031 (2026-12-17)
-
-[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Preserve reusable concept nodes, typed contextual relationships and provenance. Traverse existing connections deterministically; use inference for semantic enrichment. Usage evidence is relevance, not verification.

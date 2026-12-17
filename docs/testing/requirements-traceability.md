@@ -15,7 +15,7 @@ This matrix connects product requirements to their detailed contract and the mil
 | FR-060–062, FR-068 | Network Gateway; Gateway request contract; permission evaluation; threat model; remote adapter boundary | G1/G2/G3/M6 |
 | FR-063 | Observability event model; backup/recovery | M0 onward |
 | FR-064 | Product definition; Local Core/Gateway boundary | M0 onward |
-| FR-065 | Conversation lifecycle and data lifecycle | M6 |
+| FR-065 | Conversation lifecycle and data lifecycle | Cycle 4 / M6 |
 | FR-066 | Permission policy/evaluation/selector; approval schema; permissions model | M0/M1/G1-G3 |
 | FR-067 | Tool Chest integration/package trust; M5 | M5 |
 | NFR-001 | Offline test strategy and Gateway independence | M0 onward |
@@ -26,9 +26,18 @@ This matrix connects product requirements to their detailed contract and the mil
 | NFR-006 | Interface contracts and adapter conformance | M1/M3/M6 |
 | NFR-007 | G1/G3 enforcement evidence | G1/G3 |
 | NFR-008 | Backup policy and restore drills | M0/M3 |
-| NFR-009 | Shared Core interfaces and profile tests | M1/M7 |
-| NFR-010 | State/freshness/enforcement vocabulary and UI tests | M1/M7 |
+| NFR-009 | Shared Core interfaces and profile tests | Cycle 1 onward / M1/M7 |
+| NFR-010 | State/freshness/enforcement vocabulary and UI tests | Cycle 1 onward / M1/M7 |
 | NFR-011 | JSON Schema validator and positive/negative fixture sets | Phase A/M0 |
+| FR-070–071 | Asset Registry, Engine, relational model, managed intake and views | Cycles 1–2 / M2–M3 |
+| FR-072–073, FR-076 | Librarian, retrieval, Knowledge API, model replacement | Cycles 2–5 / M3–M3.5 |
+| FR-074 | Librarian stewardship, live observation | Cycle 3 / M3–M4 |
+| FR-075 | Conversation lifecycle, shared project context, lineage | Cycle 4 / M3–M6 |
+| FR-077–078 | Deployment profiles, accessibility, early GUI | Cycles 1–5 / M7 |
+| FR-079 | ADR-0040, backup/recovery, real development project | Cycles 0–5 |
+| NFR-012–014 | Selective inference, resource-aware work, practical usability | Every cycle / V1 gates |
+
+See [integrated V1 release gates](acceptance-matrix.md#integrated-v1-release-gates); detailed test cases and evidence remain separate.
 
 ## Coverage rule
 A requirement with no linked acceptance test is a specification gap. A requirement with a test that cannot run is Blocked, not passed. A test pass applies only to the recorded environment and commit.

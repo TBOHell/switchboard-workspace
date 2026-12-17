@@ -2,6 +2,11 @@
 
 **Status:** Proposed logical layout; exact filesystem paths and portability rules remain open.
 
+
+## Managed storage and recovery
+
+Normal intellectual views replace physical-folder navigation; preserve ordinary filesystem access for native applications and independent repair, explicit managed transfer, stable ID/path mapping. Layout/schema open. Keep working and experimental homes/data separate; restore independently of Switchboard.
+
 ## Purpose
 Define what belongs to Switchboard's own home and what remains in project-controlled locations.
 

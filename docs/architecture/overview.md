@@ -3,20 +3,26 @@
 **Status:** Adopted logical architecture. This does not mandate microservices.  
 **Product priority:** The Knowledge Engine/Store and Local AI Librarian are the product core under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md).
 
+
+## Integrated architecture standard
+
+[Foundational principles](../vision/foundational-principles.md) and ADR-0030–0040 govern this architecture. The Local Core shares stable asset/concept identities, source-version records, authority, permissions, provenance, relationships and contextual memory across all components. Separate managed physical storage from intellectual organization; Library/Asset Registry owns asset identity and source location, user views and tags link to the persistent Engine/Store concept and evidence structure. The Librarian builds and maintains that scaffolding via a replaceable local-inference contract, while the Engine traverses and reuses it conventionally and discovers connections with selective local inference. Both maintenance and exploration are required. Full operation requires a compatible local model, but existing authorized knowledge/search/recovery remain accessible in visibly degraded mode. UI and authorized automation use the same Core; progressively disclose detail, not hidden authority. Reuse existing verified Core/project/context/security infrastructure, not parallel stores.
+
 ## Logical architecture
 
 ```mermaid
 flowchart TB
  H[Human interfaces: Application / Workspace / CLI] --> API[Shared Core Interfaces]
- API --> LBR[Local AI Librarian: local model]
- LBR --> KAPI[Knowledge API]
- KAPI --> KE[Knowledge Engine]
  LA[Managed local adapters and local connectors] --> SB[Session-scoped broker]
  SB --> API
  EA[External Agent Director readers] --> AD[Curated read-only projection]
  AD --> SI[Submission intake]
  SI --> API
  subgraph LC[Local Core]
+  API --> KAPI[Knowledge API]
+  API --> LBR[Local AI Librarian: replaceable local model]
+  LBR --> KAPI
+  KAPI --> KE[Knowledge Engine]
   API --> PJ[Projects and Authority]
   API --> RM[Repository Manager]
   API --> LIB[Library and Asset Registry]
@@ -29,7 +35,7 @@ flowchart TB
   KE --> DB[(SQLite / derived indexes)]
   AO --> SM
   AO --> RM
-  AO --> KE
+  AO --> KAPI
   AO --> TC
   WS --> LIB
   KE --> LIB
@@ -54,7 +60,7 @@ flowchart TB
 - **Knowledge Engine:** acquisition, cataloguing, classification, extraction, indexing, cross-references, recall, archive, freshness and provenance.
 - **Knowledge Store:** durable source references, extracted material, interpretations, relationships, decisions, reviews, history and provenance.
 - **Knowledge API:** authorization-aware operations for source registration/inspection, search/recall, bounded excerpts, proposals, review/decision transitions and provenance tracing.
-- **Local AI Librarian:** first-class local intelligence using a local model and the Knowledge API to answer project questions, assemble context, surface gaps/conflicts and perform bounded maintenance. Core duties do not depend on the Network Gateway.
+- **Local AI Librarian:** first-class local intelligence using a local model and the Knowledge API to answer project questions, assemble context, surface gaps/conflicts and perform bounded maintenance and autonomous exploration. Core duties do not depend on the Network Gateway.
 - **Workshop:** native applications, editing sessions, stable-save detection and Live asset coordination.
 - **Agent Operations:** roles, instructions, task context, session lifecycle, adapters, handoffs and Agent Director generation.
 - **Sandbox Manager:** local isolated execution, filesystem/network/resource controls and cleanup, based on proven host mechanisms.
@@ -90,8 +96,3 @@ Host/sandbox; Local Core/Gateway; managed/external agent; local connector/remote
 ## Initial process shape
 
 The proposed initial topology is one modular Go Local Core with explicit package boundaries, local IPC clients, the Knowledge Engine/Store and Librarian service, and per-session sandboxed local adapter/tool processes. Local Librarian inference must use the supported local runtime boundary and Knowledge API; exact process placement and resource scheduling remain subject to target-hardware evaluation and local API security review. Remote provider connectors are separately mediated. Avoid microservices until measured operational need justifies them.
-
-
-## Governing direction — ADR-0031 (2026-12-17)
-
-[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Persistent asset and concept identities; physical storage independent of intellectual structure. Engine and Librarian jointly developed.

@@ -33,10 +33,10 @@
 | Researcher role | M3/M6 | Package evidence, data-egress record and review state |
 | Agent Director | M6/G2/G3 | Allowlist, exclusion, version, freshness, publication approval and Gateway-only remote publication |
 | Staging and Review | M5/M6 | Changed artifact invalidates approval; stale base blocks apply |
-| Data lifecycle | M6 | Conversation impact preview, purge and backup expiry drills; single/multi-source claims; decision citation; interrupted deletion |
+| Data lifecycle | Cycle 4 / M6 | Conversation impact preview, purge and backup expiry drills; single/multi-source claims; decision citation; interrupted deletion |
 | Multi-agent delegation | M6 | Child cannot exceed parent grants; separate workspaces; cancellation/recovery |
-| Profile consistency | M7 | Shared core behavior in Application/Workspace/Headless |
-| Status comprehension | M7 | Users distinguish authority, freshness, state, permission and enforcement |
+| Profile consistency | Early M7 onward | Shared core behavior in Application/Workspace/Headless |
+| Status comprehension | Early M7 onward | Users distinguish authority, freshness, state, permission and enforcement |
 | Upgrade/migration | When persistence exists | Upgrade/restore preserves authority and provenance |
 
 A missing test means Blocked or Not tested, not passed. Each result includes the exact spec/code commit and environment.
@@ -54,3 +54,20 @@ The following records implementation-level evidence from `impl/m0-foundations`; 
 | Project authority | Test-only mixed-authority fixture distinguishes Git, referenced asset, project record and derived index | Canonical Project Manifest format remains an owner decision |
 | Offline operation | Full verifier passed locally inside an unprivileged Linux user+network namespace with Go module fetching disabled; hosted CI skipped because namespaces are unavailable | Repeat on the target machine; evidence covers the current verifier process tree only |
 
+
+## Integrated V1 release gates
+
+All gates below are **required evidence, not passed**. Retain exact code/model/runtime/configuration, corpus, environment, expected and actual results, limitations and owner usability feedback. Each cycle passes applicable safety gates before an installable preview.
+
+| Gate | Cycle | Demonstration |
+|---|---|---|
+| Acquisition | 1 | Explicit managed intake from mounted/folder source, interrupted transfer recovery, no unapproved source deletion, immediate stable asset ID, find/open in GUI without physical folder sorting; Git references retain Git authority. |
+| Grounded understanding | 2 | Local model classifies and proposes persistent concepts/relations, with exact authorized source/version/locator; canonical aliases deduplicate; search using multiple overlapping views and deterministic reuse without repeated inference; fabricated/unauthorized evidence rejected. |
+| Stewardship | 3 | Supported edit/save produces stable revision; dependent knowledge stale then refreshed; bounded jobs cancel/restart/idempotently recover and record failures. |
+| Cross-pollination | 3 | A previously unknown useful association across authorized projects is discovered, explained with evidence and deduplicated; use strengthens relevance only; rejection/correction reduces false associations without conflating authority. |
+| Continuity | 4 | New session recovers meaningful project history, reasoning, rejected alternatives and accepted decisions from shared records; correction/deletion propagates under approved policy; another project's restricted context is not exposed. |
+| Model replacement | 2 / 5 | Compatible replacement passes role/quality/resource/security regression; assets, concepts, relationships, provenance and project history unchanged; model-specific rebuildable derivatives may regenerate. Model missing/failure visibly degrades inference but existing authorized access/recovery work; no cloud fallback. |
+| Ordinary real work | Each / 5 | Owner completes an actual Switchboard-development working session using projects, assets, Librarian and knowledge views; no routine storage/database/queue/model administration; progressive source/status/control disclosure available. |
+| Safety, offline and recovery | 0 onward / 5 | Target Linux Latitude 7420 (i7 SKU unconfirmed, 16 GB RAM, 256 GB SSD, integrated graphics) with realistic app workloads: measured CPU-first quality/resource/foreground responsiveness; disconnected operation; capability-specific authorization/enforcement; restore, crash, migration, update/rollback and independent known-good recovery. No live experimental writes. |
+
+V1 owner release approval requires all gates complete, not merely a prototype or isolated passing test. Real-world metric thresholds remain evidence-dependent.

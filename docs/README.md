@@ -1,6 +1,7 @@
 # Documentation map
 
 ## Vision
+- [Foundational principles — owner-approved current standard](vision/foundational-principles.md)
 - [Product definition](vision/product-definition.md)
 - [Requirements](vision/requirements.md)
 
@@ -93,6 +94,8 @@
 - [Requirements traceability](testing/requirements-traceability.md)
 
 ## Decisions and implementation
+- [Integrated V1 delivery cycle plan](implementation/roadmap.md#accepted-delivery-sequence)
+- [V1 acceptance gates](testing/acceptance-matrix.md#integrated-v1-release-gates)
 - [Accepted decisions](../decisions/accepted/)
 - [ADR-0030 — Knowledge-first product core](../decisions/accepted/ADR-0030-knowledge-first-product-core.md)
 - [Proposed decisions](../decisions/proposed/)
@@ -110,8 +113,3 @@
 
 ## Current engineering handoff
 - [Integrated Local AI Librarian — implementation start and hardware benchmark](../handoffs/2026-12-17-integrated-local-librarian.md)
-
-
-## ADR-0031 precedence
-
-ADR-0031 Progressive Knowledge Enrichment is the governing product standard. Read it before implementing new capabilities.

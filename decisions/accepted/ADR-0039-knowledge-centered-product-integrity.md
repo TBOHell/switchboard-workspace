@@ -35,3 +35,8 @@ V1 is a dependable everyday personal knowledge environment, distinct from protot
 Demonstrate acquisition without manual knowledge structuring; grounded understanding with sources; automatic maintenance after changes; meaningful previously unrecognized cross-pollination; project resumption; compatible model replacement preserving intelligence; ordinary working session without administration. Also pass offline, security, integrity, recovery and resource gates.
 
 Benchmark on Dell Latitude 7420, 11th-gen i7 (exact SKU unconfirmed), 16 GB RAM, 256 GB SSD, integrated graphics, Linux, CPU-first, with ordinary project applications running alongside interactive and background work. Derive quantitative thresholds from measurement. Expand later into workspace, Workshop/Tool Chest, agent collaboration and primary Linux environment without fragmenting knowledge. Detailed sequencing remains to be consolidated; no implementation completion claimed.
+
+
+## Consolidation — 2026-12-17
+
+The owner explicitly approved all seven review directions and self-hosting standard. The [foundational principles](../../docs/vision/foundational-principles.md) and [integrated roadmap](../../docs/implementation/roadmap.md) now consolidate ADR-0030–0040. Earlier references to serial milestones or future review/consolidation are historical; the integrated delivery sequence is current. This addendum does not change the recorded principle or approve unresolved technical details.

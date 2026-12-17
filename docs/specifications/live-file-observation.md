@@ -2,6 +2,11 @@
 
 **Status:** Proposed M4 behavior contract.
 
+
+## V1 incremental freshness
+
+Cycle 3 delivers minimum supported stable-save registration and dependent refresh. Richer app/package profiles follow. Watcher events are hints; use stable revision evidence, authorized bounded resource-aware jobs and persisted provenance; no full-corpus rescan default.
+
 ## 1. Principle
 Filesystem watcher events are hints that something may have changed. They are not proof of a completed save and are not a source of asset identity. Periodic reconciliation is required because events can be coalesced, dropped or missed during sleep, process restart or filesystem failure.
 

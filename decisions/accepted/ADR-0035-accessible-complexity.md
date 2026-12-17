@@ -25,3 +25,8 @@ Ordinary project work must not require routine administration of storage, knowle
 Evaluate each integrated development cycle against the existing usability standard: Can someone concentrate on their project for an entire working session without feeling like they're administering Switchboard?
 
 Exact interface layouts and disclosure mechanisms remain open. This decision does not approve the other proposed Part 5 principles or establish implementation completion.
+
+
+## Consolidation — 2026-12-17
+
+The owner explicitly approved all seven review directions and self-hosting standard. The [foundational principles](../../docs/vision/foundational-principles.md) and [integrated roadmap](../../docs/implementation/roadmap.md) now consolidate ADR-0030–0040. Earlier references to serial milestones or future review/consolidation are historical; the integrated delivery sequence is current. This addendum does not change the recorded principle or approve unresolved technical details.

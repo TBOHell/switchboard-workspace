@@ -1,35 +1,43 @@
-# Integrated Local AI Librarian — engineering handoff
+# Integrated Local AI Librarian and Knowledge Engine — engineering handoff
 
-Status: implementation handoff for accepted ADR-0030; detailed implementation choices below are proposed work, not additional accepted ADRs.
+**Status:** All seven architecture reviews and self-hosting standard explicitly owner-approved 2026-12-17. Start Cycle 0 now; this is an implementation direction, not a completed code or hardware claim.
 
-## Start here
-Read [ADR-0030](../decisions/accepted/ADR-0030-knowledge-first-product-core.md), [roadmap](../docs/implementation/roadmap.md), [authority model](../docs/architecture/project-authority.md), [M2](../docs/implementation/milestones/M2-library.md), [M3](../docs/implementation/milestones/M3-knowledge-engine.md), [M3.5](../docs/implementation/milestones/M3.5-local-ai-librarian.md), [Librarian specification](../docs/specifications/local-ai-librarian.md) and [Knowledge API](../docs/interfaces/knowledge-api.md).
+## Required reading (in order)
 
-Fetch this documentation branch and inspect divergence from the actual local implementation branch before integrating. Preserve uncommitted work and existing M1 behavior. Do not reset, force push, or merge into main without owner approval. Reconcile newer accepted ADRs rather than replacing them. Record exact base commit, reusable components, missing dependencies and test results in the next handoff.
+1. [Repository instructions](../AGENTS.md) and [foundational principles](../docs/vision/foundational-principles.md).
+2. [V1 roadmap](../docs/implementation/roadmap.md), [task breakdown](../docs/implementation/milestone-task-breakdown.md), [acceptance matrix](../docs/testing/acceptance-matrix.md).
+3. [Library](../docs/specifications/library-asset-registry.md), [Engine](../docs/specifications/knowledge-engine.md), [Librarian](../docs/specifications/local-ai-librarian.md), [Knowledge API](../docs/interfaces/knowledge-api.md), and applicable authority/security contracts.
+4. [Decision register](../status/decision-register.md), [open questions](../status/open-questions.md), [Phase B evidence](../status/phase-b-progress.md), any later local handoffs. ADR-0030–0040 exact decisions are accepted; proposed detailed contracts are not automatically approved.
 
-## Approved target hardware
-Dell Latitude 7420; 11th-generation Intel Core i7 (exact SKU unconfirmed); 16 GB RAM; 256 GB SSD; integrated graphics. CPU-first inference; integrated GPU acceleration is optional experimental work. Useful background knowledge maintenance must coexist with responsive foreground project applications. Dynamically manage CPU, memory and battery use; yield to foreground work. No dedicated GPU or network dependency may be assumed.
+## Branch integration (first action)
 
-## First implementation slice (proposed execution order)
-1. Inspect existing project identity, authority, safe-write, journal, permissions, sandbox and session packages; reuse their contracts where applicable. Verify actual implementation and tests rather than treating documentation as code.
-2. Implement the minimum M2 registered source/asset identity, revision, location and project association path. Referenced sources first; explicit managed migration remains supported direction, never silently relocate originals. Git history remains Git's responsibility.
-3. Implement the M3 source catalog, durable store, bounded extraction, deterministic FTS5 retrieval, source/version/locator and freshness. Start with trusted built-in text processing; do not enable untrusted processors before G1 evidence. Benchmark SQLite drivers per existing protocol.
-4. Add a replaceable local inference adapter and bounded Librarian service using the authorized Knowledge API. Start with a fake model for deterministic tests. Real model selection follows target-hardware evidence. Keep inference out of direct database/filesystem access.
-5. Deliver one end-to-end project-scoped question: register a source, index it, retrieve permitted evidence, generate a grounded answer with validated citations and freshness. If evidence is absent, stale or conflicting, disclose that. Model unavailable: deterministic search still works.
-6. Add project briefs and proposed summaries/relationships, then bounded background maintenance with cancellation, retry, resource budgets and visible status. Do not grant authority to change originals or self-promote records.
+Documentation branch: `docs/knowledge-first-product-core-2026-12-17`. At planning review, it was 45 documentation commits ahead of and zero behind remote `impl/run-command` at `7181ee98554335a96919744dff8c4e8a3a03f86f`; consolidation adds documentation only. Fetch and verify actual local working tree, branches and current remote refs first. Preserve uncommitted work; inspect divergence and reconcile with newer accepted decisions and implementation. Bring updated docs into an appropriate task branch with normal review; do not reset, force-push, or merge main. Reuse existing code only where verified suitable. The current local machine may contain newer work than GitHub.
 
-## Benchmark research (parallel, not model approval)
-Record OS, CPU SKU, available memory, model/runtime versions, quantization, context length, corpus, thread settings and workload. Compare small local models using identical grounded QA, classification, conflict and citation tests. Measure peak RSS, latency, throughput, CPU, battery/thermal behavior where measurable, and concurrent foreground responsiveness. Compare idle/on-demand operation with background work. Keep results under research/evidence; do not invent numeric acceptance thresholds or claim tests on hardware not available.
+## Cycle 0 — first engineering assignment
 
-## Tests and stop conditions
-Test cross-project denial before excerpt retrieval; hostile source instructions; fabricated citations; missing/stale sources; conflicts; model timeout/crash/cancellation; offline operation; restart and idempotent jobs; source revision changes; no original mutation; no self-verification. Use existing test conventions. Keep proposed/verified/decided states distinct. No cloud fallback. Report unsupported formats and incomplete isolation honestly.
+Perform a read-only implementation inventory, then propose one bounded integrated Cycle 1 slice:
+- Identify reuse candidates: Core/home and authority, safe-write/journal, IPC, backup/recovery, project context, Repository Manager, permissions, sandbox/session/run-command, staging and handoffs; record test and compatibility status, not assumptions.
+- Establish target environment and baseline test corpus; verify independent known-good/data and disposable experiment separation. Record recovery path; retain Git and external editor/terminal/filesystem access.
+- Identify exact missing durable identity, revision/source and permitted Knowledge API operations; map contracts and review open SQLite, schema and toolkit decisions. Do not design new global infrastructure without demonstrating existing gap.
+- Prepare one smallest complete usable vertical slice: explicit safe registration/intake of a supported document; basic authorized deterministic search with source locator; minimal windowed UI to import, find and open it. Test from UI through Core to store, including permissions, source safety, offline/rebuild/restore. Install earliest dependable preview only when relevant safety gates pass.
+- Start local benchmark work in parallel. Implement compatible fake adapter for tests when useful; real local model and role-conformance follow from evidence, not an assumed brand. Cycle 2 introduces actual local grounded assistance and durable concept/relationship enrichment.
 
-## Definition of first useful delivery
-A user can ask a project question locally, receive source-linked results and continue ordinary work while the Librarian maintains knowledge within resource limits. A person should be able to concentrate on their project for an entire working session without feeling like they are administering Switchboard.
+Proceed through Cycle 3 stewardship and discovery, Cycle 4 contextual memory, Cycle 5 V1 consolidation. Do not wait to finish all M2/M3/M1/M7 in isolation. Maintenance and autonomous exploration are both foundational; minimum live-file revision refresh and conversation continuity are early delivery, not deferred optional add-ons.
 
-Do not wait for broad M1 orchestration or Gateway work. Do not claim M2/M3/M3.5 complete until their acceptance evidence exists. Keep each implementation step bounded and independently reviewable.
+## Target hardware (fixed baseline)
 
+Dell Latitude 7420; 11th-generation Intel Core i7 (exact SKU unconfirmed); 16 GB RAM; 256 GB SSD; integrated graphics; Linux. CPU-first inference; integrated GPU optional experiment. Useful background stewardship must coexist with responsive foreground project applications. No dedicated GPU, cloud inference or perpetual resident model assumed. Existing G1 evidence from historical drill host/Steam Deck is not Latitude evidence.
 
-## Governing direction — ADR-0031 (2026-12-17)
+Benchmark actual OS/CPU SKU, model/runtime/version/quantization/context/threads, representative corpus and workload. Measure source-grounded quality, classification, useful new relations, citation fidelity, latency, throughput, peak memory, CPU, thermal/battery/storage pressure where measurable, foreground responsiveness, cancellation and recovery. Establish measurable thresholds with owner after evidence. Compare candidate SQLite drivers, model and GUI choices separately. No invented performance targets.
 
-[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Read ADR-0031 first. Develop integrated slices, not isolated completed subsystems. Prioritize multi-nodal enrichment and early user testing. Do not implement unapproved detailed schemas.
+## Non-negotiable boundaries
+
+**We should not use expensive inference for operations that conventional software can perform more reliably.**
+
+Persistent stable asset/concept IDs and accumulated knowledge outlast model/runtime and physical paths. Full operation requires compatible local Librarian; deterministic retrieval/recovery remain in degraded mode. No cloud fallback. Preserve source authority, Git workflows, permission filtering before excerpts and traversal, provenance, correction/deletion lineage and evidence states. Usage and inferred preferences do not confer authority. No silent originals mutation, self-verification, direct model SQL or unrestricted filesystem access. Only verified capability-specific isolation supports untrusted processing. Foreground work wins; maintenance precedes discretionary exploration. No blanket surveillance or routine queue administration.
+
+## Reporting and stop conditions
+
+Every task includes test/evidence with exact commit/host, changed files, reusable components and gaps, open decisions/approval needed, known limitations, risks, recovery steps and next task. Test hostile content, stale/missing/conflicting evidence, duplicate/ambiguous IDs, cross-project denial, interruption/recovery, model failure/replacement, offline and foreground load as relevant. Stop on unresolved consequential authority/security/storage decisions, instead of guessing. Keep development and real knowledge separate.
+
+**V1 release gate:** Switchboard V1 must support the ongoing development of Switchboard itself without requiring the user to maintain a separate manual knowledge management workflow. Use the actual project on the laptop, not a mock demo; preserve external recovery. **Switchboard must never be required to repair Switchboard.**

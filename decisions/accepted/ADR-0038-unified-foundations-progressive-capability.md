@@ -25,3 +25,8 @@ Preserve existing Core, durability, local IPC, backup/recovery, permissions, rep
 Prioritize asset identity, managed intake, durable knowledge, Engine/Librarian, minimal GUI, background stewardship, concept/relationship discovery and conversation continuity. Defer advanced general-agent orchestration, optional network/cloud capabilities and mature workspace/tool integrations where they do not serve foundational delivery. Do not defer security enforcement required by exposed capabilities.
 
 Retain original local-first, authority, offline-operability, Gateway separation and controlled-agent principles. Verify reuse against the active implementation branch before assigning work. Detailed component contracts and milestone dependencies remain to be consolidated after Part 7. This decision is not evidence of implementation completion.
+
+
+## Consolidation — 2026-12-17
+
+The owner explicitly approved all seven review directions and self-hosting standard. The [foundational principles](../../docs/vision/foundational-principles.md) and [integrated roadmap](../../docs/implementation/roadmap.md) now consolidate ADR-0030–0040. Earlier references to serial milestones or future review/consolidation are historical; the integrated delivery sequence is current. This addendum does not change the recorded principle or approve unresolved technical details.

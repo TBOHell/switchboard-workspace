@@ -2,6 +2,11 @@
 
 **Status:** Adopted direction; persistence schema remains open.
 
+
+## Managed asset environment (ADR-0031)
+
+Managed storage is the everyday non-Git intake target. Transfer from mounted drives/folders through explicit import/migration: verify bytes, register identity/revision and scope, preserve recovery, remove original copies only after safe explicit authorization. Retain Referenced mode and ordinary filesystem fallback; Git never acquires competing authority. Separate paths, asset IDs, tags, persistent concepts, relations and overlapping user-defined views. Register immediately; progressive enrichment follows.
+
 ## Purpose
 Catalog non-Git assets and provide stable logical identity, revision metadata, location history, tags and project associations. Git-managed files can be catalogued by reference, but Git remains revision authority for tracked content.
 

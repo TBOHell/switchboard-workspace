@@ -2,6 +2,11 @@
 
 **Status:** Conceptual model aligned to the proposed SQLite relational mapping; identifiers, exact DDL and migrations remain to be designed.
 
+
+## Required logical entities (not approved DDL)
+
+Add durable Concept and alias identity, evidence-linked typed Relationship, overlapping view membership, relevance/correction evidence, inference attribution, and authorized interaction/message identity linked to shared context. Keep asset tags distinct from concepts and physical location. Exact schema/IDs/migration remain open; no model-specific canonical knowledge store.
+
 ## Entities
 - **Project:** identity, purpose, manifest locator/version, instructions, status, authority declarations, repositories, asset references, policies, decisions, questions, routes and handoffs.
 - **Repository:** Git identity, clone/worktrees, remotes, branch policy, upstream, last fetch, status and permissions.
