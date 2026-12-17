@@ -1,5 +1,7 @@
 # Phase B progress
 
+> **Product-priority update — 2026-12-17:** The owner accepted ADR-0030, making the Knowledge Engine and Local AI Librarian the product core. This progress log preserves the existing M1 Agent Operations implementation history; its original active-milestone label is a dated snapshot, not the current product-priority order. No M1 work is discarded and the Librarian is not yet implemented. The next product priority is M2 Library/Asset Registry, followed by M3 Knowledge Engine and M3.5 Local AI Librarian. Continue M1 only for security, correctness, approved obligations and dependencies needed by the knowledge-first path. Local model/runtime benchmarking starts in parallel. See [the roadmap](../docs/implementation/roadmap.md) and [ADR-0030](../decisions/accepted/ADR-0030-knowledge-first-product-core.md).
+
 **Authorized:** 2026-12-14 by owner  
 **Completed milestone:** M0 — Foundations (implementation/test acceptance)  
 **Active milestone:** M1 — Agent Operations foundations  
