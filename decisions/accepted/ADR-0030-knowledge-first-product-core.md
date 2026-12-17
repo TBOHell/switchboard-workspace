@@ -73,3 +73,9 @@ The Engine must make project knowledge dependable and traceable. The Librarian m
 - M1 Agent Operations is reclassified as supporting foundation work; M2 Library and M3 Knowledge Engine become the near-term critical path; an M3.5 Local AI Librarian milestone is inserted before the later live-file, Workshop, and general-agent expansions.
 - Local-model feasibility and Librarian autonomy are prioritized research/evidence questions. Research findings remain research until separately accepted.
 - Product and architecture documentation must distinguish accepted direction from implementation status. This ADR does not claim that the Librarian or Knowledge Engine is implemented.
+
+## Owner-approved implementation principle — 2026-12-17
+
+> We should not use expensive inference for operations that conventional software can perform more reliably.
+
+Prefer deterministic software for reliable operations; use model inference where it adds demonstrable value. The owner also approved bringing forward a minimal usable graphical interface for direct workflow testing. Detailed scope and milestone sequencing remain under review.
