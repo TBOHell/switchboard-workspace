@@ -110,3 +110,8 @@
 
 ## Current engineering handoff
 - [Integrated Local AI Librarian — implementation start and hardware benchmark](../handoffs/2026-12-17-integrated-local-librarian.md)
+
+
+## ADR-0031 precedence
+
+ADR-0031 Progressive Knowledge Enrichment is the governing product standard. Read it before implementing new capabilities.
