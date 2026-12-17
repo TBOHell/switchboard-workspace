@@ -140,3 +140,8 @@ Basic source/version freshness and explicit refresh needed by M3/M3.5 are delive
 6. Gate cloud/network-enabled adapters on verified result.
 
 **Gate:** every component labelled controlled passes bypass tests; all others remain restricted or visibly uncontrolled.
+
+
+## ADR-0031 precedence
+
+Integrated vertical slices across M2/M3/M3.5 and early minimal GUI govern delivery; detailed milestone rewrite follows seven-point review.
