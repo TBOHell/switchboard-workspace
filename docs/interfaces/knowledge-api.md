@@ -3,7 +3,7 @@
 **Status:** Proposed logical API with operation-specific schemas; transport is described separately.
 
 ## Purpose
-Provide a stable authorization and provenance boundary between agents/tools and the Knowledge Engine. Agents never access SQLite directly.
+Provide a stable authorization and provenance boundary for the Local AI Librarian and other agents/tools using the Knowledge Engine. The Librarian is the primary user-facing intelligence and a first-class API consumer; it does not access SQLite directly. Agents never access SQLite directly.
 
 ## Operations
 - source.register: register source identity/version/locator and origin.
