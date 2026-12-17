@@ -53,3 +53,8 @@ Search applies project/source authorization before returning content. Results ca
 
 ## 10. Acceptance
 Recall contains exact source locators; unauthorized snippets are never exposed; states cannot be conflated; rebuild gives equivalent results; changed/deleted sources invoke lifecycle behavior; processor failures preserve previous outputs; restore succeeds; unsupported extractors are labelled.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Preserve reusable concept nodes, typed contextual relationships and provenance. Traverse existing connections deterministically; use inference for semantic enrichment. Usage evidence is relevance, not verification.
