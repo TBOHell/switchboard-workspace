@@ -57,3 +57,8 @@ One bounded step per session; each step has a reviewed spec, testable “Done wh
 ## Product success test
 
 Can someone concentrate on their project for an entire working session without feeling like they are administering Switchboard? The Knowledge Engine must keep knowledge dependable; the Local AI Librarian must make it accessible and maintainable without exposing the user to the machinery.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Deliver integrated vertical slices across M2/M3/M3.5, with early minimal graphical interface. Full milestone restructuring follows remaining review.
