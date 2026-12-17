@@ -1,7 +1,7 @@
 # M6 — Agent runtime and conversations
 
 **Depends on:** M1, M3, M5 and tested Sandbox Manager; G2/G3 before remote Agent Director publication or network-enabled managed cloud adapters  
-**Goal:** run agent-agnostic managed sessions and external-aware collaboration.
+**Goal:** expand agent-agnostic managed sessions and external-aware collaboration around the established Knowledge Engine and Local AI Librarian. This milestone is supporting capability, not a prerequisite for the first Librarian.
 
 ## Scope
 - Finalize provider-independent adapter protocol and capability manifest.
