@@ -68,3 +68,8 @@ Manifest JSON/path approval; SQLite driver/tuning and durability approval; conve
 - **Implemented:** code exists.
 - **Verified:** behavior demonstrated with retained evidence on declared environment.
 - **Superseded:** historical decision replaced by a later accepted ADR.
+
+
+## ADR-0031 precedence
+
+ADR-0031 accepted: Progressive Knowledge Enrichment; persistent concepts, cross-pollination, managed intake, continuous bounded enrichment and staged Linux workspace.
