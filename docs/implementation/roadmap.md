@@ -1,27 +1,59 @@
 # Implementation roadmap
 
-**Status:** Phase B authorized by owner on 2026-12-14. M0 implementation/test acceptance is complete; M1 is active.
+**Status:** Phase B authorized by the owner on 2026-12-14. Product priority revised and accepted on 2026-12-17 under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md). This roadmap separates accepted direction from implementation/test status.
+
+## Product priority
+
+The Knowledge Engine and Local AI Librarian are Switchboard's product core. The near-term critical path is:
+
+**M2 Library and Asset Registry → M3 Knowledge Engine and Store → M3.5 Local AI Librarian.**
+
+Existing M1 Agent Operations work is retained as shared infrastructure, but its broad feature expansion is no longer the next product priority. Do not discard completed M1 work or rewrite its security/permission foundations. Limit additional M1 work to stability, security, already-approved obligations, and components needed by the knowledge-first path.
 
 ## Phase A — Specification baseline
-The consolidated Phase A specification is the implementation baseline at commit `2bc3847da2890c36f94d785e1f7bacb92204a257`. Owner approval authorizes Phase B. Unresolved proposals and target-machine evidence gates remain open and continue to constrain dependent milestones; approval does not silently accept every proposed ADR.
 
-## Phase B — Main milestone chain
-- **M0 Foundations — implementation/test acceptance complete:** private home/runtime, safe writes, journal, local health IPC, explicit-input backup/restore, mixed-authority fixture and offline verification. Target-filesystem and target-storage drills remain release gates.
-- **M1 Agent Operations foundations — active:** project context records, instructions, routes, handoffs, permission resolution, adapter contract foundation and local Repository Manager inspection. Project Manifest serialization remains subject to ADR-0018.
-- **M2 Library:** canonical asset IDs, revisions, locations, associations, discovery and rebuild.
-- **M3 Knowledge Engine:** SQLite/FTS5, cataloguing, extraction, provenance, Research Package intake, Knowledge API and recall. Untrusted processors require minimum G1-verified isolation.
-- **M4 Live Files:** Floor Watch, stable-save detection, Revision Registration, Understanding queue and scheduling.
-- **M5 Workshop/Tool Chest:** tool contract, native application integration, sandboxed processors and session tracking.
-- **M6 Agent Runtime/Conversations:** managed adapters, session-scoped local isolation, Researcher, Agent Director, conversation lifecycle and multi-agent coordination. Remote inference remains external; remote publication requires Gateway.
-- **M7 Desktop App:** Application, Workspace and Headless profiles over shared Local Core.
+The consolidated Phase A specification remains the baseline at commit `2bc3847da2890c36f94d785e1f7bacb92204a257`. Owner approval authorizes Phase B; it does not silently accept every proposed ADR or prove all contracts are implemented.
 
-## Gateway track
-- **G1 Feasibility:** starts after M0 and proceeds in parallel with M1/M2. Test rootless process/container isolation and filesystem/network/resource/credential/IPC restrictions on target hardware.
-- **G2 Gateway Service:** follows G1; destination/purpose/data policies, brokered credentials and activity records.
-- **G3 Enforcement:** follows G2 and M5; prove controlled components cannot bypass Gateway. Required before enabling network-managed cloud agents or network-enabled tools.
+## Phase B — Main milestone sequence
+
+- **M0 Foundations — implementation/test acceptance complete.** Private home/runtime, safe writes, journal, local health IPC, explicit-input backup/restore, mixed-authority fixture and offline verification. Target-filesystem and target-storage drills remain release gates.
+
+- **M1 Agent Operations foundations — existing work retained; scope bounded.** The current implementation snapshot contains project context records, instructions/routes, handoffs, permission resolution, adapter/session foundations, Repository Manager inspection, Sandbox Manager integration and the initial `sb run` path. Preserve this work. Continue necessary security, correctness, context/authority and lifecycle fixes, plus integration required by the Librarian. Defer broad multi-agent orchestration, additional general-purpose agent features, and remote-provider expansion until after the first usable Local AI Librarian. M1 is not a prerequisite for completing all of M2/M3; only the project/authority/context foundations they actually consume are required.
+
+- **M2 Library and Asset Registry — next implementation priority.** Stable asset IDs, revision/location records, project associations, safe source discovery/registration, ambiguity and missing-state handling, Git references, rebuild/reconciliation and identity drills. Original files are not silently moved, overwritten or deleted.
+
+- **M3 Knowledge Engine and Store — primary engineering priority.** SQLite schema/migrations and durability, source/version catalog, processor registry, extraction, FTS5, Knowledge API, provenance, knowledge states, source-backed recall, staleness and recovery. Keep deterministic search/retrieval useful without a model. Untrusted processors remain disabled until the minimum G1-verified isolation profile exists.
+
+- **M3.5 Local AI Librarian v0 — new core milestone.** Benchmark local models/runtimes on target hardware in parallel with M2/M3. Deliver bounded, local-inference Librarian workflows using the Knowledge API: grounded questions and answers, project/session briefs, freshness/conflict reporting, Proposed summaries/relationships, and visible resource-aware maintenance. No cloud dependency, direct database access, silent source mutation, or self-promotion to Verified/Decided.
+
+- **M4 Live Files — continuous freshness expansion.** Floor Watch, stable-save detection, reconciliation, Revision Registration, separate Understanding queues, sleep/wake recovery and multi-file snapshot handling. Basic source/version freshness needed for M3 and M3.5 belongs in those milestones; the full live-edit monitoring workflow does not block first Librarian delivery.
+
+- **M5 Workshop and Tool Chest.** Native-application launch/integration, processor package management, tool trust and update lifecycle, session tracking and enforcement evidence.
+
+- **M6 Agent Runtime and Conversations.** Broader provider-independent managed adapters, conversation lifecycle, Researcher, Agent Director, multi-agent coordination, staging/review integration and advanced agent execution. This expands the system around the knowledge core; it does not replace or own it.
+
+- **M7 Desktop App and profiles.** Application, Workspace and Headless presentation over the shared Local Core, with the Librarian and knowledge workflows as the primary user experience.
+
+## Gateway and isolation tracks
+
+- **G1 Sandbox feasibility/evidence:** continue in parallel where needed for safe local processing and managed local components. Prioritize evidence required by Knowledge Engine processors and local model/runtime execution. Each capability is classified separately; unsupported processors remain disabled or explicitly constrained.
+- **G2 Gateway Service:** defer broad implementation until a specific optional network-enabled capability needs it. Local knowledge capture, indexing, retrieval and core Librarian workflows do not wait for G2.
+- **G3 Network Enforcement:** required before enabling network-managed cloud agents or network-enabled tools. It is not a prerequisite for the knowledge-first local core.
 
 ## Dependency rules
-M5 requires G1 evidence. M6 managed agents require tested sandbox backend. M3 untrusted processors require a minimum G1-verified isolation profile; unsupported processors remain disabled. Network-enabled managed agents require G3 or remain disabled/clearly uncontrolled. Local agents and Local Core never depend on Gateway. Offline operation is a release gate, not a later enhancement.
+
+- M2 depends on M0 and the minimum project/source-authority records needed to register assets; it does not wait for every M1 agent feature.
+- M3 depends on stable Library/Asset Registry identity and revision references. SQLite durability, backup/restore and source provenance are release-critical.
+- M3 may use trusted, bounded built-in processors while G1 evidence is incomplete; untrusted processors stay disabled until the applicable isolation profile is verified.
+- M3.5 depends on usable M3 source-backed retrieval and Knowledge API operations. Local model/runtime evaluation starts earlier, in parallel with M2/M3.
+- M4 improves automatic source freshness but is not a prerequisite for the initial Librarian if explicit registration/refresh and reliable source versions are available.
+- Local Core and core Librarian workflows never depend on the Network Gateway.
+- Agent submissions remain staged and reviewed; Librarian/agent interpretations never silently become Verified or Decided.
 
 ## Development controls
-One bounded step per session; reviewed milestone spec and testable “Done when”; task branches/worktrees; protected integration requires approval; update code/tests/docs/decisions/handoffs together. Marketplace, remote-work and broad cloud orchestration are not implicit scope.
+
+One bounded step per session; each step has a reviewed spec, testable “Done when”, and clear acceptance evidence. Preserve the existing M1 implementation and history. Use task branches/worktrees, protected integration and owner review. Update code, tests, specs, decisions and handoffs together. Do not expand optional marketplace, remote-work or broad cloud orchestration scope ahead of the knowledge-first core.
+
+## Product success test
+
+Can someone concentrate on their project for an entire working session without feeling like they are administering Switchboard? The Knowledge Engine must keep knowledge dependable; the Local AI Librarian must make it accessible and maintainable without exposing the user to the machinery.
