@@ -3,7 +3,7 @@
 **Status:** Proposed M3 retrieval contract.
 
 ## 1. Retrieval purpose
-Recall helps a person or agent locate relevant source material and previously accepted knowledge. It is not a truth oracle. Every result exposes evidence, state, freshness and limitations.
+Recall is the source-backed reference capability used by the person, the Local AI Librarian, and authorized agents to locate relevant source material and previously accepted knowledge. The Local AI Librarian is the primary user-facing consumer under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md). Retrieval is not a truth oracle. Every result exposes evidence, state, freshness and limitations.
 
 ## 2. Retrieval pipeline
 1. Resolve actor/session/project scope.
