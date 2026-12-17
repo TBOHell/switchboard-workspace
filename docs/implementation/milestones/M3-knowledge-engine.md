@@ -28,3 +28,8 @@
 - Proposals and Research Packages survive restore.
 - Nothing becomes Verified or Decided without authorized evidence/review.
 - No untrusted processor runs outside the minimum G1-verified isolation profile.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Implement persistent concept identity and source-linked relationship scaffolding incrementally with Librarian; evaluate SQLite relational edges before graph database.
