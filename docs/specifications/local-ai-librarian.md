@@ -120,3 +120,8 @@ These investigations do not select a model or authorize new permissions by thems
 - Engine search and deterministic retrieval remain available when model inference is unavailable.
 - Target-hardware evaluation demonstrates acceptable response time and resource use for an agreed initial workload.
 - Task-based usability testing shows the user can focus on project work rather than managing Switchboard internals.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Maintain organizational scaffolding continuously through bounded background work and interactions; canonical concepts, aliases, deduplication and negative feedback. Prefer conventional software to expensive inference.
