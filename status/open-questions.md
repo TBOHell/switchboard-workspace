@@ -23,7 +23,7 @@ This file tracks unresolved owner choices and evidence-dependent work only. Acce
 - **Large-binary history:** decide which source revisions are snapshotted/backed up after storage and restore-cost measurements.
 - **GUI toolkit:** defer to M7; compare Linux integration, accessibility, native launch/file dialogs, packaging and maintenance.
 
-## Contract details to close before Phase B
+## Contract details still open while Phase B proceeds under explicit constraints
 
 - **Typed run approval (interim, 2026-12-16):** `sb run` approves one run by typing it; the full approval process (approval requests, reviewer UI, durable grants) is still open. The run's change-snapshot limits (100000 entries, 1 GiB) and the in-memory set of the last 1024 used run keys are interim values to revisit with ADR-0019/0020 storage.
 - **Research Package compatibility:** finalize package versioning, source identity/deduplication and import compatibility.
@@ -38,4 +38,15 @@ This file tracks unresolved owner choices and evidence-dependent work only. Acce
 - **Conversation retention:** choose periods and backup expiry only after reviewing the deletion impact model.
 
 ## Phase A exit gate
-Do not begin product implementation until the proposed decisions are resolved or explicitly left open with safe constraints, the cross-document review and CI pass on the reviewed commit, target test plans are assigned, and the owner explicitly authorizes Phase B.
+Phase B was explicitly authorized by the owner on 2026-12-14. Remaining open decisions and evidence gates constrain only the capabilities that depend on them; they do not revoke Phase B authorization. Do not infer that a proposed contract is approved or that a passing unit test proves target-host enforcement.
+
+## Knowledge-first core — new evidence and owner questions (ADR-0030)
+
+- **Local model/runtime:** benchmark candidate local models and runtimes on the actual target machine. Measure grounded answer quality, citation/locator fidelity, latency, memory, CPU/GPU use, sustained throughput, and interference with indexing/other Core work. Model size and quantization remain open until evidence is available.
+- **Librarian operating policy:** define which reversible maintenance tasks may run automatically, which actions must be proposed, and which always require explicit approval. The Librarian cannot change originals, alter declared authority, erase history, or promote its own interpretations to Verified/Decided.
+- **Background scheduling:** measure event-driven, on-demand and idle-time work; define budgets, backoff, pause/resume, cancellation and recovery. Do not assume the inference process must remain resident.
+- **Knowledge quality:** build representative project fixtures for source linking, conflicting claims, stale/missing sources, duplicate origins, prompt injection, and decision-history continuity.
+- **Local retrieval stack:** evaluate whether FTS5 is sufficient for the first usable Librarian and separately measure optional embeddings/reranking; semantic search must remain additive and must not replace exact or deterministic retrieval.
+- **Model lifecycle:** define how local model files are installed, verified, updated, rolled back and kept separate from user source material; no model change should silently weaken permissions or retrieval behavior.
+
+These are research/evidence tasks, not model, runtime, autonomy, or security approvals. Record research separately; update accepted decisions only after explicit owner acceptance.
