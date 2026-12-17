@@ -15,3 +15,8 @@ Canonical asset ID; revision/location records; project references; Referenced mo
 - Missing remains missing, not silently deleted.
 - Ambiguous matches request review.
 - Rebuild reproduces equivalent identity/association results.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Provide explicit mounted-storage intake and safe managed transfer; immediate registration and basic search; preserve Git authority and filesystem compatibility.
