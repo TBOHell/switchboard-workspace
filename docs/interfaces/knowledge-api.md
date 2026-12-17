@@ -44,3 +44,8 @@ The proposed Linux-first transport is Unix domain sockets with NDJSON frames. Pr
 
 ## Security
 The Knowledge API is not a general SQL or filesystem interface. Agents cannot directly promote records to Verified/Decided, access another project, or bypass the permissions and audit layers. External access is mediated by the Network Gateway.
+
+
+## ADR-0031 precedence
+
+Support persistent concept identities and authorized source-linked relationship traversal and proposals incrementally; detailed contracts remain proposed.
