@@ -1,6 +1,7 @@
 # Knowledge Engine specification
 
 **Status:** Adopted product direction; detailed schema/processor/retrieval contracts are Phase A work.
+**Product role:** The Knowledge Engine and Knowledge Store are one half of Switchboard's approved product core, paired with the Local AI Librarian under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md). The Engine maintains dependable, source-linked knowledge independently of any particular model or agent.
 
 ## 1. Purpose and metaphor
 The system is named **Knowledge Engine**. Its conceptual model is a human library: collections, catalog, classification, indexes, cross-references, reference service, archive, research notes and curation.
