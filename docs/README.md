@@ -107,3 +107,6 @@
 - [M1.3 Project context provider and Entry Pack resolution](implementation/milestones/M1.3-entry-pack-provider.md)
 - [M1.5 Adapter session envelope](implementation/milestones/M1.5-adapter-session-envelope.md)
 - [Specification workflow](implementation/specification-workflow.md)
+
+## Current engineering handoff
+- [Integrated Local AI Librarian — implementation start and hardware benchmark](../handoffs/2026-12-17-integrated-local-librarian.md)
