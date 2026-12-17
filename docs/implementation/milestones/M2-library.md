@@ -1,6 +1,6 @@
 # M2 — Library and Asset Registry
 
-**Depends on:** M0, M1  
+**Depends on:** M0 and the minimum project/source-authority records needed for asset registration; not all M1 Agent Operations features.  
 **Goal:** catalog assets by stable identity without requiring relocation.
 
 ## Scope
