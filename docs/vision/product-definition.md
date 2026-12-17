@@ -94,3 +94,8 @@ Linux first; Go Local Core; SQLite selected; FTS5 initial full-text search. The 
 A person can concentrate on their project for an entire working session without feeling like they are administering Switchboard.
 
 The Knowledge Engine makes project knowledge dependable, traceable and current. The Local AI Librarian makes that knowledge accessible and easier to maintain using local inference. The user should not need to manage databases, indexes, model processes, queues, or generic agent plumbing to get useful results.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Product identity: local-first, multi-nodal, cross-pollinating knowledge environment. User-defined intellectual organization replaces routine physical-directory navigation.
