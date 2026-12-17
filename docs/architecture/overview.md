@@ -90,3 +90,8 @@ Host/sandbox; Local Core/Gateway; managed/external agent; local connector/remote
 ## Initial process shape
 
 The proposed initial topology is one modular Go Local Core with explicit package boundaries, local IPC clients, the Knowledge Engine/Store and Librarian service, and per-session sandboxed local adapter/tool processes. Local Librarian inference must use the supported local runtime boundary and Knowledge API; exact process placement and resource scheduling remain subject to target-hardware evaluation and local API security review. Remote provider connectors are separately mediated. Avoid microservices until measured operational need justifies them.
+
+
+## Governing direction — ADR-0031 (2026-12-17)
+
+[Progressive Knowledge Enrichment](https://github.com/TBOHell/switchboard-workspace/blob/docs/knowledge-first-product-core-2026-12-17/decisions/accepted/ADR-0031-progressive-knowledge-enrichment.md) governs this document wherever older wording conflicts. Persistent asset and concept identities; physical storage independent of intellectual structure. Engine and Librarian jointly developed.
