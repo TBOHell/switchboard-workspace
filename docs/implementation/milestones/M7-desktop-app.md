@@ -5,7 +5,7 @@
 
 ## Scope
 - Select GUI toolkit after interaction/platform evaluation.
-- Application profile: projects, Repository Manager status, Library, Workshop, recall, review queue, agent sessions, settings and observable status dimensions.
+- Application profile: projects, Local AI Librarian, source-backed recall, Library, project knowledge, freshness/conflict views, review queue, Workshop, Repository Manager status, agent sessions, settings and observable status dimensions.
 - Workspace profile: same capabilities in a full-screen project-oriented environment.
 - Headless profile: local core services only; no implicit network listener.
 - Shared Core interfaces; presentation-only behavior such as layout/navigation/drag-drop need not be duplicated in CLI.
@@ -17,4 +17,4 @@
 - Application/Workspace share permissions and authority.
 - Headless opens no unintended network listener.
 - All profiles pass offline/recovery checks.
-- Task-based tests show status and approval flows are understandable and not conflated.
+- Task-based tests show the Librarian and core knowledge workflows are understandable, status/approval flows are not conflated, and ordinary project work does not feel like database or server administration.
