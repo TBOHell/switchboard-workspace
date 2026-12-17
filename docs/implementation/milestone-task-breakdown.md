@@ -1,6 +1,6 @@
 # Milestone task breakdown
 
-**Status:** Proposed implementation task map. Detailed milestone specifications and owner-approved contracts remain authoritative. This is planning, not authorization to begin Phase B.
+**Status:** Planning map aligned to Phase B authorization (2026-12-14) and product-priority decision ADR-0030 (2026-12-17). Detailed milestone specifications and owner-approved contracts remain authoritative; this file is not proof of implementation.
 
 ## M0 — Foundations
 1. Establish Go module, package boundaries and CLI configuration.
@@ -14,17 +14,14 @@
 
 **Gate:** safe-write, idempotency, mixed-authority fixture, backup/restore and offline evidence.
 
-## M1 — Agent Operations foundations
-1. Finalize project manifest semantics/schema after owner selects serialization.
-2. Implement project entry/context resolver with source version stamps.
-3. Implement role/adapter compatibility registry and conformance fixtures.
-4. Implement task/permission resolution and audit records.
-5. Implement handoff/checkpoint schema and validator.
-6. Implement local Git inspection and repository registration.
-7. Implement fetch policy representation; only enable fetch after Gateway path exists and controlled refspec checks pass.
-8. Add stale context and ambiguous authority stop conditions.
+## M1 — Agent Operations foundations (existing work; bounded)
+1. Preserve the implemented project context, instruction/route, handoff, permission, adapter/session, Repository Manager inspection, Sandbox Manager and initial run-command work.
+2. Close correctness/security defects and owner-approved obligations in the existing path.
+3. Keep project/authority/context records reliable for Library, Knowledge Engine and Librarian use.
+4. Add only the permissions, lifecycle and adapter integration required by the Local AI Librarian or existing approved workflows.
+5. Defer broad multi-agent coordination, additional generic agent features and remote-provider expansion until after M3.5.
 
-**Gate:** two adapter fixtures receive equivalent policy; entry pack is reproducible; local Git state accurate offline; no unauthorized remote operation.
+**Gate:** existing behavior remains tested and recoverable; project/source scope is explicit; no unauthorized operation is introduced. Completion of all broad Agent Operations features is not a gate for M2/M3.
 
 ## M2 — Library and Asset Registry
 1. Finalize asset/revision/location schema and ID encoding.
@@ -38,21 +35,36 @@
 
 **Gate:** all identity drills pass; rebuild preserves canonical IDs/associations; originals never moved/deleted implicitly.
 
-## M3 — Knowledge Engine
-1. Select Go SQLite driver from benchmark evidence.
-2. Implement migrations, connection policy, foreign keys, writer coordinator and backup API.
-3. Implement source identity/version catalog and processor registry.
-4. Enable untrusted processors only after minimum G1-verified isolation is available; otherwise keep them disabled or use an explicitly approved trusted-input mode.
-5. Implement extraction run model and initial text/PDF/image/Krita stations.
-6. Implement FTS5 indexing with source/version/locator references.
-7. Implement Knowledge API authorization, search and provenance trace.
-8. Implement Proposed/Verified/Decided transitions and review gate.
-9. Implement Research Package validation/intake.
+## M3 — Knowledge Engine and Store
+1. Select the Go SQLite driver from target-hardware benchmark evidence.
+2. Implement migrations, connection policy, foreign keys, writer coordinator, backup and recovery.
+3. Implement source identity/version catalog and processor registry against Library/Asset Registry records.
+4. Enable untrusted processors only after minimum G1-verified isolation; otherwise keep them disabled or explicitly constrain trusted-input processing.
+5. Implement extraction runs and initial text/PDF/image/Krita stations with exact source locators.
+6. Implement FTS5 indexing and deterministic rebuild with source/version/locator references.
+7. Implement Knowledge API authorization, search/recall, excerpts and provenance trace.
+8. Implement Extracted/Proposed/Verified/Decided states and authorized review transitions.
+9. Implement stale/missing lifecycle, source refresh and Research Package validation/intake.
 10. Implement backup/restore for non-rebuildable knowledge.
 
-**Gate:** source-linked recall, state-transition tests, FTS rebuild equivalence, concurrency/crash/restore evidence, and no untrusted processor execution outside verified isolation.
+**Gate:** source-linked recall; exact provenance; permission filtering before excerpts; visible freshness; state-transition tests; FTS rebuild equivalence; concurrency/crash/restore evidence; no untrusted processor outside verified isolation.
+
+## M3.5 — Local AI Librarian v0
+1. Benchmark local model/runtime candidates on target hardware in parallel with M2/M3.
+2. Define a bounded Librarian service and local inference adapter; no direct SQLite or unrestricted filesystem access.
+3. Bind project scope, actor identity and permissions to Knowledge API operations.
+4. Implement source-grounded question answering and project/session briefs.
+5. Surface stale, missing, conflicting and unsupported knowledge with evidence.
+6. Submit summaries, classifications and relationships as Proposed records.
+7. Trigger/prioritize bounded authorized extraction and refresh work.
+8. Provide visible status, resource use, cancellation and recoverable task state.
+9. Keep deterministic search and basic work usable when model inference is unavailable.
+10. Add repeatable model/retrieval/prompt regression evaluations.
+
+**Gate:** grounded answers with source/version/locator; no cloud dependency; no permission bypass; no self-promotion or source mutation; bounded/observable/recoverable tasks; benchmarked target-hardware quality and resource use; usability tests show reduced administration.
 
 ## M4 — Live Files
+Basic source/version freshness and explicit refresh needed by M3/M3.5 are delivered in those milestones; this milestone adds richer automatic observation and stable-save coordination.
 1. Define per-application save-completion profiles.
 2. Implement Floor Watch and bounded reconciliation scans.
 3. Implement stable-save candidate detector and mutation recheck.
