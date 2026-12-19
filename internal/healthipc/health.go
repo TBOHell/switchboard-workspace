@@ -37,8 +37,9 @@ const (
 // Request is one request line. Unknown fields are refused, so a field that
 // would change what a request is allowed to do is never silently dropped.
 type Request struct {
-	Version int    `json:"version"`
-	Action  string `json:"action"`
+	Reference *ReferenceQuery `json:"reference,omitempty"`
+	Version   int             `json:"version"`
+	Action    string          `json:"action"`
 	// RequestID is echoed in the reply. IdempotencyKey is required for
 	// target.add; see AddTarget.
 	RequestID      string `json:"request_id,omitempty"`
@@ -55,11 +56,12 @@ type Request struct {
 }
 
 type Response struct {
-	Version     int    `json:"version"`
-	OK          bool   `json:"ok"`
-	State       string `json:"state"`
-	NetworkUsed bool   `json:"network_used"`
-	Error       string `json:"error,omitempty"`
+	Reference   *ReferenceResult `json:"reference,omitempty"`
+	Version     int              `json:"version"`
+	OK          bool             `json:"ok"`
+	State       string           `json:"state"`
+	NetworkUsed bool             `json:"network_used"`
+	Error       string           `json:"error,omitempty"`
 	// Status fields are optional so an older client still reads the reply.
 	Sessions       string        `json:"sessions,omitempty"`
 	SessionsReason string        `json:"sessions_reason,omitempty"`
@@ -90,6 +92,7 @@ type Status struct {
 }
 
 type Server struct {
+	retrieve     atomic.Pointer[RetrievalFunc]
 	path         string
 	listener     *net.UnixListener
 	uid          uint32
@@ -272,7 +275,13 @@ func (s *Server) handle(ctx context.Context, conn *net.UnixConn) {
 		s.write(conn, Response{Version: protocolVersion, Error: "request_id too long"})
 		return
 	}
+	if req.Reference != nil && req.Action != actionRetrieve {
+		s.write(conn, Response{Version: protocolVersion, Error: "invalid request"})
+		return
+	}
 	switch req.Action {
+	case actionRetrieve:
+		s.write(conn, s.retrieval(ctx, req))
 	case ActionHealth:
 		s.health(conn, req)
 	case ActionTargetAdd:

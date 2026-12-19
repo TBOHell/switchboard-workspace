@@ -50,6 +50,10 @@ func TestEnsureRefusesProtectedAndPermissiveRoots(t *testing.T) {
 	if err := os.Mkdir(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// Exercise the intended permissions even under a private umask.
+	if err := os.Chmod(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := Ensure(root); err == nil {
 		t.Fatal("expected existing permissive root to be rejected")
 	}

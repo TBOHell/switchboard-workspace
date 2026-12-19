@@ -110,6 +110,10 @@ func TestAcquireRejectsUnsafeRuntimeDirectory(t *testing.T) {
 	if err := os.Mkdir(permissive, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// Exercise the intended permissions even under a private umask.
+	if err := os.Chmod(permissive, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Acquire(filepath.Join(permissive, "core.lock")); err == nil {
 		t.Fatal("expected permissive runtime directory to be rejected")
 	}

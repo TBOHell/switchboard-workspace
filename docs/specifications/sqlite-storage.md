@@ -1,6 +1,6 @@
 # SQLite storage and transaction specification
 
-**Status:** Proposed technical baseline for Phase A review. SQLite is accepted; driver and tuning remain evidence-dependent.
+**Status:** SQLite and the provisional ADR-0020 durability baseline are accepted. Driver, tuning and schema remain open.
 
 ## 1. Responsibilities and boundaries
 SQLite is the Local Core's durable structured metadata store. It stores project/asset/source/knowledge/session/policy/audit references and lifecycle state. It is not the canonical owner of external originals, Git object history, or arbitrary binary project files.
@@ -31,12 +31,12 @@ A user-visible operation that changes authoritative metadata is one transaction 
 Use idempotency keys for retried side effects and compare-and-swap/version checks for results based on previously read state. Do not hold a write transaction while calling agents, external processes, network services or slow parsers. Parse/compute outside transaction; commit validated results in bounded batches. A timeout is not proof that an operation failed; inspect the journal before retry.
 
 ## 5. Concurrency
-Initial design: one coordinated writer queue per database, bounded concurrent readers. WAL is the candidate journal mode, subject to filesystem/platform validation. WAL permits readers alongside a writer but still has one writer; all processes must be on the same host and the database must not reside on a network filesystem. All writers go through the Local Core coordinator; do not rely on each component independently retrying lock errors.
+Initial design: one coordinated writer queue per database, bounded concurrent readers. WAL is the accepted journal mode, subject to filesystem/platform validation. WAL permits readers alongside a writer but still has one writer; all processes must be on the same host and the database must not reside on a network filesystem. All writers go through the Local Core coordinator; do not rely on each component independently retrying lock errors.
 
 Define a bounded busy timeout and bounded retry for transient lock contention. Surface persistent contention as an observable error. Do not retry constraint, corruption or malformed-data errors as transient errors. Keep read transactions short to avoid checkpoint starvation/WAL growth.
 
 ## 6. Durability and recovery
-Benchmark and document journal mode, synchronous setting, checkpoint policy and filesystem assumptions. The proposed baseline is FULL synchronous durability for authoritative records until target benchmarks justify a change. In WAL mode, NORMAL can lose the latest committed transaction after power loss even though database consistency is preserved. Derived indexes may be rebuilt but must not compromise source metadata durability.
+Benchmark and document journal mode, synchronous setting, checkpoint policy and filesystem assumptions. ADR-0020 sets FULL synchronous durability for authoritative records until target benchmarks justify a change. In WAL mode, NORMAL can lose the latest committed transaction after power loss even though database consistency is preserved. Derived indexes may be rebuilt but must not compromise source metadata durability.
 
 Startup performs integrity/version checks and reports recovery needs. It must not silently delete, recreate or “repair” a damaged database. Recovery creates a preserved copy, reports findings, and requires an explicit restore/rebuild path.
 
@@ -51,7 +51,7 @@ Benchmark maintained Go SQLite driver candidates on target hardware. Compare FTS
 Record versions, hardware, OS/kernel, test corpus, commands, repeated runs and results. Do not select solely from synthetic microbenchmarks.
 
 ## 9. Detailed proposed profile
-See the [SQLite implementation profile](sqlite-implementation-profile.md) for proposed ID/timestamp representation, PRAGMA candidates, FTS tokenizer and target benchmark workload. Those choices remain proposed until measured and approved.
+See the [SQLite implementation profile](sqlite-implementation-profile.md) for the accepted ID and time representation, PRAGMA candidates, FTS tokenizer and target benchmark workload. See [migration 1](sqlite-migration-001.md) for the initial registration history.
 
 ## 10. Acceptance
 Migrations are repeatable/checksummed/transactional; foreign-key enforcement is verified per connection; concurrent readers and serialized writes preserve invariants; crash/fault injection yields recoverable states; backup/restore passes; FTS rebuild returns equivalent source-backed records; no agent/tool can read or mutate SQLite outside authorized API.

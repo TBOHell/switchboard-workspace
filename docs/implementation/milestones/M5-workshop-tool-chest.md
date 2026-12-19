@@ -3,6 +3,11 @@
 **Depends on:** M2, M4 and G1 evidence  
 **Goal:** launch native applications and integrate tools through a permission-aware contract.
 
+
+## Integrated V1 delivery
+
+This is a component track in the [integrated V1 roadmap](../roadmap.md), not a serial milestone blocker. Minimum native application open/edit/save interoperability is included where required by V1. Broader tool packaging/operation/agent integrations do not block V1; only verified enforcement may be advertised.
+
 ## Scope
 - Approve versioned Tool Chest integration contract and package trust/update policy before first tool.
 - Implement Install/Inspect/Approve/Configure/Available/Update/Disable/Remove lifecycle.

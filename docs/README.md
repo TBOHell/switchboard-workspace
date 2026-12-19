@@ -1,6 +1,7 @@
 # Documentation map
 
 ## Vision
+- [Foundational principles — owner-approved current standard](vision/foundational-principles.md)
 - [Product definition](vision/product-definition.md)
 - [Requirements](vision/requirements.md)
 
@@ -29,6 +30,7 @@
 - [Workshop and Live Files](specifications/workshop-live-files.md)
 - [Live file observation](specifications/live-file-observation.md)
 - [Knowledge Engine](specifications/knowledge-engine.md)
+- [Local AI Librarian](specifications/local-ai-librarian.md)
 - [Knowledge Engine processor contract](specifications/processor-contract.md)
 - [Knowledge retrieval and recall](specifications/knowledge-retrieval.md)
 - [SQLite storage and transactions](specifications/sqlite-storage.md)
@@ -92,15 +94,22 @@
 - [Requirements traceability](testing/requirements-traceability.md)
 
 ## Decisions and implementation
+- [Integrated V1 delivery cycle plan](implementation/roadmap.md#accepted-delivery-sequence)
+- [V1 acceptance gates](testing/acceptance-matrix.md#integrated-v1-release-gates)
 - [Accepted decisions](../decisions/accepted/)
+- [ADR-0030 — Knowledge-first product core](../decisions/accepted/ADR-0030-knowledge-first-product-core.md)
 - [Proposed decisions](../decisions/proposed/)
 - [Roadmap](implementation/roadmap.md)
 - [Milestone task breakdown](implementation/milestone-task-breakdown.md)
 - [Phase A closure checklist](implementation/phase-a-closure-checklist.md)
 - [Phase A owner review](implementation/phase-a-owner-review.md)
 - [M0-M7 and G1-G3](implementation/milestones/)
+- [M3.5 Local AI Librarian](implementation/milestones/M3.5-local-ai-librarian.md)
 - [M1.1 Repository Inspector](implementation/milestones/M1.1-repository-inspection.md)
 - [M1.2 Project context records and Entry Pack](implementation/milestones/M1.2-project-context-records.md)
 - [M1.3 Project context provider and Entry Pack resolution](implementation/milestones/M1.3-entry-pack-provider.md)
 - [M1.5 Adapter session envelope](implementation/milestones/M1.5-adapter-session-envelope.md)
 - [Specification workflow](implementation/specification-workflow.md)
+
+## Current engineering handoff
+- [Integrated Local AI Librarian — implementation start and hardware benchmark](../handoffs/2026-12-17-integrated-local-librarian.md)

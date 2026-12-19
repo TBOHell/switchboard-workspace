@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TBOHell/switchboard-workspace/internal/core"
 	"github.com/TBOHell/switchboard-workspace/internal/healthipc"
 	"github.com/TBOHell/switchboard-workspace/internal/staging"
 )
@@ -97,5 +98,17 @@ func TestReviewAndApplyCommandsThroughCore(t *testing.T) {
 	if code := applyCommand(sock, "0123456789abcdef", "0123456789ab", &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "Apply: applied, 1 of 1 changes written\n") || !strings.Contains(out.String(), "/home/e/1") {
 		t.Fatalf("apply = %d, out %q", code, out.String())
+	}
+}
+
+func TestSharedOwnerReview(t *testing.T) {
+	digest := strings.Repeat("b", 64)
+	result := core.ReviewResult{RunID: "r1", Digest: digest, Changes: []core.ReviewChange{{Asset: "id", Revision: 3, Projects: []string{"alpha", "b\neta"}, Path: "a.txt", Before: "old", After: "new"}}}
+	var out bytes.Buffer
+	printReview(&out, toWireReview(result))
+	for _, want := range []string{"Shared asset id", "revision 3 → 4", `["alpha" "b\neta"]`, "old → new", "sb apply r1 " + digest} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatal(want, out.String())
+		}
 	}
 }

@@ -237,3 +237,34 @@ func TestTargetCommandsThroughCore(t *testing.T) {
 		t.Fatalf("conflicting add = %d, stderr %q", code, errb.String())
 	}
 }
+
+func TestCheckProjectManifest(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "home")
+	t.Setenv("SWITCHBOARD_HOME", root)
+	dir := filepath.Join(root, "projects", "fixture-project")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../../tests/fixtures/schemas/valid/project-manifest-assets.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "project.json")
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errout bytes.Buffer
+	if run([]string{"check"}, &out, &errout) != 0 || !strings.Contains(out.String(), "Project manifests validated: 1") {
+		t.Fatal(out.String(), errout.String())
+	}
+	bad := bytes.Replace(raw, []byte("deny"), []byte("private-invalid-value"), 1)
+	if err := os.WriteFile(path, bad, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if run([]string{"check"}, &out, &errout) == 0 || strings.Contains(errout.String(), "private-invalid-value") {
+		t.Fatal(errout.String())
+	}
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, bad) {
+		t.Fatal("invalid declaration modified")
+	}
+}

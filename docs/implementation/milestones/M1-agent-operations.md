@@ -3,6 +3,11 @@
 **Depends on:** M0; G1 feasibility runs in parallel after M0  
 **Goal:** project entry/context, authority, permission declarations, handoffs and local repository inspection.
 
+
+## Integrated V1 delivery
+
+This is a component track in the [integrated V1 roadmap](../roadmap.md), not a serial milestone blocker. Preserve and verify existing M1 work; prioritize only shared project/authority/context, permission, lifecycle, safe execution and security required by integrated slices or already-approved obligations. Broader agent orchestration is not the V1 critical path. Historical evidence below remains intact.
+
 ## Scope
 - Project record layout and manifest candidate/schema.
 - Instruction hierarchy, start card, decisions, open questions, routes and handoffs.

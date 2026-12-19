@@ -1,6 +1,6 @@
 # Project manifest semantic contract
 
-**Status:** Proposed field semantics; serialization and filename remain open.
+**Status:** Proposed field semantics; serialization and filename are accepted under ADR-0018.
 
 ## 1. Manifest is a declaration, not a discovery dump
 It defines stable project identity, purpose, source authorities, policies and registered resources. Runtime observations (current Git status, file presence, session state) are stored separately and refreshed. The manifest must not be rewritten merely because a remote is unavailable or a file is temporarily missing.

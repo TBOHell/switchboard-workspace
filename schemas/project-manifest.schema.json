@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://switchboard.local/schemas/project-manifest-0.1.schema.json",
   "title": "Switchboard Project Manifest",
-  "description": "Proposed JSON serialization candidate for project manifest semantics. Owner approval required before implementation.",
+  "description": "Versioned project declaration under ADR-0018.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version","project","instructions","records","repositories","asset_roots","knowledge","roles","permissions","gateway","backup","publication"],
@@ -15,7 +15,18 @@
     "asset_roots": {"type":"array","items":{"type":"object","required":["id","locator","base_mode","live"],"properties":{"id":{"type":"string"},"locator":{"type":"string"},"base_mode":{"enum":["referenced","managed"]},"live":{"type":"boolean"},"include":{"type":"array","items":{"type":"string"}},"exclude":{"type":"array","items":{"type":"string"}},"symlink_policy":{"enum":["deny_escape","follow_within_root","record_only"]}},"additionalProperties":false}},
     "knowledge": {"type":"object","properties":{"indexing_enabled":{"type":"boolean"},"source_classes":{"type":"array","items":{"type":"string"}},"retention_policy_ref":{"type":"string"},"stale_policy":{"type":"string"}},"additionalProperties":false},
     "roles": {"type":"array","items":{"type":"object","required":["role_id","enabled"],"properties":{"role_id":{"type":"string"},"enabled":{"type":"boolean"},"task_scopes":{"type":"array","items":{"type":"string"}},"capability_policy_ref":{"type":"string"}},"additionalProperties":false}},
-    "permissions": {"type":"object","required":["default_network"],"properties":{"default_network":{"const":"deny"},"policy_ref":{"type":"string"},"exceptions":{"type":"array","items":{"type":"string"}}},"additionalProperties":false},
+    "permissions": {"type":"object","required":["default_network"],"properties":{"default_network":{"const":"deny"},"policy_ref":{"type":"string"},"exceptions":{"type":"array","items":{"type":"string"}},
+      "owner_assets":{"type":"array","items":{
+        "type":"object","additionalProperties":false,
+        "required":["asset_id","root_id","path","operations"],
+        "properties":{
+          "asset_id":{"type":"string","pattern":"^[0-9a-f]{32}$"},
+          "root_id":{"type":"string","minLength":1},
+          "path":{"type":"string","minLength":1},
+          "operations":{"type":"array","uniqueItems":true,"items":{"enum":["inspect","replace","register_revision"]}}
+        }
+      }}
+    },"additionalProperties":false},
     "gateway": {"type":"object","required":["default","destinations"],"properties":{"default":{"const":"deny"},"destinations":{"type":"array","items":{"type":"object","required":["destination_id","purpose","operations","data_classes"],"properties":{"destination_id":{"type":"string"},"purpose":{"type":"string","minLength":1},"operations":{"type":"array","items":{"type":"string"},"minItems":1},"data_classes":{"type":"array","items":{"type":"string"},"minItems":1},"expires_at":{"type":["string","null"],"format":"date-time"}},"additionalProperties":false}}},"additionalProperties":false},
     "backup": {"type":"object","properties":{"policy_ref":{"type":"string"},"required_classes":{"type":"array","items":{"enum":["A","B","C","D"]}}},"additionalProperties":false},
     "publication": {"type":"object","properties":{"agent_director_enabled":{"type":"boolean"},"allowlist":{"type":"array","items":{"type":"string"}},"approval_policy_ref":{"type":"string"}},"additionalProperties":false},

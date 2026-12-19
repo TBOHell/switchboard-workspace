@@ -39,7 +39,12 @@ func (g *workGuard) admit(paths ...string) error {
 			return fmt.Errorf("registration refused: %w", err)
 		}
 	}
-	candidate := append(slices.Clone(g.originals), paths...)
+	candidate := slices.Clone(g.originals)
+	for _, p := range paths {
+		if !slices.Contains(candidate, p) {
+			candidate = append(candidate, p)
+		}
+	}
 	if err := g.ensure(g.work, g.home, candidate); err != nil {
 		return fmt.Errorf("registration refused: %w", err)
 	}

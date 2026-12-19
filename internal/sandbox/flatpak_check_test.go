@@ -35,9 +35,15 @@ func TestCheckAppFilesRefusesNonRootOrFile(t *testing.T) {
 }
 
 func TestCheckAppFilesAcceptsRootOwnedDir(t *testing.T) {
-	f, _, err := pinPath("/usr") // root-owned and mode 755 on any normal host
+	// In verify-offline's user namespace, host root is unmapped.
+	// A fresh directory belongs to the namespace root in that case.
+	dir := "/usr"
+	if os.Geteuid() == 0 {
+		dir = t.TempDir()
+	}
+	f, _, err := pinPath(dir)
 	if err != nil {
-		t.Skip("no /usr")
+		t.Fatal(err)
 	}
 	defer f.Close()
 	if err := checkAppFiles(f); err != nil {

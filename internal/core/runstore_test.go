@@ -86,6 +86,10 @@ func TestFileRunStoreRefuses(t *testing.T) {
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
+		// Exercise the intended permissions even under a private umask.
+		if err := os.Chmod(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := OpenFileRunStore(dir); err == nil {
 			t.Fatal("a shared store folder must be refused")
 		}

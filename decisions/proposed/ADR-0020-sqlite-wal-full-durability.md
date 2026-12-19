@@ -1,6 +1,6 @@
 # ADR-0020: Use WAL and FULL durability for authoritative SQLite data
 
-**Status:** Proposed — target validation required  
+**Status:** Accepted on 2026-12-17. See the [accepted baseline](../accepted/ADR-0020-sqlite-wal-full-durability.md). Original proposal retained for history.
 **Related:** ADR-0006; SQLite storage and implementation profile.
 
 ## Context

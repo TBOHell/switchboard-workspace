@@ -22,7 +22,7 @@ Authority is declared per project and information type. A project may combine Gi
 ## Project manifest
 A project requires a machine-readable declaration of project identity, instructions, records, repositories, asset roots/modes, knowledge rules, roles/permissions, network policies, backups and publication eligibility.
 
-The serialization comparison recommends JSON as the canonical machine-readable format, but the owner decision remains open. The JSON Schema is a candidate only. Maintain human-readable companion records. Do not silently hard-code a final format.
+Use strict versioned JSON in the private home project registry under [ADR-0018](../../decisions/accepted/ADR-0018-project-manifest-json.md). Human-authored companion records stay in Markdown.
 
 ## Git-native projects
 - A local clone is a normal Git working copy; configured remotes remain available under explicit network policy.

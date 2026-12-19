@@ -1,6 +1,6 @@
 # ADR-0018: Use JSON as canonical project manifest
 
-**Status:** Proposed — owner decision required  
+**Status:** Accepted on 2026-12-17. This original proposal is retained for history. See the [accepted decision](../accepted/ADR-0018-project-manifest-json.md).
 **Related:** Project authority; project manifest semantics; home layout; manifest format comparison.
 
 ## Context

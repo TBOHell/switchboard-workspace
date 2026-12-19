@@ -98,12 +98,13 @@ var (
 // reader holds the overlay probes so tests can model encodings that an
 // unprivileged test cannot create (a 0:0 character device needs mknod).
 type reader struct {
-	upper, lower string
-	limits       Limits
-	isWhiteout   func(full string, fi fs.FileInfo) bool
-	hasAttr      func(full string, names []string, want string) (bool, error)
-	manifest     Manifest
-	entries      int
+	authorizeFile func(string) error
+	upper, lower  string
+	limits        Limits
+	isWhiteout    func(full string, fi fs.FileInfo) bool
+	hasAttr       func(full string, names []string, want string) (bool, error)
+	manifest      Manifest
+	entries       int
 }
 
 // ReadChanges reads the overlay changes folder upper against the originals in
@@ -161,6 +162,9 @@ func (r *reader) walkDir(rel string) error {
 	if err != nil {
 		return err
 	}
+	if opaque && r.authorizeFile != nil {
+		return refuse("opaque directory in shared review")
+	}
 	if opaque {
 		// The original directory's contents are hidden; everything there that
 		// the changes folder does not replace was deleted.
@@ -179,11 +183,22 @@ func (r *reader) visit(rel string) error {
 	if err != nil {
 		return err
 	}
+	if r.authorizeFile != nil && !fi.IsDir() {
+		if !fi.Mode().IsRegular() {
+			return refuse("shared review needs a regular file")
+		}
+		if err := r.authorizeFile(rel); err != nil {
+			return err
+		}
+	}
 	orig, origErr := lstatIn(r.lower, rel)
 	if origErr != nil && !errors.Is(origErr, fs.ErrNotExist) {
 		return origErr
 	}
 	hasOrig := origErr == nil
+	if r.authorizeFile != nil && (!hasOrig || fi.IsDir() != orig.IsDir() || !fi.IsDir() && !orig.Mode().IsRegular()) {
+		return refuse("shared review requires an existing file of the same type")
+	}
 
 	if r.isWhiteout(full, fi) {
 		if !hasOrig {

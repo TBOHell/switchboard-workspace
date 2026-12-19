@@ -3,7 +3,7 @@
 This directory contains draft machine-readable contracts. Draft schemas are validation aids for review, not yet stable public APIs or implementation authorization.
 
 ## Current drafts
-- project-manifest.schema.json — JSON serialization candidate for project manifest semantics.
+- project-manifest.schema.json — version 0.1 of the project declaration under ADR-0018.
 - permission-policy.schema.json — typed independent-grant policy candidate.
 - permission-approval.schema.json — exact-operation human approval record.
 - research-package.schema.json — Research Package envelope and source-version evidence structure.

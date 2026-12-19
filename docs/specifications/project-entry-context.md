@@ -2,6 +2,11 @@
 
 **Status:** Proposed normative workflow preserving the existing Design Brain-style project process.
 
+
+## Continuous contextual memory (ADR-0034)
+
+Reuse Entry Packs, project records and handoffs for shared context assembly with authorized meaningful work across conversations, assets, decisions, agent/application events and methods. Select bounded relevant sources and exact version/locator; preserve rationale, alternatives, rejected/superseded material and provenance. Inferred preferences never become instructions or authority automatically. No separate memory silo or transcript reconstruction.
+
 ## Purpose
 Entering a project must establish which project is active, what instructions govern it, what work is current, what the agent is allowed to do and which sources are necessary. Switchboard must not replace a structured project-aware workflow with generic agent chat or indiscriminate context loading.
 

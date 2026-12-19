@@ -156,6 +156,9 @@ func TestReadChangesTypeChangeAndDirMode(t *testing.T) {
 	lower, upper := t.TempDir(), t.TempDir()
 	write(t, lower, "x", "file\n", 0o644)
 	mkdir(t, lower, "d")
+	if err := os.Chmod(filepath.Join(lower, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	write(t, upper, "x/inside", "n\n", 0o644) // file replaced by a directory
 	mkdir(t, upper, "d")
 	if err := os.Chmod(filepath.Join(upper, "d"), 0o700); err != nil {

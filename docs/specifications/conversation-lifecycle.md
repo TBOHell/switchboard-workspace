@@ -2,6 +2,11 @@
 
 **Status:** Capture direction adopted; final retention/deletion policy requires separate specification and owner approval before M6 implementation.
 
+
+## Contextual continuity requirements (ADR-0034)
+
+Retained conversations/messages/attachments have persistent identity. Interpret authorized meaningful interactions incrementally into linked concepts, reasoning, decisions, methods and experiences through shared Engine/Librarian. Preserve exploratory/rejected/approved/superseded distinctions; no indiscriminate surveillance. Correction/deletion triggers dependent invalidation, removal or re-derivation as appropriate, preserving independent evidence and explicit decision provenance gaps. Capture defaults, deletion semantics, retention periods and backup expiry remain open under ADR-0021/0022; do not expose capture without required policy.
+
 ## Capture
 For Switchboard-managed sessions, capture is on by default, visible to user and configurable. Preserve message boundaries, speaker, timestamp, adapter/provider, session/task/project identity and order where available.
 

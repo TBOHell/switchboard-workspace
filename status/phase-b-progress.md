@@ -1,5 +1,7 @@
 # Phase B progress
 
+> Current priority is integrated Cycles 0–5 under ADR-0030–0040. The active milestone below is historical.
+
 **Authorized:** 2026-12-14 by owner  
 **Completed milestone:** M0 — Foundations (implementation/test acceptance)  
 **Active milestone:** M1 — Agent Operations foundations  
@@ -436,3 +438,139 @@ Evidence kinds, kept separate:
 - Race: inside the Freedesktop SDK flatpak, `-race -count=3` on core, staging, healthipc and cmd/sb; no DATA RACE reports, all pass.
 - Host smoke: a real `sb serve` with a temporary `SWITCHBOARD_HOME`, a target under `/tmp` and a temporary work folder. A standard run modified, deleted, added and renamed files; `sb review` listed all four, including the deletion from a real overlay. A wrong digest and a short digest were refused and the target was unchanged. The right digest applied 4 of 4 changes; evidence (step log, copies of replaced files) was written mode 0700/0600. A repeat apply wrote nothing and showed the recorded result; review then showed "Already applied". A second run, with a target file edited on the host afterwards, was shown as "Cannot apply: these originals changed" and apply was refused; the host edit stayed. Unknown and not-started runs were refused. Smoke found one wording issue, fixed with a test: an applied run was shown as "No changes kept".
 - Placement note: a target or work folder inside a hidden home entry (such as `~/.cache`) is refused by the launcher, so smoke targets must live elsewhere.
+
+## December 17 · M2 reference trials and shared asset review
+
+The [M2 handoff](../handoffs/2026-12-17-m2-referenced-assets.md) tracks explicit non-Git text capture, identity, matching, moves and copies, package evidence, search, registry replay and isolated SQLite trials on impl/m2-referenced-assets. The Latitude 7420 is the confirmed target. Driver selection remains open.
+
+The owner chose one review with separate checks per affected project. A configured Core review service exercises this path through staging for a whole submission modifying one shared text file. Tests supply policy decisions and temporary originals. Production startup still lacks an authoritative project policy source and durable registry. The standard service remains on its existing plain-file path. M2 remains open.
+
+### December 17 · ADR-0018 accepted and manifest checks connected
+
+The owner approved one strict JSON declaration in each private project registry folder. See the [manifest contract](../docs/interfaces/project-manifest.md) and [accepted decision](../decisions/accepted/ADR-0018-project-manifest-json.md). `sb check` validates declarations. Configured shared review exercises the real file-backed project policy and a temporary registry. Production `sb serve` guards declared asset roots against ordinary apply while durable registry integration is pending. Existing target-only projects retain ordinary review. No manifest migration ran.
+
+### December 17 · ADR-0020 accepted provisionally
+
+The owner approved [WAL with FULL synchronization](../decisions/accepted/ADR-0020-sqlite-wal-full-durability.md) on supported local storage. The isolated registry trials now use a single writer and bounded readers, per-connection configuration checks, passive checkpoints and SQLite snapshots with restore drills. The [implementation profile](../docs/specifications/sqlite-implementation-profile.md) records the ID encoding comparison. Production driver selection, migration 1 and Latitude durability evidence remain open.
+
+## 2026-12-17 — Seven-part architecture review, V1 execution reset (documentation only)
+
+Owner explicitly approved all proposed directions/principles and laptop self-hosting standard. ADR-0030–0040 now consolidated in [foundational principles](../docs/vision/foundational-principles.md), [integrated roadmap](../docs/implementation/roadmap.md), [task breakdown](../docs/implementation/milestone-task-breakdown.md), [acceptance matrix](../docs/testing/acceptance-matrix.md) and [handoff](../handoffs/2026-12-17-integrated-local-librarian.md). Preserve prior evidence; no code, implementation test, hardware installation or release claim. Next: Cycle 0 actual local branch/reuse inventory, target benchmark planning and first small integrated task. Docs branch base verified against remote impl/run-command at 7181ee98554335a96919744dff8c4e8a3a03f86f; check current local repo before task integration. C0–C5 delivery supersedes prior complete-subsystem sequencing. Main remains untouched.
+
+## 2026-12-17 — Cycle 0 underway
+
+[Foundation inventory and first slice](../handoffs/2026-12-17-cycle-0-foundations.md) reconciles ADR-0030–0040 with existing work. Local recovery and portable trial smoke passed on Galileo. Latitude evidence, storage and permission contract review, and integrated preview acceptance remain open.
+
+Owner update — testing and implementation paused pending Latitude 7420 delivery. Resume directly on Ubuntu with KDE Plasma using the [workspace transfer and restart notes](../handoffs/2026-12-17-cycle-0-foundations.md#owner-update--resume-on-the-latitude).
+
+## 2026-12-18 — Hardware-independent work resumed
+
+Owner authorized continued preparation before delivery. [Internal reference search and inspection](../handoffs/2026-12-18-reference-retrieval.md) exercise a limited Cycle 1 path while Cycle 0 target gates remain open. Public retrieval permissions await owner review.
+
+## 2026-12-18 — Combined read consent approved
+
+[ADR-0042](../decisions/accepted/ADR-0042-reference-retrieval-permissions.md) resolves the preceding permission question. [Owner socket trial](../handoffs/2026-12-18-read-consent.md) exercises retrieval with server-supplied authority. Production activation remains pending trusted owner session and registry wiring.
+
+## 2026-12-18 — Synthetic Library window and owner sessions
+
+[Rehearsal and evidence](../handoffs/2026-12-18-owner-window.md) cover process-local consent, revocation, verified staged text, isolated FTS5 rebuilding and simulated Librarian checks. The [managed import proposal](../docs/implementation/cycle-1-managed-intake.md) awaits review. Real knowledge and Latitude trials remain separate.
+
+## 2026-12-18 — Managed storage direction approved
+
+[ADR-0043](../decisions/accepted/ADR-0043-managed-library-storage.md) resolves the storage approach. [Managed intake rehearsal](../handoffs/2026-12-18-managed-intake.md) adds verified no-replace copies, permission-filtered duplicate trials, journal review and a preview step. Real-file import permissions remain open.
+
+## 2026-12-18 — One-time import approval and desktop rehearsal
+
+[ADR-0044](../decisions/accepted/ADR-0044-one-time-managed-import.md) resolves one-time import consent. The [Galileo desktop shortcut](../handoffs/2026-12-18-desktop-preview.md) launches a temporary offline window with bundled project snapshots. It does not use a live Library.
+
+## 2026-12-18 — Owner chooser and session switch
+
+[Desktop preview update](../handoffs/2026-12-18-chooser.md) binds one-time confirmation to the selected source and current managed destination. The KDE preview remains temporary and limited to bundled documents. Persistent discovery and the Latitude gates remain open.
+
+## 2026-12-18 — Independent Library recovery
+
+[Recovery trial](../handoffs/2026-12-18-library-recovery.md) verifies four related artifacts in a separate process and adds the drill to the portable Latitude kit. Journal lookups leave missing files and permissions unchanged. Persistent discovery remains unapproved.
+
+## 2026-12-18 — Persistent discovery approved
+
+[ADR-0045](../decisions/accepted/ADR-0045-persistent-managed-discovery.md) resolves the previous discovery question. The [bundled KDE preview](../handoffs/2026-12-18-persistent-preview.md) remembers imported sample documents across restarts. Read consent remains session-specific. Real-file and Latitude gates remain open.
+
+## 2026-12-18 — Saved document checks and interruption trials
+
+[Document checks](../handoffs/2026-12-18-document-check.md) now distinguish changed and missing saved copies after read consent. The bundled preview pauses new imports on inconsistent evidence. The next authority decision concerns explicit registration of externally edited revisions.
+
+## 2026-12-18 — External edit review
+
+ADR-0046 implemented in Core and the bundled desktop rehearsal. Changed files can be reviewed and registered under the same asset. Earlier read sessions and revision-bound results lose validity. Reopen for fresh consent. See [revision handoff](../handoffs/2026-12-18-revision-review.md) for evidence and remaining limits.
+
+## 2026-12-18 — Disaster recovery coverage
+
+[ADR-0047](../decisions/accepted/ADR-0047-disaster-recovery-and-file-history.md) separates disaster snapshots from per-file version retention. Checked archives, independent recovery of two documents and a decision, and preview storage estimates are exercised on disposable data. See [coverage handoff](../handoffs/2026-12-18-coverage.md). Live backup and history remain unconfigured.
+
+## 2026-12-18 — Independent key recovery rehearsal
+
+[ADR-0048](../decisions/accepted/ADR-0048-external-recovery-media.md) selects an encrypted external SSD with a separately held recovery key. The disposable recovery test exercises authenticated archive encryption with a trial dependency and synthetic keys. See [encrypted recovery handoff](../handoffs/2026-12-18-encrypted-recovery.md). Real media, durable key custody and live backup remain unconfigured.
+
+## 2026-12-18 — First Cycle 2 rehearsal
+
+The bundled preview offers Concepts, Evidence and Compare under session-specific reads. Isolated relational prototypes and a fake passage selector exercise early C2.1–C2.5 work. See the [concept handoff](../handoffs/2026-12-18-concepts.md) and [persistence decision](../decisions/accepted/ADR-0049-concept-evidence.md). Cycle 1 deployment gates and the Cycle 2 local model demonstration remain open.
+
+## 2026-12-18 — Opt-in concept retention and review
+
+[ADR-0049](../decisions/accepted/ADR-0049-concept-evidence.md) accepted. The [Concept Lab handoff](../handoffs/2026-12-18-concept-lab.md) records isolated schema upgrade, snapshot recovery, revision-specific save, correction and forget testing. The existing desktop catalog remains unchanged.
+
+## 2026-12-18 — Browser interface experiment
+
+Owner direction is to make first use intuitive and keep interaction design open to experimentation. [Browser handoff](../handoffs/2026-12-18-library-browser.md) records the replaceable Concept Lab browser, read-only viewer and classic fallback. No toolkit, navigation model or taxonomy decision is implied.
+
+## 2026-12-18 — Linked details and scoped search
+
+The [browser actions handoff](../handoffs/2026-12-18-browser-actions.md) records clickable project, tag and location links, search fields and scopes, direct opening, new items, verified copy import and a stable navigation frame. The new operations are isolated Concept Lab features. The two-sentence AI details summary is recorded for future local-model work.
+
+## 2026-12-18 — Desktop artwork and recovery
+
+The [visual identity handoff](../handoffs/2026-12-18-visual-identity.md) covers the owner’s icon, shared serif theme, refreshed launchers, encrypted organization recovery tests and a prototype for cited highlights.
+
+## 2026-12-18 — Cited reader excerpts
+
+The [reader handoff](../handoffs/2026-12-18-reader-excerpts.md) covers the first two qualifying source sentences, clickable line numbers and freshness checks in Concept Lab.
+
+## 2026-12-18 — Single-click Librarian summaries
+
+The [preview summary handoff](../handoffs/2026-12-18-preview-summaries.md) describes owner-visible import summaries, revision binding, storage and recovery checks in the isolated Concept Lab.
+
+## 2026-12-18 — Correct and hide preview summaries
+
+The [summary controls handoff](../handoffs/2026-12-18-summary-controls.md) covers editing, reversible hiding, independent scrolling and recovery of owner wording in Concept Lab.
+
+## 2026-12-18 — Interrupted summary recovery
+
+The [summary retry handoff](../handoffs/2026-12-18-summary-retry.md) records first-save retries, preserving prior wording and visibility, damaged journal handling and the updated offline Latitude kit.
+
+## 2026-12-18 — Topic search and adapter conformance
+
+The [topic search handoff](../handoffs/2026-12-18-topic-search.md) records scoped alias and summary search, evidence navigation, cancellable foreground scans and a local selector trial with simulated runtimes. [ADR-0050](../decisions/accepted/ADR-0050-concept-lab-kate.md) awaits the owner's native launch decision.
+
+## 2026-12-19 — Confirmed Kate editing in Concept Lab
+
+[ADR-0050](../decisions/accepted/ADR-0050-concept-lab-kate.md) accepted. The [native editing handoff](../handoffs/2026-12-19-kate-launch.md) records the browser integration, real virtual-desktop saves, revision review and post-shutdown recovery checks. Only the tested host editor build is enabled.
+
+## 2026-12-19 — Revision refresh and target trial preparation
+
+The [refresh handoff](../handoffs/2026-12-19-refresh-and-trials.md) covers stale summary status, consent-based refresh, synthetic selector checks and six same-disk encrypted recovery rehearsals. Real Latitude model and independent external SSD trials remain open.
+
+## 2026-12-19 — First real local selector
+
+The [Qwen trial](../handoffs/2026-12-19-qwen-trial.md) exercised verified Qwen3-4B-Instruct-2507 Q4_K_M and llama.cpp on synthetic evidence on the Steam Deck. The final prompt passed four development cases after tuning. Independent quality checks and Latitude measurements remain open.
+
+## 2026-12-19 — Ask Librarian in Concept Lab
+
+The [disposable browser trial](../handoffs/2026-12-19-ask-librarian.md) adds opt-in local Qwen evidence selection, cited highlights, two-source questions, suggested tags and shared mentions. The reader verifies both revisions and reuses validated choices during the session. Independent quality and Latitude isolation checks remain open.
+
+## 2026-12-19 — Questions beyond seed topics
+
+[Keyword questions](../handoffs/2026-12-19-keyword-questions.md) extend the authorized Concept Lab reader to unclassified lines. Verified both deterministic and local Qwen paths, including repeated queries and second-source citation navigation. No additional persistent knowledge or permissions.
+
+## 2026-12-19 — Reviewed highlights
+
+[Reviewed highlights](../handoffs/2026-12-19-reviewed-highlights.md) let the reader edit and approve a single-document highlight as a searchable summary. The preview rechecks the source and prior summary before saving to existing revision history.

@@ -2,6 +2,11 @@
 
 **Status:** Draft 0.1 operation contract; operation-specific schemas are defined. Transport is specified separately and remains subject to owner review.
 
+
+## Integrated V1 contract extension
+
+Retain existing draft operations; specify authorized concept identity, alias resolution, relation proposals/scoped traversal, view membership, relevance evidence, source-linked context, job priority/cancel and correction/deletion lineage through same Core envelopes. Model replacement changes adapter not Knowledge API authority/IDs. Do not implement speculative endpoint names or DDL without review.
+
 ## 1. Boundary
 The Knowledge API is the only supported interface for agents/tools to query or propose Knowledge Engine records. SQLite is never exposed to agents. The Core binds actor/session identity from authenticated local IPC and policy state; caller-supplied actor IDs are hints, not authority.
 

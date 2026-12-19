@@ -4,6 +4,11 @@
 
 All profiles share the same Local Core, data contracts, authority model, permissions and agent lifecycle.
 
+
+## One Core, multiple interfaces (ADR-0037)
+
+Deliver minimal windowed Application with first useful knowledge cycle, dependable V1 on laptop, then full-screen Workspace and eventually primary graphical working environment over Linux (Arch/Ubuntu candidates). No custom compositor/display server assumption. Authorized Headless remains local. Knowledge, capability, authority and context persist across interfaces; structure, theme and visual assets never change Core behavior.
+
 ## Application
 Primary profile: normal windowed Linux desktop application. Presents Projects, Repository Manager status, Library, Workshop, Knowledge Engine, review queue, agent sessions and settings. UI calls core interfaces and does not duplicate business rules.
 

@@ -38,6 +38,8 @@ const approvalLifetime = time.Minute
 // staging journal records the outcome, and a later review or apply reports
 // it.
 type Reviews struct {
+	shared      *sharedReview
+	manifests   *manifestRouting
 	work        string
 	owner       string
 	targets     *Targets
@@ -83,13 +85,16 @@ func NewReviews(work, ownerID string, targets *Targets, store RunStore, applyDir
 // reviewed is one run's changes as Core sees them now. lock holds the
 // session folder so nothing reuses or removes it meanwhile.
 type reviewed struct {
-	run      StoredRun
-	target   Target
-	folder   sandbox.SessionFolder
-	lock     *sandbox.SessionLock
-	result   ReviewResult
-	sub      staging.Submission
-	recorded bool
+	shared     *sharedReview
+	sharedRoot string
+	run        StoredRun
+	target     Target
+	folder     sandbox.SessionFolder
+	lock       *sandbox.SessionLock
+	result     ReviewResult
+	sub        staging.Submission
+	recorded   bool
+	plan       *sharedPlan
 }
 
 func (v *reviewed) release() {
@@ -147,7 +152,11 @@ func (r *Reviews) Apply(runID, digest string) (staging.ApplyResult, error) {
 	if err != nil {
 		return staging.ApplyResult{}, err
 	}
-	if !strings.HasPrefix(full, digest) {
+	if v.shared != nil {
+		if v.plan == nil || digest != v.result.Digest {
+			return staging.ApplyResult{}, ErrDigestMismatch
+		}
+	} else if !strings.HasPrefix(full, digest) {
 		return staging.ApplyResult{}, ErrDigestMismatch
 	}
 	now := r.now()
@@ -155,7 +164,7 @@ func (r *Reviews) Apply(runID, digest string) (staging.ApplyResult, error) {
 	if err != nil {
 		return staging.ApplyResult{}, err
 	}
-	res, err := staging.Apply(r.journal, staging.ApplyRequest{Submission: v.sub, Approval: approval,
+	res, err := staging.Apply(r.journal, staging.ApplyRequest{Shared: r.sharedWrite(v), Submission: v.sub, Approval: approval,
 		Target: v.run.TargetID, Launch: *v.run.LaunchBase, Upper: v.folder.Changes(), Originals: v.target.Path,
 		LockDir: r.lockDir, EvidenceDir: r.evidenceDir, Limits: r.limits, Now: now})
 	if res.Evidence != "" {
@@ -218,7 +227,24 @@ func (r *Reviews) seal(v *reviewed) error {
 		}
 		return nil
 	}
-	sub, stale, err := staging.Inspect(v.folder.Changes(), v.target.Path, meta, *v.run.LaunchBase, r.limits)
+	if err := r.routeReview(v); err != nil {
+		return err
+	}
+	if v.shared != nil {
+		v.sharedRoot, err = v.shared.policy.AuthorizeInspection(r.owner, v.target)
+		if err != nil || v.sharedRoot == "" {
+			return ErrNotAuthorized
+		}
+	}
+	var sub staging.Submission
+	var stale []string
+	if r.manifests != nil && v.shared != nil {
+		sub, stale, err = staging.InspectShared(v.folder.Changes(), v.target.Path, meta, *v.run.LaunchBase, r.limits, func(path string) error {
+			return r.checkAssetInspection(v, path)
+		})
+	} else {
+		sub, stale, err = staging.Inspect(v.folder.Changes(), v.target.Path, meta, *v.run.LaunchBase, r.limits)
+	}
 	if errors.Is(err, staging.ErrStale) {
 		v.result.StaleReason = err.Error()
 		return nil
@@ -244,6 +270,9 @@ func (r *Reviews) seal(v *reviewed) error {
 		full, err := sub.Digest()
 		if err != nil {
 			return err
+		}
+		if v.shared != nil {
+			return r.planShared(v, full)
 		}
 		v.result.Digest = full[:ShortDigestLen]
 	}

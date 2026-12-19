@@ -148,6 +148,10 @@ func TestEnsureWorkRefusesWithoutChanging(t *testing.T) {
 	if err := os.Mkdir(shared, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// Exercise the intended permissions even under a private umask.
+	if err := os.Chmod(shared, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := EnsureWork(shared, f.home, nil); err == nil || !strings.Contains(err.Error(), "not private") {
 		t.Fatalf("EnsureWork(permissive) = %v", err)
 	}

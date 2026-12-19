@@ -1,6 +1,7 @@
 # Backup and recovery specification
 
-**Status:** Recovery is a foundational requirement; exact scope/destination/retention remains project-configured and open.
+**Status:** Recovery is a foundational requirement; [ADR-0048](../../decisions/accepted/ADR-0048-external-recovery-media.md) selects an encrypted external SSD with separate key custody. Exact device and retention remain open.
+[ADR-0047](../../decisions/accepted/ADR-0047-disaster-recovery-and-file-history.md) requires whole knowledge base recovery even when individual file history is disabled. Record current asset coverage and approved retained history separately. An archive must be checked against an independently prepared inventory. Same-device copies alone leave device loss uncovered.
 
 ## Purpose
 Recover declared authoritative project material and non-rebuildable records after loss, corruption, mistaken operation or device failure.

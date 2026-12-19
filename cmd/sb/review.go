@@ -26,6 +26,9 @@ func setReviews(server *healthipc.Server, root string, sessions core.Sessions, t
 	}
 	reviews, err := core.NewReviews(sessions.Work, fmt.Sprintf("uid:%d", os.Getuid()), targets, runs,
 		filepath.Join(root, "staging", "apply"), reviewLimits)
+	if err == nil {
+		err = reviews.UseProjectManifests(filepath.Join(root, "projects"), nil)
+	}
 	if err != nil {
 		server.SetReviewUnavailable(err.Error())
 		return
@@ -46,7 +49,7 @@ func toWireReview(r core.ReviewResult) healthipc.Review {
 	w := healthipc.Review{RunID: r.RunID, Project: r.Project, Target: r.Target, Path: r.Path,
 		TotalBytes: r.TotalBytes, Digest: r.Digest, Stale: r.Stale, StaleReason: r.StaleReason, Git: r.Git}
 	for _, c := range r.Changes {
-		w.Changes = append(w.Changes, healthipc.ReviewChange{Path: c.Path, Kind: c.Kind, Type: c.Type, Size: c.Size})
+		w.Changes = append(w.Changes, healthipc.ReviewChange{Asset: c.Asset, Revision: c.Revision, Projects: c.Projects, Before: c.Before, After: c.After, Path: c.Path, Kind: c.Kind, Type: c.Type, Size: c.Size})
 	}
 	if r.Applied != nil {
 		a := toWireApply(*r.Applied)
@@ -85,6 +88,10 @@ func printReview(w io.Writer, r healthipc.Review) {
 	}
 	for _, c := range r.Changes {
 		fmt.Fprintf(w, "  %-8s %-7s %s (%d bytes)\n", c.Kind, c.Type, c.Path, c.Size)
+		if len(c.Projects) > 0 {
+			fmt.Fprintf(w, "    Shared asset %s, revision %d → %d\n", c.Asset, c.Revision, c.Revision+1)
+			fmt.Fprintf(w, "    Affected projects %q\n    SHA-256 %s → %s\n", c.Projects, c.Before, c.After)
+		}
 	}
 	if len(r.Changes) > 0 {
 		fmt.Fprintf(w, "Total: %d changes, %d bytes\n", len(r.Changes), r.TotalBytes)

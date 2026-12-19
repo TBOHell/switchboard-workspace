@@ -2,7 +2,10 @@
 
 package core
 
-import "github.com/TBOHell/switchboard-workspace/internal/staging"
+import (
+	"github.com/TBOHell/switchboard-workspace/internal/library"
+	"github.com/TBOHell/switchboard-workspace/internal/staging"
+)
 
 // Reviews is unavailable on this platform: run changes exist only where
 // the ADR-0028 sandbox runs (linux/amd64).
@@ -20,3 +23,5 @@ func (r *Reviews) Review(string) (ReviewResult, error) { return ReviewResult{}, 
 func (r *Reviews) Apply(string, string) (staging.ApplyResult, error) {
 	return staging.ApplyResult{}, ErrReviewUnavailable
 }
+
+func (*Reviews) UseProjectManifests(string, *library.Registry) error { return ErrReviewUnavailable }

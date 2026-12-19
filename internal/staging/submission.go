@@ -137,6 +137,15 @@ func Inspect(upper, originals string, meta Meta, lb LaunchBase, limits Limits) (
 	return inspectWith(r, originals, meta, lb)
 }
 
+// InspectShared checks each staged file before comparing it to an original.
+func InspectShared(upper, originals string, meta Meta, lb LaunchBase, limits Limits, authorize func(string) error) (Submission, []string, error) {
+	if authorize == nil {
+		return Submission{}, nil, ErrApproval
+	}
+	r := &reader{upper: upper, lower: originals, limits: limits, isWhiteout: isDeviceWhiteout, hasAttr: hasXattr, authorizeFile: authorize}
+	return inspectWith(r, originals, meta, lb)
+}
+
 func inspectWith(r *reader, originals string, meta Meta, lb LaunchBase) (Submission, []string, error) {
 	if err := lb.Validate(); err != nil {
 		return Submission{}, nil, err

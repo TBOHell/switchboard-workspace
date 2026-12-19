@@ -90,17 +90,31 @@ func (j *Journal) Lookup(key string) (Record, bool, error) {
 	if key == "" {
 		return Record{}, false, errors.New("idempotency key required")
 	}
-	f, unlock, err := j.lock()
-	if err != nil {
-		return Record{}, false, err
-	}
-	defer unlock()
-	latest, err := read(f)
+	latest, err := j.Snapshot()
 	if err != nil {
 		return Record{}, false, err
 	}
 	rec, ok := latest[key]
 	return rec, ok, nil
+}
+
+// Snapshot reads one consistent view of the latest records. The caller owns
+// the returned map. A missing journal has no records.
+func (j *Journal) Snapshot() (map[string]Record, error) {
+	// Lock the journal itself for shared access so a restored journal
+	// without a sidecar can be inspected without creating one.
+	f, err := openOwnedFile(j.path, syscall.O_RDONLY)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_SH); err != nil {
+		return nil, err
+	}
+	return read(f)
 }
 
 func (j *Journal) Complete(key string, result []byte) (Record, error) {
@@ -150,6 +164,11 @@ func (j *Journal) lock() (*os.File, func(), error) {
 		lockFile.Close()
 		return nil, nil, err
 	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		f.Close()
+		lockFile.Close()
+		return nil, nil, err
+	}
 	if _, err := f.Seek(0, io.SeekEnd); err != nil {
 		f.Close()
 		syscall.Flock(int(lockFile.Fd()), syscall.LOCK_UN)
@@ -165,11 +184,14 @@ func (j *Journal) lock() (*os.File, func(), error) {
 }
 
 func openOwnedFile(path string, flags int) (*os.File, error) {
-	baseFlags := flags | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
-	fd, err := syscall.Open(path, baseFlags|syscall.O_EXCL, 0o600)
-	created := err == nil
+	baseFlags := flags | syscall.O_NOFOLLOW | syscall.O_CLOEXEC | syscall.O_NONBLOCK
+	if flags&syscall.O_CREAT != 0 {
+		baseFlags |= syscall.O_EXCL
+	}
+	fd, err := syscall.Open(path, baseFlags, 0o600)
+	created := err == nil && flags&syscall.O_CREAT != 0
 	if errors.Is(err, syscall.EEXIST) {
-		fd, err = syscall.Open(path, baseFlags&^syscall.O_CREAT, 0o600)
+		fd, err = syscall.Open(path, baseFlags&^(syscall.O_CREAT|syscall.O_EXCL), 0o600)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("open journal file without following symlinks: %w", err)
@@ -188,9 +210,9 @@ func openOwnedFile(path string, flags int) (*os.File, error) {
 		f.Close()
 		return nil, err
 	}
-	if err := f.Chmod(0o600); err != nil {
+	if info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Nlink != 1 {
 		f.Close()
-		return nil, err
+		return nil, errors.New("journal files must be private and unaliased")
 	}
 	if created {
 		dir, err := os.Open(filepath.Dir(path))
@@ -227,6 +249,8 @@ func validDigest(digest string) bool {
 	return err == nil && len(decoded) == sha256.Size
 }
 
+const maxJournalLine = 1 << 20
+
 func read(f *os.File) (map[string]Record, error) {
 	info, err := f.Stat()
 	if err != nil {
@@ -246,7 +270,7 @@ func read(f *os.File) (map[string]Record, error) {
 	}
 	latest := map[string]Record{}
 	scan := bufio.NewScanner(f)
-	scan.Buffer(make([]byte, 4096), 1<<20)
+	scan.Buffer(make([]byte, 4096), maxJournalLine)
 	for scan.Scan() {
 		var rec Record
 		if err := json.Unmarshal(scan.Bytes(), &rec); err != nil {
@@ -285,6 +309,9 @@ func appendRecord(f *os.File, rec Record) error {
 	data, err := json.Marshal(rec)
 	if err != nil {
 		return err
+	}
+	if len(data) >= maxJournalLine {
+		return errors.New("journal record exceeds reader limit")
 	}
 	data = append(data, '\n')
 	for len(data) > 0 {

@@ -2,8 +2,13 @@
 
 **Status:** Proposed logical API with operation-specific schemas; transport is described separately.
 
+
+## V1 contract extension
+
+Incrementally expose stable concept/alias identity, evidence-linked relationship proposal/query/traversal, overlapping views, relevance/correction events, bounded job controls and shared authorized context. Actor and source permissions apply to every node/edge/excerpt. Preserve reusable provenance; deterministic access/recovery cannot depend on the model. No arbitrary SQL or new authority; exact operation names/schema require review.
+
 ## Purpose
-Provide a stable authorization and provenance boundary between agents/tools and the Knowledge Engine. Agents never access SQLite directly.
+Provide a stable authorization and provenance boundary for the Local AI Librarian and other agents/tools using the Knowledge Engine. The Librarian is the primary user-facing intelligence and a first-class API consumer; it does not access SQLite directly. Agents never access SQLite directly.
 
 ## Operations
 - source.register: register source identity/version/locator and origin.
@@ -44,3 +49,13 @@ The proposed Linux-first transport is Unix domain sockets with NDJSON frames. Pr
 
 ## Security
 The Knowledge API is not a general SQL or filesystem interface. Agents cannot directly promote records to Verified/Decided, access another project, or bypass the permissions and audit layers. External access is mediated by the Network Gateway.
+
+## Cycle 1 reference read consent
+
+[ADR-0042](../../decisions/accepted/ADR-0042-reference-retrieval-permissions.md) requires file.read, asset.read and knowledge.read for one exact source declaration, project and session. Present one consent with the caller, project and document visible. Suggested wording follows.
+
+> Allow this session to read the document, see its registered identity and revisions, and search and view passages from it? This does not allow changes or sharing with another session.
+
+Core derives all three authorization requests from the same declaration. The consent description cannot issue grants. Recheck access on search and inspection. Withhold all metadata on denial. Excerpts are untrusted plain text.
+
+The opt-in local reference.retrieve trial accepts a logical project, source and literal. A search returns the first exact case-sensitive match with its asset UUID, revision sequence, source digest, declaration binding, one-based line and half-open byte offsets. For inspection repeat the query with that citation. Core recomputes the match and verifies the source before returning one line within the configured byte budget. A citation grants no access. A miss has no match. An unavailable operation, denied source, stale citation or oversized excerpt returns the same generic failure during the trial. Refine authorized freshness reporting before preview. This transport is provisional and disabled in stock sb serve.

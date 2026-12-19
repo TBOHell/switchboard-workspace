@@ -32,10 +32,15 @@ var (
 
 // ReviewChange is one entry of a run's changes, as `sb review` lists it.
 type ReviewChange struct {
-	Path string `json:"path"`
-	Kind string `json:"kind"`
-	Type string `json:"type"`
-	Size int64  `json:"size,omitempty"`
+	Asset    string   `json:"asset,omitempty"`
+	Revision uint64   `json:"revision,omitempty"`
+	Projects []string `json:"projects,omitempty"`
+	Before   string   `json:"before,omitempty"`
+	After    string   `json:"after,omitempty"`
+	Path     string   `json:"path"`
+	Kind     string   `json:"kind"`
+	Type     string   `json:"type"`
+	Size     int64    `json:"size,omitempty"`
 }
 
 // ReviewResult is what Core found for a run's kept changes.

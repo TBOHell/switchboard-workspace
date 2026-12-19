@@ -1,6 +1,6 @@
 # Product requirements
 
-**Status:** Phase A baseline; detailed acceptance tests are in docs/testing and milestone specifications.
+**Status:** Phase A baseline extended by owner-approved ADR-0030–0040; verification is in docs/testing and integrated roadmap. IDs below are requirements, not proof of implementation.
 
 ## Projects and authority
 - FR-001: A project declares purpose, instructions, records, repositories, assets and management policies.
@@ -66,6 +66,18 @@
 - FR-068: Remote provider inference is disclosed as external execution; local connector, workspace, tools and egress controls are reported separately.
 - FR-069: Repository entry explains local/remote divergence with commit and changed-path summaries where history permits.
 
+## Integrated knowledge-first V1
+- FR-070: Explicit safe managed intake from mounted or ordinary storage, immediate registration and deterministic search; no silent source relocation/deletion; physical-folder fallback remains available.
+- FR-071: Persistent concept IDs and aliases distinct from assets/tags, source-linked typed relationships and overlapping user-defined intellectual organization independent of paths.
+- FR-072: Progressive interpretation, classification and concept discovery with reusable durable results; usage/rejection evidence separate from confidence, verification and authority.
+- FR-073: Full functionality requires a compatible local Librarian; replacement preserves knowledge/identity/history; existing deterministic search, access and recovery remain functional in visibly degraded inference mode.
+- FR-074: Continuous bounded event-driven maintenance and autonomous exploration, maintenance prioritized over discretionary exploration; both required.
+- FR-075: Authorized meaningful conversation, decisions, reasoning, experience and working methods become source-linked shared contextual memory with correction/deletion propagation. No indiscriminate monitoring or implicit preference authority.
+- FR-076: Grounded local assistance and context assembly preserve source/version/locator, freshness, access and evidence state; refuse unsupported answers.
+- FR-077: User can work through minimal windowed UI from the first useful cycle; progressive disclosure of evidence, controls and diagnostics; supported open/edit/save and revision refresh.
+- FR-078: Shared Local Core across Application, Workspace, eventual primary graphical Linux environment and authorized programmatic/headless interfaces; no duplicate authority.
+- FR-079: Known-good installation independent of experimental builds, external recovery and real Switchboard project usage with Git-native authority.
+
 ## Non-functional
 - NFR-001: Local Core startup/operation does not require internet.
 - NFR-002: Writes are crash-safe.
@@ -78,3 +90,6 @@
 - NFR-009: CLI and presentation profiles use shared core operations.
 - NFR-010: Status distinguishes current/stale/unavailable, proposed/verified/decided and enforced/declared-only.
 - NFR-011: Machine-readable contracts are schema-validated with positive and negative fixtures.
+- NFR-012: Conventional deterministic software performs reliable operations; selective inference outputs retain reusable provenance.
+- NFR-013: Background workload is interruptible/recoverable and yields to foreground work; measured on Latitude 7420 CPU-first baseline.
+- NFR-014: Ordinary project work does not require administration of databases, storage directories, task queues or inference processes; complexity remains accessible and authority transparent.

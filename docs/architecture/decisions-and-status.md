@@ -27,3 +27,7 @@ The owner approves changes to accepted architecture, security boundaries, destru
 ## Accepted sandbox backend decision
 
 - [ADR-0028 — Bubblewrap with a systemd user scope as the managed sandbox backend](../../decisions/accepted/ADR-0028-bubblewrap-sandbox-backend.md): accepted 2026-12-14. Supersedes the ADR-0023 evaluation proposal. io_uring is blocked and the reviewed seccomp allow list is the starting filter. The launcher, filter builder and regression drills remain pending.
+
+## Accepted knowledge-first direction
+
+Owner explicitly approved ADR-0030–0040 and all seven reviews on 2026-12-17. See [foundational principles](../vision/foundational-principles.md) and [integrated roadmap](../implementation/roadmap.md). Delivery sequence supersedes earlier serial milestone language; detailed proposed contracts and implementation status remain separate.

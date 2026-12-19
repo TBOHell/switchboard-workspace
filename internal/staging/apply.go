@@ -53,11 +53,20 @@ var (
 	ErrApplyFailed = errors.New("apply failed before writing")
 )
 
+// SharedWrite coordinates one modified shared file with its registry.
+// Commit must authorize the reviewed scope and call write synchronously
+// exactly once on success. The normal staging checks still protect the file.
+type SharedWrite struct {
+	Digest string
+	Commit func(write func() error) error
+}
+
 // ApplyRequest is one whole-submission apply (owner decision b): every change
 // in the submission, or as many as can be written before an original is
 // found to have changed.
 type ApplyRequest struct {
 	Submission Submission
+	Shared     *SharedWrite
 	Approval   Approval
 	// Target is the project-scoped identifier the approval names. It must
 	// also be the target the launch base was recorded for.
@@ -150,6 +159,21 @@ func applyWith(j *journal.Journal, req ApplyRequest, r *reader) (ApplyResult, er
 	key, digest, err := applyKey(s, req.Target)
 	if err != nil {
 		return ApplyResult{}, err
+	}
+	if req.Shared != nil {
+		raw, err := hex.DecodeString(req.Shared.Digest)
+		if err != nil || len(raw) != 32 || req.Shared.Commit == nil || len(s.Changes) != 1 || s.Changes[0].Kind != Modified || s.Changes[0].Type != File {
+			return ApplyResult{}, ErrApproval
+		}
+		r.authorizeFile = func(path string) error {
+			if path != s.Changes[0].Path {
+				return ErrTampered
+			}
+			return nil
+		}
+		// An interrupted shared apply must never be completed by ordinary
+		// file-only recovery without reconciling the registry.
+		digest = journal.Digest([]byte(digest + "/shared/" + req.Shared.Digest))
 	}
 	rec, fresh, err := j.Begin(key, digest)
 	if err != nil {
@@ -333,7 +357,32 @@ func applyChecked(req ApplyRequest, r *reader, g *applyGuard, key string, res Ap
 	for _, e := range s.Base {
 		w.base[e.Path] = e
 	}
-	n, err := w.writeChanges(s.Changes)
+	var n int
+	if req.Shared == nil {
+		n, err = w.writeChanges(s.Changes)
+	} else {
+		called := false
+		var writeErr error
+		err = req.Shared.Commit(func() error {
+			if called {
+				return ErrApproval
+			}
+			called = true
+			n, writeErr = w.writeChanges(s.Changes)
+			if writeErr == nil && n != 1 {
+				return ErrStale
+			}
+			return writeErr
+		})
+		switch {
+		case writeErr != nil:
+			err = writeErr
+		case len(w.stale) > 0 && errors.Is(err, ErrStale):
+			err = nil
+		case err == nil && n != 1:
+			err = ErrApproval
+		}
+	}
 	res.Applied, res.Stale, res.Kept = n, w.stale, w.kept
 	switch {
 	case err == nil && len(w.stale) == 0:

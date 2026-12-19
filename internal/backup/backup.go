@@ -53,6 +53,45 @@ type payload struct {
 }
 
 func Create(destination string, inputs []Input) error {
+	return create(destination, inputs, nil, nil)
+}
+
+// CreateChecked binds capture to an independently prepared inventory.
+// The caller coordinates writers and decides which authoritative records belong.
+func CreateChecked(destination string, inputs []Input, expected []Entry) error {
+	if len(expected) == 0 {
+		return errors.New("missing snapshot inventory")
+	}
+	return create(destination, inputs, expected, nil)
+}
+
+func checkInventory(files, expected []Entry) error {
+	if len(files) != len(expected) {
+		return errors.New("snapshot coverage mismatch")
+	}
+	remaining := make(map[string]Entry, len(files))
+	for _, f := range files {
+		remaining[f.Path] = f
+	}
+	for _, e := range expected {
+		if got, ok := remaining[e.Path]; !ok || got != e {
+			return errors.New("unexpected or missing snapshot content")
+		}
+		delete(remaining, e.Path)
+	}
+	return nil
+}
+
+// SealChecked sends the compressed archive directly through a caller-supplied
+// encryption writer. Close must finalize authentication without closing dst.
+func SealChecked(destination string, inputs []Input, expected []Entry, seal func(io.Writer) (io.WriteCloser, error)) error {
+	if len(expected) == 0 || seal == nil {
+		return errors.New("inventory and encryption required")
+	}
+	return create(destination, inputs, expected, seal)
+}
+
+func create(destination string, inputs []Input, expected []Entry, seal func(io.Writer) (io.WriteCloser, error)) error {
 	if destination == "" || len(inputs) == 0 {
 		return errors.New("backup destination and at least one input are required")
 	}
@@ -92,6 +131,11 @@ func Create(destination string, inputs []Input) error {
 	for _, item := range items {
 		manifest.Files = append(manifest.Files, item.entry)
 	}
+	if expected != nil {
+		if err := checkInventory(manifest.Files, expected); err != nil {
+			return err
+		}
+	}
 	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return err
@@ -110,7 +154,19 @@ func Create(destination string, inputs []Input) error {
 			os.Remove(abs)
 		}
 	}()
-	gz := gzip.NewWriter(f)
+	var dst io.Writer = f
+	var encrypted io.WriteCloser
+	if seal != nil {
+		encrypted, err = seal(f)
+		if err != nil {
+			return err
+		}
+		if encrypted == nil {
+			return errors.New("missing encryption writer")
+		}
+		dst = encrypted
+	}
+	gz := gzip.NewWriter(dst)
 	tw := tar.NewWriter(gz)
 	write := func(name string, data []byte) error {
 		header := &tar.Header{Name: name, Mode: 0o600, Size: int64(len(data)), Typeflag: tar.TypeReg, ModTime: manifest.CreatedAt}
@@ -134,6 +190,11 @@ func Create(destination string, inputs []Input) error {
 	if err := gz.Close(); err != nil {
 		return err
 	}
+	if encrypted != nil {
+		if err := encrypted.Close(); err != nil {
+			return err
+		}
+	}
 	if err := f.Sync(); err != nil {
 		return err
 	}
@@ -155,6 +216,28 @@ func Create(destination string, inputs []Input) error {
 // Restore writes a verified bundle into a new recovery directory. It never merges
 // with or overwrites an existing destination.
 func Restore(bundlePath, destination string) (Manifest, error) {
+	return restore(bundlePath, destination, nil, nil)
+}
+
+// RestoreChecked requires a trusted inventory kept independently of the
+// archive. Matching the embedded manifest alone cannot detect a partial set.
+func RestoreChecked(bundlePath, destination string, expected []Entry) (Manifest, error) {
+	if len(expected) == 0 {
+		return Manifest{}, errors.New("missing snapshot inventory")
+	}
+	return restore(bundlePath, destination, expected, nil)
+}
+
+// UnsealChecked requires a decryptor that authenticates through end of stream.
+// Only a complete verified stream may publish a new recovery directory.
+func UnsealChecked(bundlePath, destination string, expected []Entry, unseal func(io.Reader) (io.Reader, error)) (Manifest, error) {
+	if len(expected) == 0 || unseal == nil {
+		return Manifest{}, errors.New("inventory and decryption required")
+	}
+	return restore(bundlePath, destination, expected, unseal)
+}
+
+func restore(bundlePath, destination string, expected []Entry, unseal func(io.Reader) (io.Reader, error)) (Manifest, error) {
 	if bundlePath == "" || destination == "" {
 		return Manifest{}, errors.New("bundle and recovery destination are required")
 	}
@@ -172,7 +255,17 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	defer f.Close()
-	gz, err := gzip.NewReader(f)
+	var src io.Reader = f
+	if unseal != nil {
+		src, err = unseal(f)
+		if err != nil {
+			return Manifest{}, err
+		}
+		if src == nil {
+			return Manifest{}, errors.New("missing decryption reader")
+		}
+	}
+	gz, err := gzip.NewReader(src)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -212,6 +305,11 @@ func Restore(bundlePath, destination string) (Manifest, error) {
 	}
 	if len(entries) == 0 {
 		return Manifest{}, errors.New("backup contains no files")
+	}
+	if expected != nil {
+		if err := checkInventory(manifest.Files, expected); err != nil {
+			return Manifest{}, err
+		}
 	}
 	parent, err := ensureSafeParent(abs)
 	if err != nil {

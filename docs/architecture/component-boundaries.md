@@ -13,6 +13,11 @@
 | Network Gateway | Approved network routes, credential mediation, activity records | Local Core operation |
 | Staging and Review | Pending outputs, validation, approval and acceptance | Unilateral approval of its own content |
 
+
+## Unified knowledge foundations
+
+Registry owns durable asset/source identity; Engine/Store owns persistent concepts, tags-linked association, relationship, evidence and context structures; Librarian enriches/maintains via authorized API and replaceable local inference. Engine performs deterministic traversal and reuse. Share existing Core authority, security, context and recovery. No per-model, per-agent or GUI authority.
+
 ## Boundary rules
 - Components expose narrow, versioned interfaces.
 - No agent or tool reaches into another component's private store.

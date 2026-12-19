@@ -13,7 +13,7 @@ The cross-product data-class ownership and deletion rules are in the [Data lifec
 ## 2. Policy fields
 For each project/data class declare backup enabled, source scope, destination, encryption requirement, cadence/trigger, retention count/time, verification schedule, restore point objective, restore time objective, exclusions and owner.
 
-No default destination is assumed. Removable drives, network storage and cloud targets require explicit configuration and appropriate encryption/network policy.
+[ADR-0048](../../decisions/accepted/ADR-0048-external-recovery-media.md) selects an encrypted external SSD for disaster recovery with separate key custody. No specific drive is assumed. Removable drives, network storage and cloud targets require explicit configuration and appropriate encryption/network policy.
 
 ## 3. Precondition for destructive actions
 Before deleting/replacing authoritative material, check whether the required recovery class has a current verified backup or a separately approved exception. Display exact coverage and last verified time. A Git remote does not satisfy backup coverage for non-Git material.

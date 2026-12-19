@@ -345,3 +345,50 @@ func TestRecordedApplyPending(t *testing.T) {
 		t.Fatalf("pending: ok=%v err=%v", ok, err)
 	}
 }
+
+func TestSharedRejectsWholeMixedSubmission(t *testing.T) {
+	f, lower, s, lb := drillLaunch(t)
+	req := applyRequest(t, f, lower, s, lb)
+	req.Shared = &SharedWrite{Digest: strings.Repeat("a", 64), Commit: func(func() error) error { t.Fatal("called commit"); return nil }}
+	j := testJournal(t)
+	if _, err := runApply(j, req, f); !errors.Is(err, ErrApproval) {
+		t.Fatal(err)
+	}
+	if _, found, err := RecordedApply(j, s.ID, s.Revision); err != nil || found {
+		t.Fatal(found, err)
+	}
+}
+
+func TestSharedWriteJournalIsolation(t *testing.T) {
+	lower, f, _, s, _, lb := twoSessions(t)
+	req := applyRequest(t, f, lower, s, lb)
+	j := testJournal(t)
+	count := 0
+	req.Shared = &SharedWrite{Digest: strings.Repeat("a", 64), Commit: func(write func() error) error { count++; return write() }}
+	if res, err := runApply(j, req, f); err != nil || res.Applied != 1 {
+		t.Fatal(res, err)
+	}
+	if res, err := runApply(j, req, f); err != nil || !res.Replayed || count != 1 {
+		t.Fatal(res, count, err)
+	}
+	req.Shared.Digest = strings.Repeat("b", 64)
+	if _, err := runApply(j, req, f); !errors.Is(err, journal.ErrConflict) {
+		t.Fatal(err)
+	}
+	req.Shared = nil
+	if _, err := runApply(j, req, f); !errors.Is(err, journal.ErrConflict) {
+		t.Fatal(err)
+	}
+	if _, err := RecoverApply(j, req); !errors.Is(err, journal.ErrConflict) {
+		t.Fatal(err)
+	}
+}
+
+func TestSharedWriteRequiresActualWrite(t *testing.T) {
+	lower, f, _, s, _, lb := twoSessions(t)
+	req := applyRequest(t, f, lower, s, lb)
+	req.Shared = &SharedWrite{Digest: strings.Repeat("a", 64), Commit: func(func() error) error { return nil }}
+	if res, err := runApply(testJournal(t), req, f); !errors.Is(err, ErrApplyFailed) || res.Applied != 0 {
+		t.Fatal(res, err)
+	}
+}

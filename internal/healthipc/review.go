@@ -25,10 +25,15 @@ const maxDigestBytes = 64
 
 // ReviewChange is one changed path of a run.
 type ReviewChange struct {
-	Path string `json:"path"`
-	Kind string `json:"kind"`
-	Type string `json:"type"`
-	Size int64  `json:"size"`
+	Asset    string   `json:"asset,omitempty"`
+	Revision uint64   `json:"revision,omitempty"`
+	Projects []string `json:"projects,omitempty"`
+	Before   string   `json:"before,omitempty"`
+	After    string   `json:"after,omitempty"`
+	Path     string   `json:"path"`
+	Kind     string   `json:"kind"`
+	Type     string   `json:"type"`
+	Size     int64    `json:"size"`
 }
 
 // Review is what run.review reports. Digest is empty when the changes

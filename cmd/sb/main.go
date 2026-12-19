@@ -89,6 +89,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return fatal(stderr, err)
 	}
 	if command == "check" {
+		n, err := core.CheckProjectManifests(filepath.Join(root, "projects"))
+		if err != nil {
+			return fatal(stderr, err)
+		}
+		fmt.Fprintf(stdout, "Project manifests validated: %d\n", n)
 		fmt.Fprintf(stdout, "Switchboard Core home: %s\nStatus: ready (M0 foundation only)\nNetwork: not used\n", root)
 		return 0
 	}

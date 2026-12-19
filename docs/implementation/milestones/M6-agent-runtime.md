@@ -1,7 +1,12 @@
 # M6 — Agent runtime and conversations
 
 **Depends on:** M1, M3, M5 and tested Sandbox Manager; G2/G3 before remote Agent Director publication or network-enabled managed cloud adapters  
-**Goal:** run agent-agnostic managed sessions and external-aware collaboration.
+**Goal:** expand agent-agnostic managed sessions and external-aware collaboration around the established Knowledge Engine and Local AI Librarian. This milestone is supporting capability, not a prerequisite for the first Librarian.
+
+
+## Integrated V1 delivery
+
+This is a component track in the [integrated V1 roadmap](../roadmap.md), not a serial milestone blocker. Cycle 4 implements minimum authorized conversation/message identity, reasoning, meaningful capture, correction/deletion lineage and project continuity using existing Entry Packs/handoffs/shared context. Broader agent teams, adapter and Director/Researcher expansion are later unless necessary for V1. Librarian permanent role is distinct from task agents.
 
 ## Scope
 - Finalize provider-independent adapter protocol and capability manifest.

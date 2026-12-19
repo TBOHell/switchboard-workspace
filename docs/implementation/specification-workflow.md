@@ -1,5 +1,10 @@
 # Specification workflow and review policy
 
+
+## Integrated cycle workflow
+
+Review smallest complete cross-component capability including early UI, tests, safety and recovery, not independently finished subsystem specs. Preserve accepted contracts; propose technical changes when evidence requires. Each slice demonstrates real project use and appropriate target evidence.
+
 ## Purpose
 Keep Phase A internally consistent and make Phase B implementation traceable to approved requirements.
 

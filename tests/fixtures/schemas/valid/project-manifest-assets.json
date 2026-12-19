@@ -1,0 +1,48 @@
+{
+  "schema_version": "0.1",
+  "project": {
+    "id": "fixture-project",
+    "name": "Fixture Project",
+    "purpose": "Synthetic validation fixture",
+    "state": "active"
+  },
+  "instructions": [],
+  "records": [],
+  "repositories": [],
+  "asset_roots": [
+    {
+      "id": "root",
+      "locator": "/example/notes",
+      "base_mode": "referenced",
+      "live": false
+    }
+  ],
+  "knowledge": {
+    "indexing_enabled": true
+  },
+  "roles": [],
+  "permissions": {
+    "default_network": "deny",
+    "owner_assets": [
+      {
+        "asset_id": "00000000000000000000000000000001",
+        "root_id": "root",
+        "path": "a.txt",
+        "operations": [
+          "inspect",
+          "replace",
+          "register_revision"
+        ]
+      }
+    ]
+  },
+  "gateway": {
+    "default": "deny",
+    "destinations": []
+  },
+  "backup": {},
+  "publication": {
+    "agent_director_enabled": false,
+    "allowlist": []
+  }
+}

@@ -1,6 +1,12 @@
 # Knowledge Engine specification
 
 **Status:** Adopted product direction; detailed schema/processor/retrieval contracts are Phase A work.
+**Product role:** The Knowledge Engine and Knowledge Store are one half of Switchboard's approved product core, paired with the Local AI Librarian under [ADR-0030](../../decisions/accepted/ADR-0030-knowledge-first-product-core.md). The Engine maintains dependable, source-linked knowledge independently of any particular model or agent.
+
+
+## Multi-nodal organization and progressive enrichment (ADR-0031–0040)
+
+Assets and concepts have durable IDs independent of physical paths, model and runtime. Asset tags and Engine concepts are separate linked systems; user-defined overlapping views combine project, topics, assets, tags, concepts, contextual associations, evidence and history without copies. Exact taxonomy open. Canonical concepts, aliases and deduplication preserve provenance. Persist typed relationship candidates, evidence, negative feedback and distinguish relevance, confidence, state, freshness and authority. Deterministic traversal reuses established relationships; selective local inference creates proposed new understanding. Both continuous maintenance and bounded exploration are foundational. Acquisition registers immediately; processing stages recur incrementally on authorized meaningful interaction/revision events. Evaluate SQLite relational edges before dedicated graph database.
 
 ## 1. Purpose and metaphor
 The system is named **Knowledge Engine**. Its conceptual model is a human library: collections, catalog, classification, indexes, cross-references, reference service, archive, research notes and curation.

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -139,6 +140,10 @@ func TestOpenRejectsPermissiveOrSymlinkParent(t *testing.T) {
 	root := t.TempDir()
 	permissive := filepath.Join(root, "permissive")
 	if err := os.Mkdir(permissive, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Exercise the intended permissions even under a private umask.
+	if err := os.Chmod(permissive, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Open(filepath.Join(permissive, "ops.jsonl")); err == nil {
@@ -277,5 +282,79 @@ func TestLookupNeverCreates(t *testing.T) {
 	rec, ok, err = j.Lookup("req-1")
 	if err != nil || !ok || rec.State != "completed" || string(rec.Result) != `{"ok":true}` {
 		t.Fatalf("completed: %#v %v %v", rec, ok, err)
+	}
+}
+
+func TestReadOnlyRecovery(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "private", "ops.jsonl")
+	j, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := j.Lookup("missing"); ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	for _, p := range []string{path, path + ".lock"} {
+		if _, err := os.Lstat(p); !os.IsNotExist(err) {
+			t.Fatal("lookup created", p)
+		}
+	}
+	if _, _, err := j.Begin("one", Digest([]byte("data"))); err != nil {
+		t.Fatal(err)
+	}
+	copyPath := path + ".restored"
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(copyPath, raw, 0400); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := Open(copyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec, ok, err := restored.Lookup("one"); err != nil || !ok || rec.State != "pending" {
+		t.Fatal(rec, ok, err)
+	}
+	if _, err := os.Lstat(copyPath + ".lock"); !os.IsNotExist(err) {
+		t.Fatal("created sidecar")
+	}
+	if info, err := os.Stat(copyPath); err != nil || info.Mode().Perm() != 0400 {
+		t.Fatal("modified restored permissions")
+	}
+	if err = os.Chmod(copyPath, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = restored.Lookup("one"); err == nil {
+		t.Fatal("shared journal accepted")
+	}
+	if info, err := os.Stat(copyPath); err != nil || info.Mode().Perm() != 0644 {
+		t.Fatal("repaired without approval")
+	}
+	if err = os.Link(path, path+".alias"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = j.Lookup("one"); err == nil {
+		t.Fatal("accepted hardlink")
+	}
+	if _, _, err = j.Begin("two", Digest(raw)); err == nil {
+		t.Fatal("wrote through hardlink")
+	}
+}
+
+func TestOversizedCompletionKeepsJournalReadable(t *testing.T) {
+	j, err := Open(filepath.Join(t.TempDir(), "private", "ops.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = j.Begin("op", Digest(nil)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = j.Complete("op", []byte(`"`+strings.Repeat("a", maxJournalLine)+`"`)); err == nil {
+		t.Fatal("oversized result accepted")
+	}
+	if rec, ok, err := j.Lookup("op"); err != nil || !ok || rec.State != "pending" {
+		t.Fatal(rec, ok, err)
 	}
 }

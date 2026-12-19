@@ -11,7 +11,7 @@ func TestReviewAndApplyRoundTrip(t *testing.T) {
 	var gotRun, gotDigest string
 	server.SetReview(func(runID string) (Review, error) {
 		gotRun = runID
-		return Review{RunID: runID, Target: "t1", Changes: []ReviewChange{{Path: "a.txt", Kind: "modified", Type: "file", Size: 3}}, TotalBytes: 3, Digest: "0123456789ab"}, nil
+		return Review{RunID: runID, Target: "t1", Changes: []ReviewChange{{Asset: "id", Revision: 2, Projects: []string{"one", "two"}, Before: "original", After: "new", Path: "a.txt", Kind: "modified", Type: "file", Size: 3}}, TotalBytes: 3, Digest: "0123456789ab"}, nil
 	}, func(runID, digest string) (ApplyOutcome, error) {
 		gotRun, gotDigest = runID, digest
 		return ApplyOutcome{Outcome: "applied", Applied: 1, Total: 1, Evidence: "/e/1"}, nil
@@ -20,7 +20,7 @@ func TestReviewAndApplyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotRun != "0123456789abcdef" || r.Digest != "0123456789ab" || len(r.Changes) != 1 || r.Changes[0].Path != "a.txt" {
+	if gotRun != "0123456789abcdef" || r.Digest != "0123456789ab" || len(r.Changes) != 1 || r.Changes[0].Path != "a.txt" || strings.Join(r.Changes[0].Projects, ",") != "one,two" || r.Changes[0].Revision != 2 || r.Changes[0].After != "new" {
 		t.Fatalf("review = %+v (run %q)", r, gotRun)
 	}
 	out, err := ApplyRun(path, "0123456789abcdef", "0123456789ab")

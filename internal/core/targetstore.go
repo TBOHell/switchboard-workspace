@@ -20,9 +20,8 @@ import (
 const storedTargetsSchema = 1
 
 // targetsFileName is the per-project target list inside the project's
-// folder of the Switchboard home project registry (ADR-0018 candidate
-// layout, projects/<project-id>/). It is not the project manifest: the
-// manifest is still a proposal, and can take these entries over later.
+// registry folder alongside project.json (ADR-0018). Run targets confer
+// no asset authority.
 const targetsFileName = "targets.json"
 
 // StoredTarget is the durable record of one registered target.

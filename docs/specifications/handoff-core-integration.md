@@ -154,7 +154,7 @@ The owner approved the Core orchestration boundary and the in-process service wi
 1. Core owns trusted identity, canonical session/recipient/reviewer resolution and continuation context assembly.
 2. Agent Operations remains provider-neutral and owns lifecycle transitions.
 3. Staging verifies immutable submissions; review approval never applies changes.
-4. Durable storage remains blocked until ADR-0020 and the related schema/audit contracts are resolved.
+4. ADR-0020 establishes the durability baseline. Schema and audit contracts remain open.
 5. IPC transport and authentication composition remain separate decisions.
 
 The Core implementation must use idempotent continuation session registration. The exact session ID and full continuation Entry Pack are stored with the lifecycle record; an interrupted request reconciles from those stored values without creating a competing session or rebuilding potentially different context.

@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -285,5 +287,93 @@ func TestRestoreBoundsDataAfterArchive(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestIndependentInventory(t *testing.T) {
+	base := t.TempDir()
+	if err := os.Chmod(base, 0700); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(base, "source")
+	if err := os.WriteFile(src, []byte("A"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256([]byte("A"))
+	a := Entry{"Library/a", 1, hex.EncodeToString(digest[:])}
+	b := a
+	b.Path = "knowledge/decision"
+	inputs := []Input{{src, a.Path}, {src, b.Path}}
+	expected := []Entry{b, a}
+	archive := filepath.Join(base, "snapshot")
+	if err := CreateChecked(archive, inputs, expected); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreChecked(archive, filepath.Join(base, "verified"), expected); err != nil {
+		t.Fatal(err)
+	}
+	partial := filepath.Join(base, "partial")
+	if err := Create(partial, inputs[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestoreChecked(partial, filepath.Join(base, "partial-out"), expected); err == nil {
+		t.Fatal("accepted incomplete archive")
+	}
+	changed := b
+	changed.SHA256 = a.SHA256[:63] + "Z"
+	for _, bad := range [][]Entry{nil, {a}, {a, a}, {a, changed}} {
+		out := filepath.Join(base, "refused")
+		if err := CreateChecked(out, inputs, bad); err == nil {
+			t.Fatal("created unexpected snapshot")
+		}
+		if _, err := RestoreChecked(archive, out, bad); err == nil {
+			t.Fatal("accepted wrong coverage")
+		}
+		if _, err := os.Lstat(out); !os.IsNotExist(err) {
+			t.Fatal("published invalid result")
+		}
+	}
+	if err := os.WriteFile(src, []byte("B"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CreateChecked(filepath.Join(base, "drift"), inputs, expected); err == nil {
+		t.Fatal("accepted drift")
+	}
+}
+
+type failedFinalization struct{ io.Writer }
+
+func (failedFinalization) Close() error { return io.ErrUnexpectedEOF }
+
+func TestSealFailureLeavesNoArchive(t *testing.T) {
+	base := t.TempDir()
+	if err := os.Chmod(base, 0700); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(base, "record")
+	if err := os.WriteFile(src, []byte("A"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256([]byte("A"))
+	expected := []Entry{{"record", 1, hex.EncodeToString(digest[:])}}
+	inputs := []Input{{src, "record"}}
+	path := filepath.Join(base, "sealed")
+	if err := SealChecked(path, inputs, expected, nil); err == nil {
+		t.Fatal("missing encryption accepted")
+	}
+	err := SealChecked(path, inputs, expected, func(w io.Writer) (io.WriteCloser, error) {
+		return failedFinalization{w}, nil
+	})
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatal("lost finalization failure", err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatal("published incomplete ciphertext")
+	}
+	if err := CreateChecked(path, inputs, expected); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UnsealChecked(path, filepath.Join(base, "out"), expected, nil); err == nil {
+		t.Fatal("plaintext fallback")
 	}
 }
