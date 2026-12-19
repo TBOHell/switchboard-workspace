@@ -22,3 +22,6 @@ Phase B — software implementation — begins only after the specification has 
 - Do not modify other repositories as part of this project unless explicitly authorized.
 
 The detailed specification is being authored on a dedicated Phase A working branch.
+
+## License
+Copyright (C) 2026 Josiah Bell <josiahbell7@gmail.com>. Switchboard is free software under the [GNU Affero General Public License v3.0 or later](LICENSE), without any warranty. Third-party material is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). See [CONTRIBUTING.md](CONTRIBUTING.md) before sending changes.
